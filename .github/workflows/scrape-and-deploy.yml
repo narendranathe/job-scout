@@ -50,6 +50,9 @@ jobs:
   scrape:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: write
     steps:
       - uses: actions/checkout@v4
 
@@ -65,13 +68,37 @@ jobs:
       - name: Install Playwright browsers
         run: playwright install chromium --with-deps
 
-      # Restore DB + cycle counter from previous run
+      - name: Find previous discovery state
+        id: previous-state
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          gh api --method GET --paginate "repos/$GITHUB_REPOSITORY/actions/artifacts" \
+            -f name=jobscout-state -F per_page=100 |
+            jq -sr --arg branch "$DEFAULT_BRANCH" --arg run "$GITHUB_RUN_ID" '
+              [.[].artifacts[] | select(
+                .expired == false and
+                .workflow_run.head_branch == $branch and
+                .workflow_run.head_repository_id == .workflow_run.repository_id and
+                (.workflow_run.id | tostring) != $run
+              )] | max_by([.created_at, .id]) |
+              "run-id=\(.workflow_run.id // "")"
+            ' >> "$GITHUB_OUTPUT"
+
       - name: Restore state
+        if: steps.previous-state.outputs.run-id != ''
         uses: actions/download-artifact@v4
         with:
           name: jobscout-state
           path: backend/
-        continue-on-error: true
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.previous-state.outputs.run-id }}
+
+      - name: Verify restored database exists
+        if: steps.previous-state.outputs.run-id != ''
+        run: test -s backend/jobscout.db
 
       # Scrape — respects manual mode input or defaults to full
       - name: "🔍 Scrape all boards"
@@ -96,11 +123,10 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: jobscout-state
-          path: |
-            backend/jobscout.db
-            backend/.cycle_counter
+          path: backend/jobscout.db
           retention-days: 90
           overwrite: true
+          if-no-files-found: error
 
       # Commit updated api-data.json to repo
       - name: "📤 Commit data"
