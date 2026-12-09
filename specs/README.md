@@ -150,3 +150,5 @@ This file is the persistent project context for agents and maintainers.
 
 ## Session Checkpoints
 
+- **2026-12-07 — Actions discovery state restore.** The old download step looked in its own run before the artifact existed, so the scrape continued with an empty database. Resolve the newest non-expired `jobscout-state` artifact from an earlier run on the default branch and restore it with Actions read permission. A missing prior artifact allows first-run initialization. An API or download failure stops the scrape. The cycle counter continues to come from the checked-in `api-data.json` metadata. Pages deployment is a separate job and still needs independent hosted verification.
+
