@@ -150,3 +150,6 @@ This file is the persistent project context for agents and maintainers.
 
 ## Session Checkpoints
 
+### 2026-12-13 · Documentation
+
+The README now traces salary normalization and source retries to their implementations and tests. It distinguishes configured sources from live results and explains the single-worker constraint. No runtime behavior changed. The exported snapshot still needs an explicit distinction between failed and empty sources.
