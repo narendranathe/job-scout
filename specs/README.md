@@ -150,5 +150,12 @@ This file is the persistent project context for agents and maintainers.
 
 ## Session Checkpoints
 
-- **2026-12-07 — Actions discovery state restore.** The old download step looked in its own run before the artifact existed, so the scrape continued with an empty database. Resolve the newest non-expired `jobscout-state` artifact from an earlier run on the default branch and restore it with Actions read permission. A missing prior artifact allows first-run initialization. An API or download failure stops the scrape. The cycle counter continues to come from the checked-in `api-data.json` metadata. Pages deployment is a separate job and still needs independent hosted verification.
+### 2026-12-13 · Documentation
 
+The README now traces salary normalization and source retries to their implementations and tests. It distinguishes configured sources from live results and explains the single-worker constraint. No runtime behavior changed. The exported snapshot still needs an explicit distinction between failed and empty sources.
+
+### 2026-12-14 · Discovery state
+
+The old download step looked in its own run before the artifact existed, so the scrape continued with an empty database. Resolve the newest non-expired `jobscout-state` artifact from an earlier run on the default branch and restore it with Actions read permission. A missing prior artifact allows first-run initialization. An API or download failure stops the scrape. The cycle counter continues to come from the checked-in `api-data.json` metadata. Pages deployment is a separate job and still needs independent hosted verification.
+
+Run 49207551512 still reported a missing state artifact on main. After deployment, check that two successive sweeps download the previous database and preserve first-seen dates for continuing listings.
