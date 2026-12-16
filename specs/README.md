@@ -153,3 +153,10 @@ This file is the persistent project context for agents and maintainers.
 ### 2026-12-13 · Documentation
 
 The README now traces salary normalization and source retries to their implementations and tests. It distinguishes configured sources from live results and explains the single-worker constraint. No runtime behavior changed. The exported snapshot still needs an explicit distinction between failed and empty sources.
+
+### 2026-12-16 · Direct Sourcing build paused
+
+A multi-agent build of the Direct Sourcing PRD (`backend/direct/`) was paused part-way for a usage limit.
+Foundation and streams 01 to 04 are built; the scheduler (05) is partial; the dashboard (07) and eval/dedupe (06) are not started; nothing has been independently audited except the foundation.
+State, evidence and the one-command restart are in `docs/direct-sourcing/CHECKPOINT.md`.
+Open next: run the restart script, then review the critic's traceability matrix before merging.

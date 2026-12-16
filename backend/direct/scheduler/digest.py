@@ -196,6 +196,8 @@ def health_line(health: dict, fmt: Fmt) -> str:
         bits.append("degraded: " + "; ".join(d.split(":")[0] for d in health["degraded"]))
     if health.get("candidate_is_example"):
         bits.append("placeholder candidate profile")
+    if health.get("history_since"):
+        bits.append(f"history since {health['history_since'][:10]}")
     return fmt.t(" | ".join(bits))
 
 
