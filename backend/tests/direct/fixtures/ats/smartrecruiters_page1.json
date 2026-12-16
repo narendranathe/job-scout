@@ -1,0 +1,9 @@
+{"offset": 0, "limit": 2, "totalFound": 3, "content": [
+  {"id": "7440000000000001", "name": "Senior Data Engineer", "refNumber": "REF-1", "releasedDate": "2026-12-11T09:30:00.000Z",
+   "location": {"city": "Austin", "region": "TX", "country": "us", "remote": false, "fullLocation": "Austin, TX, United States"},
+   "department": {"label": "Engineering"}, "function": {"label": "Information Technology"},
+   "typeOfEmployment": {"label": "Full-time"}, "experienceLevel": {"label": "Mid-Senior Level"}},
+  {"id": "7440000000000002", "name": "Machine Learning Engineer", "refNumber": "REF-2", "releasedDate": "2026-12-14T08:00:00.000Z",
+   "location": {"city": "", "region": "", "country": "us", "remote": true, "fullLocation": "Remote, United States"},
+   "department": {"label": "Engineering"}}
+]}

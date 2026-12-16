@@ -1,0 +1,17 @@
+{
+  "jobPostingInfo": {
+    "id": "synthetic-0001",
+    "title": "Senior Data Engineer",
+    "jobDescription": "<p><b>About the role</b></p><p>Build batch &amp; streaming pipelines with fakeskill-a.</p><ul><li>Own data models</li><li>Mentor engineers</li></ul><p>The base pay range for this position is $150,000 - $190,000 per year.</p>",
+    "location": "San Jose, California, United States of America",
+    "additionalLocations": ["New York City, New York, United States of America"],
+    "startDate": "2026-12-10",
+    "timeType": "Full time",
+    "remoteType": "Hybrid",
+    "jobReqId": "R0000001",
+    "country": {"descriptor": "United States of America"},
+    "canApply": true
+  },
+  "hiringOrganization": {"name": "Example Co (synthetic)"},
+  "similarJobs": []
+}

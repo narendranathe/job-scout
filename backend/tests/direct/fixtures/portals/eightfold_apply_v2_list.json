@@ -1,0 +1,56 @@
+{
+  "domain": "example.test",
+  "user": "",
+  "isUserAuthenticated": false,
+  "positions": [
+    {
+      "id": 1001,
+      "name": "Senior Data Engineer, Platform",
+      "posting_name": "Senior Data Engineer, Platform",
+      "location": "Remote, Testland",
+      "locations": [
+        "Remote, Testland"
+      ],
+      "department": "Data",
+      "t_update": 1797000000,
+      "t_create": 1796000000,
+      "ats_job_id": "REQ-1001",
+      "display_job_id": "REQ-1001",
+      "work_location_option": "remote",
+      "job_description": "",
+      "canonicalPositionUrl": "https://careers.example.test/careers/job/1001"
+    },
+    {
+      "id": 1002,
+      "name": "Staff ML Engineer",
+      "location": "Faketown, Testland",
+      "locations": [
+        "Faketown, Testland",
+        "Otherville, Testland"
+      ],
+      "department": "ML",
+      "t_update": 1796500000,
+      "t_create": 1795000000,
+      "display_job_id": "REQ-1002",
+      "work_location_option": "onsite",
+      "job_description": ""
+    },
+    {
+      "id": 1003,
+      "name": "Analytics Engineer",
+      "location": "",
+      "locations": [],
+      "t_create": null,
+      "work_location_option": null,
+      "job_description": ""
+    },
+    {
+      "id": 1004,
+      "name": null,
+      "location": "Nowhere"
+    },
+    "not-a-dict"
+  ],
+  "count": 5,
+  "query": "data engineer"
+}

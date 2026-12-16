@@ -1,0 +1,255 @@
+{
+  "_comment": "Stream 02 portal targets (decisions with evidence in backend/direct/docs/portals.md). Overrides seed.json/ats.json by company (CONTRACT section 4). ats 'portal_unsupported' targets make no request and report unsupported/restricted with the careers URL. _decision is informational: collect | manual-only | unsupported. Candidate facts never go here (R5). access.tos 'manual-only' is deliberate: the pipeline only skips tos restricted/disallowed without calling the collector, and the portal_unsupported collector (no request) adds the reason and search URL to the coverage entry.",
+  "targets": [
+    {
+      "company": "Microsoft",
+      "ats": "eightfold",
+      "tier": 0,
+      "params": {
+        "host": "apply.careers.microsoft.com",
+        "domain": "microsoft.com",
+        "api": "pcsx",
+        "sort_by": "timestamp",
+        "detail_limit": 30
+      },
+      "careers_url": "https://apply.careers.microsoft.com/careers?domain=microsoft.com",
+      "access": {
+        "robots": "allowed: Allow /api/pcsx and /api/apply (robots.txt fetched 2026-12-16)",
+        "tos": "no_prohibition_found",
+        "enabled": true,
+        "note": "verified 2026-12-16: pcsx search + position_details answer 200 unauthenticated; /api/apply/v2 answers 403 'Not authorized for PCSX' and is NOT used (no fallback). Microsoft Terms of Use scraping clause covers AI services only; no careers-site terms found (footer is script-rendered). Partial windows report error:cap_hit by design."
+      },
+      "_decision": "collect"
+    },
+    {
+      "company": "Morgan Stanley",
+      "ats": "eightfold",
+      "tier": 0,
+      "params": {
+        "host": "morganstanley.eightfold.ai",
+        "domain": "morganstanley.com",
+        "api": "pcsx",
+        "sort_by": "timestamp",
+        "detail_limit": 30
+      },
+      "careers_url": "https://morganstanley.eightfold.ai/careers?domain=morganstanley.com",
+      "access": {
+        "robots": "allowed: Allow /api/pcsx and /api/apply (robots.txt fetched 2026-12-16)",
+        "tos": "no_prohibition_found",
+        "enabled": true,
+        "note": "verified 2026-12-16: pcsx search + position_details answer 200 unauthenticated. Terms for morganstanley.com not readable by tool (503); web search found no automated-access clause for the careers site."
+      },
+      "_decision": "collect"
+    },
+    {
+      "company": "Netflix",
+      "ats": "eightfold",
+      "tier": 1,
+      "params": {
+        "host": "explore.jobs.netflix.net",
+        "domain": "netflix.com",
+        "api": "apply_v2",
+        "detail_limit": 30
+      },
+      "careers_url": "https://explore.jobs.netflix.net/careers",
+      "access": {
+        "robots": "allowed: Allow /api/pcsx and /api/apply (robots.txt fetched 2026-12-16)",
+        "tos": "no_prohibition_found",
+        "enabled": true,
+        "note": "verified 2026-12-16: /api/apply/v2/jobs + /jobs/<id> answer 200 unauthenticated (replaces the dead Lever board in ats.json). Netflix Terms of Use bar robots for the streaming service; the careers portal is a separate Eightfold-hosted site with its own robots.txt allowing the API path; no careers-specific terms found."
+      },
+      "_decision": "collect"
+    },
+    {
+      "company": "Wells Fargo",
+      "ats": "sitemap_jsonld",
+      "tier": 2,
+      "params": {
+        "sitemap_url": "https://www.wellsfargojobs.com/sitemap.xml",
+        "url_include": [
+          "/en/jobs/r-"
+        ],
+        "detail_limit": 40
+      },
+      "careers_url": "https://www.wellsfargojobs.com/en/",
+      "access": {
+        "robots": "allowed: 'User-agent: * / Allow: /' with Sitemap line (fetched 2026-12-16)",
+        "tos": "no_prohibition_found",
+        "enabled": true,
+        "note": "verified 2026-12-16: sitemap 200 (about 1480 /en/ postings, lastmod = posting day), posting pages carry JobPosting JSON-LD. General wellsfargo.com Terms of Use bar copying/republishing site content but name no automated access; careers-site terms page not found. Vendor not identified, so the generic sitemap collector is used."
+      },
+      "_decision": "collect"
+    },
+    {
+      "company": "Amazon",
+      "ats": "portal_unsupported",
+      "tier": 0,
+      "params": {
+        "status": "restricted",
+        "reason": "Conditions of Use bar data mining / robots / data gathering tools and set Agent identification rules; amazon.jobs now 301-redirects to atoz.amazon",
+        "search_url": "https://atoz.amazon/en-us/jobs/search?q=data%20engineer",
+        "decided": "2026-12-16"
+      },
+      "careers_url": "https://atoz.amazon/en-us/jobs/search?q=data%20engineer",
+      "access": {
+        "robots": "allowed: atoz.amazon disallows only /apis/ and /assets/",
+        "tos": "manual-only",
+        "enabled": true,
+        "note": "2026-12-16: atoz.amazon/en-us/conditions-of-use (updated 2026-06-22) License and Access clause names 'data mining, robots, or similar data gathering and extraction tools'. Old amazon.jobs search.json not used."
+      },
+      "_decision": "manual-only"
+    },
+    {
+      "company": "Google",
+      "ats": "portal_unsupported",
+      "tier": 0,
+      "params": {
+        "status": "unsupported",
+        "reason": "no public JSON/RSS/sitemap feed; result pagination (?page=) is disallowed by robots.txt and the page is script-rendered",
+        "search_url": "https://www.google.com/about/careers/applications/jobs/results?q=data%20engineer",
+        "decided": "2026-12-16"
+      },
+      "careers_url": "https://www.google.com/about/careers/applications/jobs/results?q=data%20engineer",
+      "access": {
+        "robots": "partial: google.com robots.txt disallows /about/careers/applications/jobs/results?page=",
+        "tos": "unreviewed",
+        "enabled": true,
+        "note": "2026-12-16: robots.txt fetched; the results page itself is allowed but only page 1 would be reachable and its data is embedded in script. Not collected."
+      },
+      "_decision": "unsupported"
+    },
+    {
+      "company": "Meta",
+      "ats": "portal_unsupported",
+      "tier": 0,
+      "params": {
+        "status": "restricted",
+        "reason": "robots.txt header: automated data collection prohibited without express written permission; search runs on a session-token GraphQL endpoint",
+        "search_url": "https://www.metacareers.com/jobs?q=data%20engineer",
+        "decided": "2026-12-16"
+      },
+      "careers_url": "https://www.metacareers.com/jobs?q=data%20engineer",
+      "access": {
+        "robots": "restricted: robots.txt comment 'Collection of data ... through automated means is prohibited unless you have express written permission'",
+        "tos": "manual-only",
+        "enabled": true,
+        "note": "2026-12-16: metacareers.com/robots.txt fetched. Not collected."
+      },
+      "_decision": "manual-only"
+    },
+    {
+      "company": "Apple",
+      "ats": "portal_unsupported",
+      "tier": 0,
+      "params": {
+        "status": "unsupported",
+        "reason": "robots.txt not readable (301 to apple.com, treated as disallow) and the search API needs a session CSRF token",
+        "search_url": "https://jobs.apple.com/en-us/search?search=data%20engineer",
+        "decided": "2026-12-16"
+      },
+      "careers_url": "https://jobs.apple.com/en-us/search?search=data%20engineer",
+      "access": {
+        "robots": "unreadable: jobs.apple.com/robots.txt answered HTTP 301",
+        "tos": "unreviewed",
+        "enabled": true,
+        "note": "2026-12-16: client assumed disallow per RFC 9309 handling of an unreachable robots.txt. Not collected."
+      },
+      "_decision": "unsupported"
+    },
+    {
+      "company": "Uber",
+      "ats": "portal_unsupported",
+      "tier": 1,
+      "params": {
+        "status": "restricted",
+        "reason": "robots.txt disallows */api/ which covers the careers search API",
+        "search_url": "https://www.uber.com/us/en/careers/list/?query=data%20engineer",
+        "decided": "2026-12-16"
+      },
+      "careers_url": "https://www.uber.com/us/en/careers/list/?query=data%20engineer",
+      "access": {
+        "robots": "disallowed: uber.com robots.txt 'disallow: */api/'",
+        "tos": "unreviewed",
+        "enabled": true,
+        "note": "2026-12-16: www.uber.com/robots.txt fetched. Not collected."
+      },
+      "_decision": "manual-only"
+    },
+    {
+      "company": "Tesla",
+      "ats": "portal_unsupported",
+      "tier": 1,
+      "params": {
+        "status": "restricted",
+        "reason": "Akamai edge answers HTTP 403 Access Denied even to /robots.txt; no bypass attempted",
+        "search_url": "https://www.tesla.com/careers/search/?query=data%20engineer",
+        "decided": "2026-12-16"
+      },
+      "careers_url": "https://www.tesla.com/careers/search/?query=data%20engineer",
+      "access": {
+        "robots": "blocked: robots.txt answered 403 Access Denied (Akamai edgesuite)",
+        "tos": "unreviewed",
+        "enabled": true,
+        "note": "2026-12-16: one robots.txt request, one 403, stopped (R2). Not collected."
+      },
+      "_decision": "manual-only"
+    },
+    {
+      "company": "Goldman Sachs",
+      "ats": "portal_unsupported",
+      "tier": 0,
+      "params": {
+        "status": "restricted",
+        "reason": "higher.gs.com robots.txt allows only /roles/; the data comes from a separate GraphQL host and Goldman Sachs site terms bar robots/spiders",
+        "search_url": "https://higher.gs.com/roles",
+        "decided": "2026-12-16"
+      },
+      "careers_url": "https://higher.gs.com/roles",
+      "access": {
+        "robots": "restricted: higher.gs.com robots.txt 'Allow: /roles/' then 'Disallow: /'",
+        "tos": "manual-only",
+        "enabled": true,
+        "note": "2026-12-16: robots.txt fetched; goldmansachs.com terms page answered 403 to the reader, other Goldman Sachs site terms found by search bar robots/spiders. Not collected."
+      },
+      "_decision": "manual-only"
+    },
+    {
+      "company": "JP Morgan Chase",
+      "ats": "portal_unsupported",
+      "tier": 1,
+      "params": {
+        "status": "restricted",
+        "reason": "Oracle HCM site answers 302 to an outage page for robots.txt (assumed disallow) and JPMorgan Chase web terms bar robots/spiders/agents",
+        "search_url": "https://www.jpmorganchase.com/careers",
+        "decided": "2026-12-16"
+      },
+      "careers_url": "https://www.jpmorganchase.com/careers",
+      "access": {
+        "robots": "unreadable: jpmc.fa.oraclecloud.com/robots.txt answered HTTP 302 (outage page) twice on 2026-12-16",
+        "tos": "manual-only",
+        "enabled": true,
+        "note": "2026-12-16: re-check when the pod answers; the oracle_hcm collector is ready (host jpmc.fa.oraclecloud.com, site CX_1001 would be the params) but the terms bar automated access."
+      },
+      "_decision": "manual-only"
+    },
+    {
+      "company": "Citi",
+      "ats": "portal_unsupported",
+      "tier": 2,
+      "params": {
+        "status": "restricted",
+        "reason": "robots.txt disallows /search-jobs/ and Citigroup terms prohibit data scraping",
+        "search_url": "https://jobs.citi.com/search-jobs?k=data%20engineer",
+        "decided": "2026-12-16"
+      },
+      "careers_url": "https://jobs.citi.com/search-jobs?k=data%20engineer",
+      "access": {
+        "robots": "partial: jobs.citi.com robots.txt 'Disallow:/search-jobs/'",
+        "tos": "manual-only",
+        "enabled": true,
+        "note": "2026-12-16: jobs.citi.com/terms-of-use redirects to citigroup.com/global/terms: 'Unauthorized use of Citigroup's web sites and systems including but not limited to data scraping'. sitemap + JSON-LD were readable but are not used."
+      },
+      "_decision": "manual-only"
+    }
+  ]
+}

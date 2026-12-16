@@ -1,0 +1,98 @@
+[
+ {
+  "url": "https://jobs.example.test/scoring/r01",
+  "title": "Senior Data Engineer",
+  "location": "Remote - Testland",
+  "description": "<h3>About the role</h3><p>You will build data pipelines and warehouse tables, own orchestration for scheduled workflows and keep data quality checks running for analysts.</p><h3>Requirements</h3><ul><li>Experience building batch and streaming data pipelines</li><li>Warehouse modelling and orchestration of scheduled workflows</li><li>Strong fakeskill-a and fakeskill-b</li></ul><h3>Nice to have</h3><ul><li>Machine learning model deployment</li></ul><p>We are an equal opportunity employer.</p>",
+  "comp_min": null,
+  "comp_max": null
+ },
+ {
+  "url": "https://jobs.example.test/scoring/r02",
+  "title": "Staff ML Engineer",
+  "location": "Remote - Testland",
+  "description": "<h3>Responsibilities</h3><p>Train and deploy machine learning models, build data pipelines that feed them and monitor model drift.</p><h3>Requirements</h3><ul><li>Machine learning model deployment and monitoring</li><li>Data pipelines for batch processing and streaming</li><li>fakeskill-a and fakeskill-b</li></ul>",
+  "comp_min": null,
+  "comp_max": null
+ },
+ {
+  "url": "https://jobs.example.test/scoring/r03",
+  "title": "Senior Analytics Engineer",
+  "location": "Testville, Testland",
+  "description": "<h3>Requirements</h3><ul><li>Model analytics tables in the warehouse so analysts can answer questions</li><li>Data quality checks, orchestration of scheduled workflows, fakeskill-a and fakeskill-b</li></ul><p>You will build data pipelines and warehouse tables for analysts.</p>",
+  "comp_min": null,
+  "comp_max": null
+ },
+ {
+  "url": "https://jobs.example.test/scoring/r04",
+  "title": "Senior Data Engineer",
+  "location": "Remote",
+  "description": "<h3>About the role</h3><p>You will build data pipelines and warehouse tables, own orchestration for scheduled workflows and keep data quality checks running for analysts.</p><h3>Requirements</h3><ul><li>Experience building batch and streaming data pipelines</li><li>Warehouse modelling and orchestration of scheduled workflows</li><li>Strong fakeskill-a and fakeskill-b</li></ul><h3>Nice to have</h3><ul><li>Machine learning model deployment</li></ul><p>We are an equal opportunity employer.</p><p>Please note we are unable to sponsor work authorization.</p>",
+  "comp_min": null,
+  "comp_max": null
+ },
+ {
+  "url": "https://jobs.example.test/scoring/r05",
+  "title": "Senior Data Engineer",
+  "location": "Remote",
+  "description": "<h3>About the role</h3><p>You will build data pipelines and warehouse tables, own orchestration for scheduled workflows and keep data quality checks running for analysts.</p><h3>Requirements</h3><ul><li>Experience building batch and streaming data pipelines</li><li>Warehouse modelling and orchestration of scheduled workflows</li><li>Strong fakeskill-a and fakeskill-b</li></ul><h3>Nice to have</h3><ul><li>Machine learning model deployment</li></ul><p>We are an equal opportunity employer.</p><p>This position requires a fake clearance.</p>",
+  "comp_min": null,
+  "comp_max": null
+ },
+ {
+  "url": "https://jobs.example.test/scoring/r06",
+  "title": "Data Engineer Intern",
+  "location": "Remote",
+  "description": "<h3>About the role</h3><p>You will build data pipelines and warehouse tables, own orchestration for scheduled workflows and keep data quality checks running for analysts.</p><h3>Requirements</h3><ul><li>Experience building batch and streaming data pipelines</li><li>Warehouse modelling and orchestration of scheduled workflows</li><li>Strong fakeskill-a and fakeskill-b</li></ul><h3>Nice to have</h3><ul><li>Machine learning model deployment</li></ul><p>We are an equal opportunity employer.</p>",
+  "comp_min": null,
+  "comp_max": null
+ },
+ {
+  "url": "https://jobs.example.test/scoring/r07",
+  "title": "Junior Data Engineer",
+  "location": "Remote",
+  "description": "<h3>About the role</h3><p>You will build data pipelines and warehouse tables, own orchestration for scheduled workflows and keep data quality checks running for analysts.</p><h3>Requirements</h3><ul><li>Experience building batch and streaming data pipelines</li><li>Warehouse modelling and orchestration of scheduled workflows</li><li>Strong fakeskill-a and fakeskill-b</li></ul><h3>Nice to have</h3><ul><li>Machine learning model deployment</li></ul><p>We are an equal opportunity employer.</p>",
+  "comp_min": null,
+  "comp_max": null
+ },
+ {
+  "url": "https://jobs.example.test/scoring/r08",
+  "title": "Engineering Manager, Data Platform",
+  "location": "Remote",
+  "description": "<h3>About the role</h3><p>You will build data pipelines and warehouse tables, own orchestration for scheduled workflows and keep data quality checks running for analysts.</p><h3>Requirements</h3><ul><li>Experience building batch and streaming data pipelines</li><li>Warehouse modelling and orchestration of scheduled workflows</li><li>Strong fakeskill-a and fakeskill-b</li></ul><h3>Nice to have</h3><ul><li>Machine learning model deployment</li></ul><p>We are an equal opportunity employer.</p>",
+  "comp_min": null,
+  "comp_max": null
+ },
+ {
+  "url": "https://jobs.example.test/scoring/r09",
+  "title": "Senior Data Engineer",
+  "location": "Onsite-Only-Fakeville",
+  "description": "<h3>About the role</h3><p>You will build data pipelines and warehouse tables, own orchestration for scheduled workflows and keep data quality checks running for analysts.</p><h3>Requirements</h3><ul><li>Experience building batch and streaming data pipelines</li><li>Warehouse modelling and orchestration of scheduled workflows</li><li>Strong fakeskill-a and fakeskill-b</li></ul><h3>Nice to have</h3><ul><li>Machine learning model deployment</li></ul><p>We are an equal opportunity employer.</p>",
+  "comp_min": null,
+  "comp_max": null
+ },
+ {
+  "url": "https://jobs.example.test/scoring/r10",
+  "title": "Senior Data Engineer",
+  "location": "Remote",
+  "description": "<h3>Requirements</h3><ul><li>Proven record negotiating long-term vendor contracts</li><li>Quarterly budgeting and procurement</li></ul><p>Coordinate suppliers, warehouses and delivery schedules across regions.</p>",
+  "comp_min": null,
+  "comp_max": null
+ },
+ {
+  "url": "https://jobs.example.test/scoring/r11",
+  "title": "Senior Accountant",
+  "location": "Remote",
+  "description": "<h3>Requirements</h3><ul><li>Proven record negotiating long-term vendor contracts</li><li>Quarterly budgeting and procurement</li></ul><p>Coordinate suppliers, warehouses and delivery schedules across regions.</p>",
+  "comp_min": null,
+  "comp_max": null
+ },
+ {
+  "url": "https://jobs.example.test/scoring/r12",
+  "title": "Senior Data Engineer",
+  "location": "Remote",
+  "description": "<h3>About the role</h3><p>You will build data pipelines and warehouse tables, own orchestration for scheduled workflows and keep data quality checks running for analysts.</p><h3>Requirements</h3><ul><li>Experience building batch and streaming data pipelines</li><li>Warehouse modelling and orchestration of scheduled workflows</li><li>Strong fakeskill-a and fakeskill-b</li></ul><h3>Notes</h3><ul><li>Machine learning model deployment</li></ul><p>We are an equal opportunity employer.</p><h3>Requirements</h3><ul><li>Production experience with fakeskill-gap</li></ul>",
+  "comp_min": null,
+  "comp_max": null
+ }
+]

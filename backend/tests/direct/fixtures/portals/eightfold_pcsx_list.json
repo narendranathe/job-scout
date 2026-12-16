@@ -1,0 +1,43 @@
+{
+  "status": 200,
+  "error": {
+    "message": "",
+    "body": ""
+  },
+  "data": {
+    "positions": [
+      {
+        "id": 2001,
+        "displayJobId": "PX-2001",
+        "name": "Senior Data Engineer",
+        "locations": [
+          "Faketown, Testland"
+        ],
+        "standardizedLocations": [
+          "Faketown, TL"
+        ],
+        "postedTs": 1797100000,
+        "creationTs": 1790000000,
+        "department": "Data",
+        "workLocationOption": "onsite",
+        "atsJobId": "PX-2001",
+        "positionUrl": "/careers/job/2001"
+      },
+      {
+        "id": 2002,
+        "displayJobId": "PX-2002",
+        "name": "AI Engineer",
+        "locations": [
+          "Remote, Testland"
+        ],
+        "postedTs": 1797200000,
+        "creationTs": 1791000000,
+        "department": "AI",
+        "workLocationOption": "remote",
+        "positionUrl": "/careers/job/2002"
+      }
+    ],
+    "count": 2,
+    "sortBy": "timestamp"
+  }
+}
