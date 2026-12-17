@@ -52,7 +52,7 @@ This file is the persistent project context for agents and maintainers.
 - 95 PDF resume vault + filename parser (150+ naming patterns) + TF-IDF cosine-similarity engine.
 - 8 vault endpoints under `/api/vault/`. Frontend integration deferred (see Open Issues).
 
-**Direct Sourcing (2026-12-17, PR #157, branch `claude/direct-sourcing-pipeline`, not yet merged):**
+**Direct Sourcing (2026-12-17, merged to `main` in PR #157):**
 - `backend/direct/` pulls roles straight from employer ATS endpoints: collectors (Greenhouse, Lever, Ashby, BambooHR, Workday, Eightfold, Oracle HCM, sitemap + JSON-LD; SmartRecruiters is blocked by its robots.txt), stages (dedupe, knockouts, detail fetch, semantic, rerank), SQLite store (`roles`, `runs`), scheduler (digest, alarms, `.github/workflows/direct-sweep.yml`), MCP server plus human approval gate, eval kit, dashboard Coverage tab. Overview and runbook: `docs/direct-sourcing.md`; engineering contract: `backend/direct/CONTRACT.md`.
 - Hard rules: the human submits (no submit/auto-fill code), no login-walled data and no bot-wall bypass, polite HTTP (robots, `Retry-After`, 1 req/s/host, honest generic user agent), open-source models only with visible degradation flags, candidate facts only in the gitignored `backend/direct/candidate.local.json`, lean Render runtime (optional deps in `backend/requirements-direct.txt`), offline tests.
 - Verification at integration time: full backend suite green except the 4 known baseline failures, offline end-to-end smoke through every registered collector and all stages, `python -m direct eval` PASS, `npm run build` OK, `import direct` / `import server` work with `sqlite_vec`, `fastembed`, `mcp`, `ollama` blocked.
@@ -150,7 +150,7 @@ This file is the persistent project context for agents and maintainers.
 ## Open Issues and Next Work
 
 **Direct Sourcing (open, in priority order):**
-- **Follow-up PRDs (filed 2026-12-17, each built on its own branch stacked on PR #157; the PRD issue links its PR):**
+- **Follow-up PRDs (filed 2026-12-17, each built on its own branch from the PR #157 code; a PR is opened only after an independent audit says verified):**
   - **#158 honest scoring** — a title-only marker, a real-model check, label and calibrate tooling. Addresses the "title-scored" and "rerank untested" items below.
   - **#159 safe real-profile mode** — profile from a secret, private vs public export, encrypted state, `doctor`, `init`. Addresses the candidate-profile, bootstrap and publication items below.
   - **#160 coverage breadth** — a `partial` status, an empty-board rule, `verify-targets`, triage of the 28 Playwright targets, compliance drift, and dated decisions for Taleo, iCIMS, SuccessFactors, Phenom and Radancy.
@@ -203,6 +203,6 @@ The README now traces salary normalization and source retries to their implement
 
 The foundation and all seven streams (ats-collectors, hard-portals, scoring, mcp-server, scheduler-alerts, eval-dedupe, dashboard-coverage) were built, audited and then integrated. Integrator work: shared-file requests applied (dead-slug fixes in `companies.py`, `total_active` in `export_data.py`, requirements, `CONTRACT.md`, CI steps), `comp_currency` persisted, coverage `flags.run` added, digest ordered by rerank fit, `docs/direct-sourcing.md`, this file, the CHANGELOG and a README pointer. Full backend suite, offline end-to-end smoke, `python -m direct eval`, frontend build and the blocked-optional-imports check were run (results in the integrator report, not repeated here). Not merged and no PR opened. The orchestrator commits. Open work is in `## Open Issues and Next Work` above; the checkpoint note in `docs/direct-sourcing/CHECKPOINT.md` and its restart script are build scaffolding and can be deleted once this is merged.
 
-### 2026-12-17 · Direct Sourcing PR opened, follow-up PRDs filed
+### 2026-12-17 · Direct Sourcing merged, follow-up builds paused
 
-PR #157 carries the finished build as one clean commit on `claude/direct-sourcing-pipeline`; the earlier working branch `claude/eloquent-carson-dotsu3` is superseded and should not be merged. Four follow-up PRDs were filed (#158 to #161) and are being built slice by slice, test first, each on its own branch stacked on #157. Nothing is merged yet. Open next: review PR #157, then the stacked PRs in the order #159, #158, #161, #160.
+PR #157 (the finished Direct Sourcing build, one clean commit) was merged to `main`. Four follow-up PRDs were filed (#158 to #161) and are built slice by slice, test first, each on its own branch. The build was paused for a usage limit: #159 (`claude/direct-safe-profile-mode`, slices 1 to 3 of 6) and #158 (`claude/direct-honest-scoring`, slices 1 to 3 of 5 plus a work-in-progress slice 4) are pushed but not audited; #161 and #160 are not started; no follow-up PR exists yet. The restart note and a self-contained restart script are on the holder branch `claude/direct-followups-resume` (not a PR branch). The scheduled `direct-sweep.yml` has never run on GitHub: run it once with the `bootstrap` input before trusting it. The superseded working branch `claude/eloquent-carson-dotsu3` is deliberately kept; do not merge it.
