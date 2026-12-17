@@ -32,7 +32,7 @@ import math
 from typing import Optional, Sequence
 
 from direct.models import PipelineRole, compute_content_hash, pack_embedding
-from direct.scoring import text as T, titles
+from direct.scoring import provenance, text as T, titles
 from direct.scoring.embedder import Embedder, EmbedderUnavailable, HashEmbedder, build_embedder, l2_normalize
 from direct.scoring.vecstore import make_vector_store, reusable_embedding
 from direct.stages.base import Stage, StageContext, register_stage
@@ -92,6 +92,7 @@ class SemanticStage(Stage):
             ctx.run_flags["semantic_mode"] = "lane_only"
             ctx.degrade("semantic", "lane-only mode (profile text missing or unreadable)")
             self._lane_only(ctx, live)
+            self._mark_title_only(ctx, live, "none")
             return roles
         ctx.run_flags["semantic_mode"] = "embedding"
 
@@ -107,7 +108,27 @@ class SemanticStage(Stage):
             ctx.degrade("semantic", f"embedder={embedder.backend} ({why or 'fallback'})")
         else:
             ctx.run_flags["semantic_embedder"] = embedder.backend
+        self._mark_title_only(ctx, live, embedder.model_id)
         return roles
+
+    # ------------------------------------------------------------ provenance
+    def _mark_title_only(self, ctx: StageContext, live: list[PipelineRole], embedder_id: str) -> None:
+        """PRD #158: a role scored with an empty / very short description says so.
+
+        The marker is a reason (``SEM_TITLE_ONLY``) so it is persisted, shown in the
+        digest and carried by every exporter that carries reason codes.  It never
+        changes the verdict or the score.
+        """
+        for pr in live:
+            if pr.knocked_out or provenance.has_title_only_reason(pr.reasons):
+                continue
+            chars = provenance.plain_length(pr.description)
+            if chars >= provenance.MIN_DESCRIPTION_CHARS:
+                continue
+            pr.add_reason(self.name, provenance.RULE_TITLE_ONLY,
+                          "scored from the title alone: the description is empty or very short",
+                          embedder=embedder_id, description_chars=chars)
+            ctx.cut(self.name, provenance.RULE_TITLE_ONLY)
 
     # ------------------------------------------------------------- lane-only
     def _lane_only(self, ctx: StageContext, live: list[PipelineRole]) -> None:

@@ -11,7 +11,7 @@ import sqlite3
 
 from direct.models import STATUSES, VERDICTS
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2  # 2: roles.claim_ttl_minutes (additive; PRD #161)
 
 #: PRD column list, in order.  Do not edit.
 PRD_ROLE_COLUMNS = (
@@ -42,6 +42,7 @@ ADDITIVE_ROLE_COLUMNS = {
     "embedding_model": "TEXT",
     "missing_runs": "INTEGER NOT NULL DEFAULT 0",
     "comp_currency": "TEXT",  # ISO code of comp_min/comp_max when the collector knows it
+    "claim_ttl_minutes": "INTEGER",  # lease length of the current claim (NULL: none or unknown)
 }
 ROLE_COLUMNS = PRD_ROLE_COLUMNS + tuple(ADDITIVE_ROLE_COLUMNS)
 
@@ -81,7 +82,8 @@ CREATE TABLE IF NOT EXISTS roles (
     external_id     TEXT,
     embedding_model TEXT,
     missing_runs    INTEGER NOT NULL DEFAULT 0,
-    comp_currency   TEXT
+    comp_currency   TEXT,
+    claim_ttl_minutes INTEGER
 )
 """
 

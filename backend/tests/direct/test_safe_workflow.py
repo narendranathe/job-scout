@@ -241,9 +241,10 @@ def test_real_profile_with_a_passphrase_leaves_only_ciphertext_in_every_uploadab
 def test_the_docs_have_one_section_for_this_prd_and_it_matches_the_commands():
     text = (REPO / "docs" / "direct-sourcing.md").read_text(encoding="utf-8")
     heading = "## Safe real-profile mode, publication stance and first-run doctor"
-    assert text.count(heading) == 1 and text.index(heading) > text.index("## Known gaps")    # at the end
-    section = text.split(heading, 1)[1]
-    assert "## " not in section                                                               # it is the last section
+    assert text.count(heading) == 1 and text.index(heading) > text.index("## Known gaps")    # after "Known gaps"
+    # Read up to the next level-2 heading, so other PRDs can add sections after this one.
+    section = text.split(heading, 1)[1].split("\n## ", 1)[0]
+    assert "\n## " not in section
     for needle in ("DIRECT_CANDIDATE_JSON_B64", "DIRECT_STATE_PASSPHRASE", "state_unprotected", "doctor --ci",
                    "import-registry --dry-run", "python -m direct init", "exit codes", "private", "public"):
         assert needle.lower() in section.lower(), needle

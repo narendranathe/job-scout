@@ -49,7 +49,7 @@ from pathlib import Path
 from typing import Any, Iterable, Mapping, Optional, Union
 
 from direct.exporters._db import clip, has_table, loads, open_readonly, safe_url
-from direct.models import COVERAGE_NEUTRAL_STATUSES, COVERAGE_OK_STATUSES
+from direct.models import COVERAGE_NEUTRAL_STATUSES, COVERAGE_OK_STATUSES, COVERAGE_STATUSES
 from direct.pipeline import diff_coverage
 
 COVERAGE_EXPORT_SCHEMA_VERSION = 1
@@ -67,9 +67,9 @@ LAG_LABELS = ("before first seen", "<1h", "1-6h", "6-24h", "1-3d", ">3d")
 
 #: Statuses reported in ``not_covered`` (a rate limit is transient: an alarm, not a gap).
 NOT_COVERED_STATUSES = ("unsupported", "restricted", "blocked", "robots_disallowed")
-_FAILING_STATUSES = frozenset(
-    {"not_found", "blocked", "rate_limited", "robots_disallowed", "tenant_migrated", "timeout", "error"}
-)
+#: Derived from the vocabulary, as the scheduler does, so a new status such as
+#: ``partial`` cannot be left out of the dashboard's failing count by accident.
+_FAILING_STATUSES = COVERAGE_STATUSES - COVERAGE_OK_STATUSES - COVERAGE_NEUTRAL_STATUSES
 _SEVERITY_ORDER = {"critical": 0, "warning": 1, "info": 2}
 
 

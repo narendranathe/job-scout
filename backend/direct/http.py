@@ -352,8 +352,14 @@ class PoliteClient:
         timeout: Optional[float] = None,
         cache_ttl: Optional[float] = None,
         use_cache: bool = True,
+        max_attempts: Optional[int] = None,
     ) -> HttpResult:
-        """Make one polite request.  Never raises except :class:`BudgetExceeded`."""
+        """Make one polite request.  Never raises except :class:`BudgetExceeded`.
+
+        ``max_attempts`` limits the attempts for this call only (at least 1).  It
+        can lower the client's policy but never raise it above ``self.max_attempts``
+        (R3: at most 3 attempts by default).  ``None`` means the client's policy.
+        """
         method = method.upper()
         hdrs = {"User-Agent": USER_AGENT, "Accept": "application/json, text/html;q=0.8, */*;q=0.5"}
         for k, v in (headers or {}).items():
@@ -383,20 +389,23 @@ class PoliteClient:
             if entry.last_modified:
                 hdrs["If-Modified-Since"] = entry.last_modified
 
-        result = self._execute(method, url, hdrs, body, timeout or self.timeout, entry)
+        attempts = self.max_attempts if max_attempts is None else max(1, min(int(max_attempts), self.max_attempts))
+        result = self._execute(method, url, hdrs, body, timeout or self.timeout, entry, attempts)
         if result.ok and not result.from_cache and result.status != 304 and self.cache_enabled and use_cache:
             self._cache_store(ckey, url, result)
         return result
 
     # ---------------------------------------------------------- execution ---
 
-    def _execute(self, method, url, hdrs, body, timeout, entry: Optional[_CacheEntry]) -> HttpResult:
+    def _execute(
+        self, method, url, hdrs, body, timeout, entry: Optional[_CacheEntry], attempts: Optional[int] = None
+    ) -> HttpResult:
         cur_url, cur_method, cur_body = url, method, body
         for hop in range(self.max_redirects + 1):
             gate = self._gate(cur_url, cur_method)
             if gate is not None:
                 return gate
-            result, raw = self._send(cur_method, cur_url, hdrs, cur_body, timeout)
+            result, raw = self._send(cur_method, cur_url, hdrs, cur_body, timeout, attempts)
             if raw is not None and raw.status in _REDIRECT_STATUS:
                 location = _lower_headers(raw.headers).get("location")
                 if location:
@@ -417,12 +426,15 @@ class PoliteClient:
             return result
         return HttpResult(url=cur_url, method=method, error="too many redirects")
 
-    def _send(self, method, url, hdrs, body, timeout) -> tuple[HttpResult, Optional[TransportResponse]]:
+    def _send(
+        self, method, url, hdrs, body, timeout, max_attempts: Optional[int] = None
+    ) -> tuple[HttpResult, Optional[TransportResponse]]:
         """Attempt loop (retries/backoff) for a single URL; classifies the outcome."""
+        limit = self.max_attempts if max_attempts is None else max_attempts
         host = urlsplit(url).netloc.lower()
         result = HttpResult(url=url, method=method)
         raw: Optional[TransportResponse] = None
-        for attempt in range(1, self.max_attempts + 1):
+        for attempt in range(1, limit + 1):
             self._throttle(host)
             self._count(host)
             result.attempts = attempt
@@ -431,12 +443,12 @@ class PoliteClient:
             except TransportTimeout as exc:
                 raw = None
                 result.timed_out, result.error = True, f"timeout: {exc}"
-                self._backoff(attempt, None)
+                self._backoff(attempt, None, limit)
                 continue
             except TransportError as exc:
                 raw = None
                 result.timed_out, result.error = False, f"transport error: {exc}"
-                self._backoff(attempt, None)
+                self._backoff(attempt, None, limit)
                 continue
             result.timed_out, result.error = False, None
             headers = _lower_headers(raw.headers)
@@ -455,11 +467,11 @@ class PoliteClient:
             if status == 429:
                 result.retry_after = retry_after
                 result.error = "HTTP 429"
-                if attempt < self.max_attempts:
+                if attempt < limit:
                     if retry_after is not None and retry_after > self.max_retry_after:
                         pass  # too long to wait inside a sweep: give up now
                     else:
-                        self._backoff(attempt, retry_after)
+                        self._backoff(attempt, retry_after, limit)
                         continue
                 result.rate_limited = True
                 wait = retry_after if retry_after is not None else 60.0
@@ -468,8 +480,8 @@ class PoliteClient:
                 break
             if status in _RETRYABLE_STATUS:
                 result.error = f"HTTP {status}"
-                if attempt < self.max_attempts:
-                    self._backoff(attempt, retry_after)
+                if attempt < limit:
+                    self._backoff(attempt, retry_after, limit)
                     continue
                 break
             result.ok = 200 <= status < 300 or status == 304
@@ -486,8 +498,8 @@ class PoliteClient:
                 self._blocked_streak[host] = 0
         return result, raw
 
-    def _backoff(self, attempt: int, retry_after: Optional[float]) -> None:
-        if attempt >= self.max_attempts:
+    def _backoff(self, attempt: int, retry_after: Optional[float], limit: Optional[int] = None) -> None:
+        if attempt >= (self.max_attempts if limit is None else limit):
             return
         delay = min(self.backoff_base * (2 ** (attempt - 1)), self.backoff_max)
         if retry_after is not None:
@@ -512,6 +524,26 @@ class PoliteClient:
             self._next_slot[host] = slot + self._interval(host)
         if slot > now:
             self.clock.sleep(slot - now)
+
+    def robots_allows(self, url: str) -> bool:
+        """Whether ``robots.txt`` lets our agent fetch ``url`` (no request to ``url`` itself).
+
+        Uses the same cached, rate-limited robots fetch as :meth:`request`, so the
+        answer always matches what a real request would do.  Conservative: False
+        for a non-http(s) URL, for rules that disallow the path, and whenever the
+        robots file cannot be had (unreachable, rate limited, challenge page).
+        True without any request when ``respect_robots`` is off.
+        """
+        parts = urlsplit(url)
+        if parts.scheme not in ("http", "https") or not parts.netloc:
+            return False
+        if not self.respect_robots or parts.path == "/robots.txt":
+            return True
+        host = parts.netloc.lower()
+        robots = self._robots_for(f"{parts.scheme}://{host}", host)
+        if isinstance(robots, HttpResult) or robots.unreachable:
+            return False
+        return robots.parser is None or robots.parser.allows(_robots_target(parts))
 
     # --------------------------------------------------------------- gates --
 

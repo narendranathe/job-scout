@@ -20,7 +20,7 @@ def test_roles_columns_match_prd_then_additive(tmp_db):
     ]
     assert cols[: len(prd)] == prd
     assert set(cols[len(prd):]) == {"content_hash", "claimed_at", "external_id", "embedding_model", "missing_runs",
-                                "comp_currency"}
+                                "comp_currency", "claim_ttl_minutes"}
     pk = [r["name"] for r in tmp_db.execute("PRAGMA table_info(roles)") if r["pk"]]
     assert pk == ["url"]
 

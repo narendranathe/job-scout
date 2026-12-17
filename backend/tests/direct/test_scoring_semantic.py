@@ -78,7 +78,9 @@ def test_verdict_policy_pass_maybe_low(tmp_db, fake_client, profile):
     out, ctx = run_stage(tmp_db, fake_client, cand(profile), prs, embedder=ScriptedEmbedder())
     assert [p.verdict for p in out] == ["PASS", "MAYBE", "LOW", "PASS"]
     assert all(0.0 <= p.score <= 1.0 for p in out)
-    assert [r["rule"] for p in out for r in p.reasons] == ["SEM_PASS", "SEM_LANE_MAYBE", "SEM_LOW", "SEM_PASS"]
+    # fixtures carry one-word descriptions, so every role also gets the PRD #158 SEM_TITLE_ONLY marker
+    assert [r["rule"] for p in out for r in p.reasons if r["rule"] != "SEM_TITLE_ONLY"] == [
+        "SEM_PASS", "SEM_LANE_MAYBE", "SEM_LOW", "SEM_PASS"]
     assert ctx.cut_counts["semantic.SEM_PASS"] == 2 and ctx.cut_counts["semantic.SEM_LANE_MAYBE"] == 1
     assert ctx.cut_counts["semantic.SEM_LOW"] == 1 and not ctx.degraded
 

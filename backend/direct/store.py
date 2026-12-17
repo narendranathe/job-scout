@@ -38,6 +38,7 @@ EXPLICIT_COLUMNS = frozenset(
         "status",
         "claimed_by",
         "claimed_at",
+        "claim_ttl_minutes",
     }
 )
 _TERMINAL_STATUSES = ("applied", "skipped", "closed")
@@ -80,6 +81,57 @@ def open_db(path: Union[str, os.PathLike, None] = None, *, check_same_thread: bo
         conn.execute("PRAGMA synchronous = NORMAL")
     ensure_schema(conn)
     return conn
+
+
+def resolve_db_path(path: Union[str, os.PathLike, None] = None) -> str:
+    """The database location as a string: ``path``, else ``$DIRECT_DB_PATH``, else the default."""
+    return str(path) if path is not None else str(db_path_from_env())
+
+
+def open_db_readonly(path: Union[str, os.PathLike, None] = None, *, check_same_thread: bool = True) -> sqlite3.Connection:
+    """Open an EXISTING database strictly read-only (SQLite ``mode=ro`` URI).
+
+    Writes fail inside SQLite itself (``attempt to write a readonly database``),
+    whatever the caller does; ``PRAGMA query_only`` is set on top as a second
+    lock.  Unlike :func:`open_db` this never creates the file, never runs
+    ``ensure_schema`` (so a database from an older schema is read as it is) and
+    never changes the journal mode.  A WAL database needs its directory (or its
+    ``-wal``/``-shm`` files) readable by the reading process; see the MCP
+    README for the split deployment.  ``:memory:`` is rejected.
+    """
+    target = resolve_db_path(path)
+    if target == ":memory:":
+        raise ValueError("a read-only connection needs a database file, not ':memory:'")
+    uri = Path(target).resolve().as_uri() + "?mode=ro"
+    conn = sqlite3.connect(uri, uri=True, timeout=30.0, isolation_level=None, check_same_thread=check_same_thread)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA busy_timeout = 30000")
+    conn.execute("PRAGMA query_only = ON")
+    return conn
+
+
+def snapshot_readonly_copy(dest: Union[str, os.PathLike], path: Union[str, os.PathLike, None] = None) -> Path:
+    """Write a consistent, non-WAL copy of the database to ``dest`` (``VACUUM INTO``).
+
+    The copy is meant for a reader that cannot write next to the file (a
+    read-only mount, another OS user): a rollback-journal database needs no
+    ``-shm``/``-wal`` files, which :func:`open_db_readonly` could not create
+    there.  The source is opened read-only; ``dest`` is replaced atomically, so
+    a reader never sees a half-written file.  Returns ``dest``.
+    """
+    dest_path = Path(dest)
+    dest_path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dest_path.with_name(dest_path.name + ".tmp")
+    if tmp.exists():
+        tmp.unlink()
+    # VACUUM is refused under query_only, so use a bare mode=ro connection (still unable to write the source)
+    src = sqlite3.connect(Path(resolve_db_path(path)).resolve().as_uri() + "?mode=ro", uri=True, timeout=30.0)
+    try:
+        src.execute("VACUUM INTO ?", (str(tmp),))
+    finally:
+        src.close()
+    os.replace(tmp, dest_path)
+    return dest_path
 
 
 @contextmanager
@@ -387,29 +439,50 @@ def reconcile_closed(
 DEFAULT_CLAIM_TTL_SECONDS = 900
 
 
+def _ttl_minutes(ttl_seconds: int) -> int:
+    """Whole minutes (rounded up, at least 1) for a ttl given in seconds."""
+    return max(1, -(-int(ttl_seconds) // 60))
+
+
 def claim_role(
     conn: sqlite3.Connection,
     url: str,
     agent: str,
     now: TimeLike,
     ttl_seconds: int = DEFAULT_CLAIM_TTL_SECONDS,
+    *,
+    claim_ttl_minutes: Optional[int] = None,
 ) -> bool:
     """Atomically claim a role for ``agent``; True iff this call got it.
 
     One UPDATE decides: the role must be open, not applied/skipped/closed, and
     unclaimed, claimed by the same agent, or claimed with a claim older than
     ``ttl_seconds``.  Sets ``claimed_by``, ``claimed_at`` and status ``claimed``.
+
+    The lease length travels with the claim in ``claim_ttl_minutes``: the given
+    value, else ``ttl_seconds`` rounded up to whole minutes.  A refused claim
+    changes nothing.  ``release_role`` clears it again.
     """
     if not agent:
         raise ValueError("agent must be a non-empty string")
     ts = _ts(now)
     cutoff = _ts(datetime.fromisoformat(ts.replace("Z", "+00:00")) - timedelta(seconds=ttl_seconds))
+    minutes = max(1, int(claim_ttl_minutes)) if claim_ttl_minutes is not None else _ttl_minutes(ttl_seconds)
     cur = conn.execute(
-        "UPDATE roles SET claimed_by = ?, claimed_at = ?, status = 'claimed' "
+        "UPDATE roles SET claimed_by = ?, claimed_at = ?, status = 'claimed', claim_ttl_minutes = ? "
         "WHERE url = ? AND closed_at IS NULL "
         "AND status NOT IN ('applied','skipped','closed') "
         "AND (claimed_by IS NULL OR claimed_at IS NULL OR claimed_at < ? OR claimed_by = ?)",
-        (agent, ts, url, cutoff, agent),
+        (agent, ts, minutes, url, cutoff, agent),
+    )
+    return cur.rowcount == 1
+
+
+def set_claim_ttl(conn: sqlite3.Connection, url: str, agent: str, minutes: int) -> bool:
+    """Change the lease length of a claim ``agent`` holds (whole minutes, at least 1)."""
+    cur = conn.execute(
+        "UPDATE roles SET claim_ttl_minutes = ? WHERE url = ? AND claimed_by = ?",
+        (max(1, int(minutes)), url, agent),
     )
     return cur.rowcount == 1
 
@@ -421,7 +494,7 @@ def release_role(
     ``claimed``/``awaiting_approval`` go back to ``status``; others keep theirs."""
     _check_choice(status, STATUSES, "status")
     cur = conn.execute(
-        "UPDATE roles SET claimed_by = NULL, claimed_at = NULL, "
+        "UPDATE roles SET claimed_by = NULL, claimed_at = NULL, claim_ttl_minutes = NULL, "
         "status = CASE WHEN status IN ('claimed','awaiting_approval') THEN ? ELSE status END "
         "WHERE url = ? AND claimed_by IS NOT NULL AND (? IS NULL OR claimed_by = ?)",
         (status, url, agent, agent),
@@ -490,3 +563,8 @@ def set_kv(conn: sqlite3.Connection, key: str, value: Optional[str], now: Option
         "ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
         (key, value, _ts(now) if now is not None else now_iso()),
     )
+
+
+def delete_kv(conn: sqlite3.Connection, key: str) -> bool:
+    """Remove ``key`` from the kv table; True iff a row was deleted (idempotent)."""
+    return conn.execute("DELETE FROM kv WHERE key = ?", (key,)).rowcount > 0

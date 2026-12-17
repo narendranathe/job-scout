@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /v1/boards/
+Disallow: /embed/
+Disallow: /private/

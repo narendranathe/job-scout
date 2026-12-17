@@ -1,0 +1,6 @@
+# synthetic robots.txt, same rules, re-formatted and re-commented
+
+User-agent: *   
+Allow: /v1/boards/
+# changed comment
+Disallow: /embed/

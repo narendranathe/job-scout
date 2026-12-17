@@ -104,6 +104,7 @@ export function ageLabel(iso, now = Date.now()) {
 export const STATUS_META = {
   ok: { icon: "✓", label: "ok", tone: "ok" },
   empty: { icon: "○", label: "empty", tone: "muted" },
+  partial: { icon: "◐", label: "partial", tone: "warn" },
   rate_limited: { icon: "⏳", label: "rate limited", tone: "warn" },
   timeout: { icon: "⌛", label: "timeout", tone: "warn" },
   robots_disallowed: { icon: "⊘", label: "robots disallow", tone: "warn" },

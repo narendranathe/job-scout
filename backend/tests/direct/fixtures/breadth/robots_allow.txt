@@ -1,0 +1,4 @@
+# synthetic robots.txt (allow)
+User-agent: *
+Allow: /v1/boards/
+Disallow: /embed/

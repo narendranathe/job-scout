@@ -287,6 +287,28 @@ wiring that artifact into the Pages build is a maintainer follow-up (see
   without them.
 * **R7** Tests are offline (recorded, trimmed fixtures plus `FakeTransport`).
 
+## Foundation and MCP hardening (PRD #161)
+
+Closes the known foundation gaps of the first release without changing existing
+behaviour; the contract details are in `backend/direct/CONTRACT.md`, section 12.
+
+* Collectors can read the candidate from `CollectContext.candidate` (Workday uses it
+  for its lane-title searches).
+* `PoliteClient` takes a per-call `max_attempts` (it can only lower the policy) and
+  has a public `robots_allows(url)`.
+* The store has `delete_kv`, and a claim carries its lease length in the additive
+  column `roles.claim_ttl_minutes` (schema version 2; existing databases upgrade on
+  open, nothing is lost).
+* The pipeline stores the reasons of roles that stay `UNSCORED`, and runs every stage
+  in a savepoint: a crashing stage leaves no partial writes, is recorded in coverage
+  `errors` and does not stop the sweep.
+* The MCP read tools use a connection that SQLite itself keeps read-only
+  (`store.open_db_readonly`). To make the approval gate hold even against a process
+  that can edit files, run the agent-facing server on a read-only copy or under another
+  OS user and keep `python -m direct approve` where the human runs it:
+  `backend/direct/mcp_server/README.md`, "Split deployment". A read-only WAL database
+  needs a readable directory; a `snapshot_readonly_copy` file does not.
+
 ## Known gaps
 
 See "Open Issues and Next Work" in `specs/README.md`. In short: Workday roles are
@@ -373,3 +395,234 @@ match a stored role, and up to `--examples N` (default 3, `0` hides) truncated
 content ever printed (dry run, stdout, local use); a real import still prints counts
 only. Run it before the first digest: title-only entries re-surface when a posting
 words the title differently.
+
+## Coverage breadth and rot-proofing (PRD #160)
+
+Code: `backend/direct/coverage_rules.py` (all rule logic), hooks of one line each in
+`pipeline.py` and `scheduler/alarms.py`. Tests: `backend/tests/direct/test_breadth_*.py`.
+
+### Coverage statuses: `partial` and the empty-board rule
+
+* **`partial`** is a coverage status for a truncated listing. The ATS collectors report
+  a pagination / role cap hit or a mid-way failure as `error` and still return the
+  roles they read; the pipeline now records that as `partial` (an `error` that returned
+  no roles stays `error`). Only `ok` closes roles, so a partial listing never closes
+  anything. For alarms `partial` is a failure status: ok -> partial raises the usual
+  `new_failure` warning, and it stays open while the target keeps being partial.
+* **Empty boards.** `empty` already never closed roles. The new alarm
+  `suspicious_empty:<company>` (warning) opens when a target reports `empty` for 3
+  consecutive observations after a non-zero count (`ok` or `partial` with roles; the
+  `previous_count` of the oldest empty entry is the baseline when the history window is
+  short). Runs that did not visit the target (fast sweeps) and failed runs are skipped;
+  they neither extend nor break the streak. A board that never had roles never alarms.
+  The alarm resolves when the board has roles again; closing the stale roles is left to
+  a human. The threshold is `scheduler.alarms.DEFAULT_EMPTY_RUNS`.
+
+### `verify-targets`: a dated live check of every target
+
+```
+cd backend
+python -m direct verify-targets --budget 100 [--only FILTER] [--force] [--dry-run] [--out PATH] [--json]
+```
+
+One probe per target (the listing request or the API's own total, see
+`coverage_rules.build_probe`), through the polite client: robots.txt first, 1 request per
+second per host, the generic user agent, no cookies. `--budget` is a hard cap on
+transport calls, robots.txt fetches included; the client runs with one attempt per
+request, so **a 429 stops that host for the rest of the run** (its remaining targets are
+recorded as `skipped: host_rate_limited`) and nothing is retried harder. Non-Workday
+employers go first, then by tier. `--only` takes a comma list of an ats name, `tier:N`
+or a company glob. Disabled and restricted targets and ats types without a probe
+(`playwright`, `portal_unsupported`, `oracle_hcm`) make no request and are recorded as
+`skipped` with the reason.
+
+Results go to `backend/direct/targets/verified.json`: per target a `_verified` object
+(`status`, `checked_on`, `http_status`, `count`, `requests`, `probe`, `skip_reason`,
+`detail`), validated by `coverage_rules.VERIFIED_SCHEMA` (`validate_verified`). The file
+sits in the targets directory, so the loader accepts it: entries carry only `company`
+plus underscore keys, which the loader ignores. A result older than **30 days is stale**
+and is re-checked on the next run, as is any result that said nothing durable
+(`rate_limited`, `blocked`, `timeout`, `error`); fresh results are skipped unless
+`--force`. Workday often answers 429 from shared IPs, so verifying those tenants may
+take several runs.
+
+### The 28 former Playwright targets
+
+Every target is now either collectable or an explicit gap (`test_breadth_targets.py`):
+the 28 targets that carried `ats = "playwright"` (no collector ever existed) were triaged
+on 2026-12-17 from public-web search results, with no request to the employers except the
+verification probes below. Candidates with a public ATS board became ordinary targets in
+`targets/ats.json` (Greenhouse, Ashby, one Workday guess); the rest are
+`portal_unsupported` entries in `targets/portals.json` with `params.status`
+(`unsupported` | `restricted`), a reason, the careers URL and the decision date, so the
+coverage dashboard shows them as gaps. "No public ATS endpoint found" means public-web
+search found none, not that none exists. Rippling runs its own ATS (no collector here; a
+collector is a follow-up). New targets carry `tos: unreviewed`: the owner reviews `access`
+and `tos` before relying on them.
+
+### Compliance drift and the ToS review clock
+
+* **robots.txt hash.** `verify-targets` hashes (sha256 of the directives, ignoring comments,
+  blank lines and line endings) the robots.txt each collected host answered, from the very
+  response the polite client acted on (no extra request), and stores it per host in
+  `verified.json` under `hosts` with `decided_on`. A changed file that still allows every
+  collected path moves the decision hash. A change that makes a previously allowed
+  collected path disallowed records `drift` (the decision hash stays) and raises the
+  **critical `robots_drift:<host>` alarm** until the path is allowed again or the targets
+  are disabled. The polite client already refuses disallowed paths live, so drift costs no
+  politeness; the alarm tells a human to re-review the host. `verify-targets --robots-only`
+  runs just this check for one request per host; an unreachable robots.txt (5xx, 429, no
+  answer) never changes a decision. The check only runs when someone runs the command
+  (a CI job can run it with a small budget): a sweep never writes the tracked file.
+* **ToS review clock.** `verified.json` carries `_compliance.tos_reviewed_on` per target
+  (`verify-targets --only FILTER --mark-tos-reviewed` stamps today, no request). Every
+  sweep copies the findings into its coverage document as `flags.compliance`
+  (`robots_drift`, `tos_review_stale` after **180 days**, `tos_unreviewed` count,
+  `verification_stale` after 30 days) and the scheduler turns them into alarms
+  (`robots_drift` critical, `tos_review_stale` warning, `verification_stale` info;
+  the unreviewed count is informational). Targets that already carried a reviewed `access.tos`
+  from the 2026-12-16 decisions start with that date. The block is omitted when nothing
+  applies and a missing or invalid `verified.json` never fails a sweep.
+
+### Vendors without a collector, and the first verification pass
+
+* **Taleo, iCIMS, SuccessFactors, Phenom, Radancy:** dated robots.txt and terms decisions
+  are in `backend/direct/docs/portals.md` section 5. Result: five documented decisions,
+  zero collectors (iCIMS tenant robots.txt is `Disallow: /`; Radancy's search path is
+  disallowed; the others have no tenant-neutral public feed). `test_breadth_vendors.py`
+  pins the rule: a collector for one of these may only appear with a `collect` decision
+  and its own tests (success, empty, 403, 429, malformed).
+* **First live pass (2026-12-17, 137 of the 150-request budget).** The 137 is the builder's
+  count of every transport call, robots.txt fetches and two proxy-refused attempts included
+  (see `backend/direct/docs/portals.md` section 5.6). The per-target request counts stored in
+  `verified.json` add up to 125; the other 12 calls are not itemised per target. Every enabled target
+  with a probe was checked once, non-Workday first: 97 ok, 3 empty (Dagster, Webflow,
+  Spotify: the board answered 200 with 0 postings, so those targets deserve a look),
+  13 rate limited (Microsoft and Netflix Eightfold answered 429 on the data request, and 11
+  Workday tenants answered 429 with a bot-wall page, 8 of them already on the robots.txt
+  request; each host was stopped at its first 429 and not retried), 25 disabled and 25
+  without a probe (`portal_unsupported`) recorded as skipped. Salesforce (a Workday guess
+  from triage), Capital One, Walmart and CrowdStrike answered. The seven carried-over Workday tenants
+  (Amex, Target, Deloitte, Cisco, Mastercard, BNY Mellon, State Street) all answered 429,
+  so they are still unverified; re-run `verify-targets --only workday` from another
+  network or on another day. Rate-limited results are re-checked on the next run.
+
+## Honest scoring (PRD #158)
+
+Scores are only as good as what they were computed from. This section covers how a
+stored score says how it was produced, and the tools that check and calibrate the
+model paths. All of it is additive and local; nothing here publishes candidate data.
+
+### Title-only marker
+
+When the semantic stage scores a role whose description is empty or shorter than 120
+plain-text characters (a Workday role the detail-fetch cap left unfetched, for
+example), it records the reason `semantic.SEM_TITLE_ONLY` (extra keys `embedder`,
+`description_chars`). It never changes the verdict or the score; it states how
+trustworthy they are. Everything else derives from that stored reason:
+
+| Where | What shows |
+|-------|------------|
+| digest | a `title-only` entry in the role's facts (PASS) or age bracket (MAYBE); the payload entry carries `title_only: true` |
+| MCP `list_new_pass`, `search_roles`, `get_role` | `scored_with: {description: "present"\|"title_only", title_only, embedder, reranked}`; when title-only it also carries a `warning` telling a tailoring agent not to invent posting details |
+| exports | the reason code travels with the role (the public shards already carry `stage`/`rule` for every non-private reason); a boolean is `direct.scoring.provenance.has_title_only_reason(reasons)` |
+
+### Detail-fetch priority
+
+The per-run detail-fetch cap (`DIRECT_DETAIL_FETCH_CAP`, default 150) is spent in this
+order: lane-title roles, then company tier (0 first, an unknown company last), then
+age (employer `posted_at`, else first-seen time, newest first). When the cap hits, the
+coverage `degraded` entry and `detail_fetch.skipped_cap_lane` say how many lane-title
+roles were left without a description.
+
+### `python -m direct check-models`
+
+```
+cd backend
+python -m direct check-models                 # embedder + Ollama rerank probe
+python -m direct check-models --skip-rerank   # embedder only
+python -m direct check-models --json          # machine readable
+python -m direct check-models --offline       # never download (HF_HUB_OFFLINE=1)
+```
+
+It loads the configured embedder (`models.embedder`, fastembed `BAAI/bge-small-en-v1.5`
+by default), embeds a fixed sanity set (3 related and 3 unrelated generic job-text
+pairs), and reports the vector dimension, first-call and warm-batch latency, the
+cosines, whether every related pair beats every unrelated pair, and the degraded flags
+a sweep would record. The rerank model is probed with `POST /api/show` on the Ollama
+host (no chat request). `embedder: none` and an empty `rerank_model` are "not
+configured", not failures. Exit codes: `0` every configured model usable, `1` a
+configured model is unusable or fails the ordering check, `2` the candidate file could
+not be read. Optional dependencies stay out of `requirements.txt`:
+`pip install -r backend/requirements-direct.txt`.
+
+The tests use fakes and run offline. An opt-in test runs the real model:
+`cd backend && python -m pytest -q -p no:cacheprovider tests/direct -m real_models`
+(skipped by default, never required in CI).
+
+**When model downloads are blocked.** fastembed downloads the ONNX model files on first
+use. On a machine that can download, run `check-models` once; the files land in the
+fastembed cache (`$FASTEMBED_CACHE_PATH`, default `<tmp>/fastembed_cache`; about 65 MB
+in a `models--Qdrant--bge-small-en-v1.5-onnx-Q` folder plus `blobs`). Copy that whole
+directory to the blocked machine, point `FASTEMBED_CACHE_PATH` at it and run
+`python -m direct check-models --offline`: with the files present it reports OK;
+with them missing it fails fast with `UNUSABLE` and the sweep falls back to the hash
+embedder with the visible flag `semantic: embedder=hash (...)`. Alternatives: set
+`models.embedder` to `ollama` and `ollama pull nomic-embed-text` (a separate registry),
+or `sentence-transformers` with a pre-populated `HF_HOME` and `HF_HUB_OFFLINE=1`.
+
+### Labelling and calibration
+
+The defaults `thresholds.pass` and `thresholds.lane_floor` are placeholders. Two commands
+turn your own judgement on stored roles into better values. Both are local: the labels
+live in `backend/direct/labels.local.jsonl` (override with `$DIRECT_LABELS_PATH`), which
+is gitignored together with `candidate.local.json` and its backups by the single pattern
+`backend/direct/*.local.*`. Labels are created with mode 0600, never logged and never
+exported.
+
+```
+cd backend
+python -m direct label                      # unlabelled open roles, one at a time
+python -m direct label --verdict PASS --verdict MAYBE --company ExampleCo --limit 20
+python -m direct label --all                # include roles that already have a label
+python -m direct calibrate                  # report only
+python -m direct calibrate --write          # also update candidate.local.json (backup first)
+```
+
+`label` reads answers from stdin, so it works interactively or piped. It shows the
+title, company, location, first-seen age and reason codes of each role, but not the
+description (`d` shows it) and not the score or verdict, so the judgement stays blind.
+Roles come in a stable pseudo-random order (a hash of the url), so a stopped session
+resumes where it left off and the sample is not biased toward top scores. Keys: `k`
+keep, `m` maybe, `s` skip, `d` description, `u` undo (restores the previous label),
+`q` quit. The file is append-only; the last record per role wins.
+
+`calibrate` joins the labels with the semantic scores stored in each role's reasons.
+Positive is `keep`, negative is `skip`; `maybe` is ignored unless `--maybe-as keep|skip`.
+Roles scored from the title alone (see the marker above), scored by a different embedder
+than the most common one, or never semantically scored are left out and counted
+(`--include-title-only` keeps the first kind). It refuses with fewer than 30 labels, and
+with fewer than 5 usable keep or skip roles. It prints:
+
+* the proposed `thresholds.pass` (the F-score-optimal score threshold; ties take the median)
+  and `thresholds.lane_floor` (the highest threshold at or below `pass` that still keeps
+  95% of the roles you labelled keep or maybe), next to the current values;
+* precision, recall and F-score (F1) per threshold on a grid, with the current and proposed
+  thresholds marked, and the PASS / MAYBE / LOW counts both settings would give over all
+  stored scored roles;
+* a hold-out check, always: the thresholds are fitted on a deterministic 70% of the
+  labels and scored on the other 30%;
+* an 80% interval for the pass threshold over 200 resamples, plus warnings instead of
+  overstated confidence: fewer than 50 labels, a wide interval, hold-out F-score far below
+  fit F-score, a poor keep / skip separation, a hash stand-in embedder.
+
+Thresholds are on the stored 0-1 score scale, so a proposal takes effect as fitted. The
+embedder's cosine-to-score range is a fixed per-embedder property; the cosine range that
+would spread your labels over 0-1 is printed for information only. `--write` changes only
+`thresholds.pass` and `thresholds.lane_floor` in the candidate file (the file named by
+`--candidate`, `$DIRECT_CANDIDATE_PATH` or `candidate.local.json`; the tracked example is
+never modified), after copying it to `candidate.local.json.bak-<UTC stamp>`, and validates
+the result with the loader's own rules first. Exit codes: `0` report printed (and written
+when asked), `1` refused, `2` the candidate file could not be read or written. Re-run
+`calibrate` after every embedder change: thresholds fitted on the hash stand-in do not
+transfer to a real model.

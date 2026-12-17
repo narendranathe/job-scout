@@ -39,6 +39,7 @@ from typing import Any, Callable, Mapping, Optional, Sequence, TextIO
 
 from direct import store
 from direct.scheduler import delivery, state
+from direct.scoring import provenance
 from direct.scheduler.delivery import Fmt, Sender
 
 DEFAULT_PASS_CAP = 40
@@ -176,6 +177,7 @@ def _entry(row: dict, now_dt: datetime) -> dict:
         "comp_min": row.get("comp_min"),
         "comp_max": row.get("comp_max"),
         "reasons": reason_codes(row.get("reasons")),
+        "title_only": provenance.scored_with(row.get("reasons"), row.get("description") or "")["title_only"],
         "claimed_by": row.get("claimed_by"),
     }
 
@@ -345,6 +347,8 @@ def _pass_block(e: dict, f: Fmt) -> str:
         facts.append(comp)
     if e["score"] is not None:
         facts.append(f"score {e['score']:.2f}")
+    if e.get("title_only"):
+        facts.append(provenance.MARKER)
     lines = [f"- {f.t(e['title'])} ({f.t(' | '.join(facts))})"]
     why = []
     if e["reasons"]:
@@ -391,7 +395,7 @@ def render_digest(d: Digest, f: Fmt) -> str:
     if d.maybe_roles or d.maybe_unlisted:
         lines = [f.b(f"MAYBE ({len(d.maybe_roles) + d.maybe_unlisted})")]
         for e in d.maybe_roles:
-            age = fmt_age(e["age_hours"])
+            age = fmt_age(e["age_hours"]) + (f", {provenance.MARKER}" if e.get("title_only") else "")
             lines.append(f"- {f.t(e['company'])}: {f.t(e['title'])} ({f.t(age)}) {f.url(e['url'])}")
         if d.maybe_unlisted:
             lines.append(f.t(f"+{d.maybe_unlisted} more MAYBE roles not listed"))

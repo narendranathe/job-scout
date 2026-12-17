@@ -6,7 +6,7 @@ from urllib.parse import urlsplit
 
 from direct.collectors import ats_workday
 from direct.collectors.ats_workday import INSTANCE_ORDER, MAX_PROBES, WorkdayCollector, posted_estimate
-from direct.testing import SYNTHETIC_CANDIDATE, Reply
+from direct.testing import SYNTHETIC_CANDIDATE, Reply, make_candidate
 from tests.direct.test_ats_support import NOW, ctx, fx, jr, target
 
 ACME = "https://acme.wd5.myworkdayjobs.com/wday/cxs/acme/ext/jobs"
@@ -77,12 +77,12 @@ def test_one_search_per_lane_term_and_roles_are_deduplicated(fake_client):
     assert res.coverage.count == 2 and "terms=2 (constructor)" in res.coverage.detail
 
 
-def test_terms_come_from_the_candidate_by_default(fake_client, tmp_path, monkeypatch):
-    path = tmp_path / "cand.json"
-    path.write_text(json.dumps(SYNTHETIC_CANDIDATE))
-    monkeypatch.setenv("DIRECT_CANDIDATE_PATH", str(path))
+def test_terms_come_from_the_candidate_by_default(fake_client):
+    # PRD #161 slice 1: the candidate arrives in CollectContext (no config file lookup any more)
     fake_client.transport.add("POST", ACME, jr({"total": 0, "jobPostings": []}))
-    res = WorkdayCollector().collect(wd_target(), fake_client, ctx())
+    c = ctx()
+    c.candidate = make_candidate()
+    res = WorkdayCollector().collect(wd_target(), fake_client, c)
     assert [b["searchText"] for b in bodies(fake_client)] == SYNTHETIC_CANDIDATE["lane_titles"]
     assert "(candidate)" in res.coverage.detail
 

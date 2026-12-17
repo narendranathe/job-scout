@@ -42,7 +42,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Callable, Mapping, Optional, Sequence, TextIO
 
-from direct import store
+from direct import coverage_rules, store
 from direct.models import COVERAGE_NEUTRAL_STATUSES, COVERAGE_OK_STATUSES, COVERAGE_STATUSES
 from direct.pipeline import diff_coverage
 from direct.scheduler import delivery, state
@@ -51,6 +51,7 @@ from direct.scheduler.delivery import Fmt, Sender
 DEFAULT_REALERT_HOURS = 24.0
 DEFAULT_STALE_HOURS = 14.0          # the digest schedule's longest gap is ~11.4h
 DEFAULT_COUNT_DROP_EXPIRE_HOURS = 72.0
+DEFAULT_EMPTY_RUNS = coverage_rules.DEFAULT_EMPTY_RUNS   # PRD #160: consecutive empty runs before "suspicious_empty"
 HISTORY_WINDOW = 12                 # runs examined for un-evaluated edges
 DETAIL_CLIP = 160
 
@@ -102,6 +103,20 @@ def _from_diff(c: Mapping) -> Alarm:
                      f"{who}: tenant migrated, endpoint needs updating", detail, company)
     return Alarm(f"token_404:{company}", "token_404", "warning",
                  f"{who}: board token / slug answers 404", detail, company)
+
+
+def _from_rule(f: Mapping) -> Alarm:
+    """Alarm for one ``coverage_rules`` finding (PRD #160)."""
+    company, ats = f.get("company"), f.get("ats") or "?"
+    who = f"{company} ({ats})"
+    if f["kind"] == "suspicious_empty":
+        return Alarm(
+            f"suspicious_empty:{company}", "suspicious_empty", "warning",
+            f"{who}: {f['empty_runs']} consecutive empty runs after {f['last_nonzero_count']} roles",
+            "the board may have moved or been emptied by a bug; its roles stay open (an empty board never closes "
+            "roles automatically): check the careers page, then close them by hand or fix the target",
+            company, {"baseline": f["last_nonzero_count"]})
+    raise ValueError(f"unknown coverage rule kind {f['kind']!r}")
 
 
 def _alarm_from_row(row: Mapping) -> Alarm:
@@ -185,6 +200,7 @@ def global_alarms(latest: Optional[Mapping], now: datetime, env: Mapping[str, st
             out.append(Alarm(f"import_error:{mod}", "import_error", "critical",
                              f"collector/stage module failed to import: {mod}", _clip(e.get("error"))))
     flags = cov.get("flags", {}) or {}
+    out.extend(compliance_alarms(flags.get("compliance")))
     if flags.get("candidate_is_example"):
         out.append(Alarm("candidate_is_example", "candidate_is_example", "warning",
                          "sweep ran with the placeholder candidate profile: scores and knockouts are not meaningful",
@@ -195,6 +211,33 @@ def global_alarms(latest: Optional[Mapping], now: datetime, env: Mapping[str, st
             continue
         out.append(Alarm(f"degraded:{component}", "degraded", "warning",
                          f"degraded component: {component}", _clip(entry)))
+    return out
+
+
+def compliance_alarms(block: Optional[Mapping]) -> list[Alarm]:
+    """Alarms from ``flags.compliance`` of the latest run (PRD #160); level alarms, recomputed every run."""
+    out: list[Alarm] = []
+    block = block or {}
+    for d in block.get("robots_drift") or []:
+        host = d.get("host")
+        names = ", ".join(d.get("companies") or [])
+        out.append(Alarm(
+            f"robots_drift:{host}", "robots_drift", "critical",
+            f"robots.txt on {host} now disallows a collected path ({len(d.get('companies') or [])} target(s))",
+            _clip(f"paths: {', '.join(d.get('paths') or [])}; targets: {names}. The polite client already refuses "
+                  "these paths; re-review the host's terms, then disable the targets or accept the new robots.txt"),
+            context={"host": host}))
+    stale = block.get("tos_review_stale")
+    if stale:
+        out.append(Alarm("tos_review_stale", "tos_review_stale", "warning",
+                         f"{stale.get('count')} target(s) have a ToS review older than "
+                         f"{coverage_rules.TOS_STALE_AFTER_DAYS} days",
+                         _clip(", ".join(stale.get("companies") or []))))
+    vs = block.get("verification_stale")
+    if vs:
+        out.append(Alarm("verification_stale", "verification_stale", "info",
+                         f"{vs.get('count')} target(s) not verified live in the last {coverage_rules.STALE_AFTER_DAYS} days",
+                         f"oldest result {vs.get('oldest_checked_on')}; run 'python -m direct verify-targets --budget N'"))
     return out
 
 
@@ -226,7 +269,8 @@ def _read_rows(conn: sqlite3.Connection) -> dict[str, sqlite3.Row]:
 
 def evaluate(conn: sqlite3.Connection, now: Any, *, env: Optional[Mapping[str, str]] = None,
              stale_hours: float = DEFAULT_STALE_HOURS,
-             count_drop_expire_hours: float = DEFAULT_COUNT_DROP_EXPIRE_HOURS) -> tuple[dict[str, Alarm], Optional[int]]:
+             count_drop_expire_hours: float = DEFAULT_COUNT_DROP_EXPIRE_HOURS,
+             empty_runs: int = DEFAULT_EMPTY_RUNS) -> tuple[dict[str, Alarm], Optional[int]]:
     """The alarms whose conditions hold now, keyed by alarm key; plus the latest run id.  Read-only."""
     env = os.environ if env is None else env
     now_dt = state.to_dt(now)
@@ -255,6 +299,14 @@ def evaluate(conn: sqlite3.Connection, now: Any, *, env: Optional[Mapping[str, s
             first = state.parse_ts(row["first_raised_at"]) if row is not None and row["resolved_at"] is None else None
             if still_holds(a, cov, first, now_dt, count_drop_expire_hours, latest_is_full=latest_is_full):
                 active[key] = a
+        for f in coverage_rules.suspicious_empty(runs, min_runs=empty_runs):   # level alarm from run history
+            a = _from_rule(f)
+            active[a.key] = a
+        for row in rows.values():            # keep it open after the non-zero baseline left the history window
+            if row["resolved_at"] is None and row["kind"] == "suspicious_empty" and row["key"] not in active:
+                t = _target(cov, row["company"])
+                if (t is None and not latest_is_full) or (t is not None and t.get("status") == "empty"):
+                    active[row["key"]] = _alarm_from_row(row)
     else:                                                       # no run evidence: leave open diff alarms alone
         for row in rows.values():
             if row["resolved_at"] is None and row["kind"] in ("new_failure", "count_drop", "tenant_migrated", "token_404"):
@@ -378,6 +430,7 @@ def run_alarms(
     realert_hours: float = DEFAULT_REALERT_HOURS,
     stale_hours: float = DEFAULT_STALE_HOURS,
     count_drop_expire_hours: float = DEFAULT_COUNT_DROP_EXPIRE_HOURS,
+    empty_runs: int = DEFAULT_EMPTY_RUNS,
     retries: int = 3,
     backoff: float = 2.0,
     sleep: Callable[[float], None] = time.sleep,
@@ -394,7 +447,7 @@ def run_alarms(
     try:
         state.ensure_tables(conn)
         active, latest_id = evaluate(conn, now_dt, env=env, stale_hours=stale_hours,
-                                     count_drop_expire_hours=count_drop_expire_hours)
+                                     count_drop_expire_hours=count_drop_expire_hours, empty_runs=empty_runs)
         reconcile(conn, active, now_dt)
         if latest_id is not None:
             store.set_kv(conn, state.KV_ALARMS_LAST_RUN, str(latest_id), state.iso(now_dt))

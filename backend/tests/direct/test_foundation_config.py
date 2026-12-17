@@ -160,7 +160,8 @@ def test_real_targets_dir_loads_and_covers_companies_py():
     # a playwright entry in companies.py stays playwright unless the portals file
     # deliberately overrides it with a direct (eightfold, sitemap) or documented
     # unsupported-portal target
-    assert all(ts.get(n).ats == "playwright" or "portals" in ts.sources[n] for n in pw)
+    # (PRD #160: the ats layer may also convert one to an ATS target found by triage)
+    assert all(ts.get(n).ats == "playwright" or {"ats", "portals"} & set(ts.sources[n].split(",")) for n in pw)
     assert all(ts.get(n) is not None for n in pw)
     for name, wd in (("PayPal", "wd1"), ("Palo Alto Networks", "wd5"), ("Walmart", "wd504")):
         t = ts.get(name)
