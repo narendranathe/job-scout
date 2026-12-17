@@ -447,7 +447,7 @@
       "tier": 1,
       "params": {
         "status": "unsupported",
-        "reason": "Phenom-style tenant (careers.snowflake.com); Phenom vendor decision 2026-12-17 in portals.md section 1.6: no vendor collector; the generic sitemap route needs a human terms review first",
+        "reason": "Phenom-style tenant (careers.snowflake.com); Phenom vendor decision 2026-12-17 in portals.md section 5.4: no vendor collector; the generic sitemap route needs a human terms review first",
         "search_url": "https://careers.snowflake.com/",
         "decided": "2026-12-17"
       },
@@ -466,7 +466,7 @@
       "tier": 1,
       "params": {
         "status": "unsupported",
-        "reason": "Radancy/TalentBrew-style tenant (careers.blackrock.com); Radancy vendor decision 2026-12-17 in portals.md section 1.7: the vendor search path is disallowed by robots.txt; the generic sitemap route needs a human terms review first",
+        "reason": "Radancy/TalentBrew-style tenant (careers.blackrock.com); Radancy vendor decision 2026-12-17 in portals.md section 5.5: the vendor search path is disallowed by robots.txt; the generic sitemap route needs a human terms review first",
         "search_url": "https://careers.blackrock.com/",
         "decided": "2026-12-17"
       },
@@ -485,7 +485,7 @@
       "tier": 0,
       "params": {
         "status": "restricted",
-        "reason": "iCIMS tenant (careers-sig.icims.com) whose robots.txt is 'User-agent: * / Disallow: /' (fetched 2026-12-17); iCIMS vendor decision in portals.md section 1.4",
+        "reason": "iCIMS tenant (careers-sig.icims.com) whose robots.txt is 'User-agent: * / Disallow: /' (fetched 2026-12-17); iCIMS vendor decision in portals.md section 5.2",
         "search_url": "https://careers.sig.com/",
         "decided": "2026-12-17"
       },
@@ -514,6 +514,44 @@
         "tos": "unreviewed",
         "enabled": true,
         "note": "triage 2026-12-17 (PRD #160): was a playwright target with no collector; reported as a gap with the careers URL, not collected"
+      },
+      "_decision": "unsupported"
+    },
+    {
+      "company": "dbt Labs",
+      "ats": "portal_unsupported",
+      "tier": 1,
+      "params": {
+        "status": "unsupported",
+        "reason": "greenhouse board token dbtlabsinc: the boards API answered HTTP 404 on 2026-12-17 although job pages exist at job-boards.greenhouse.io/dbtlabsinc, so there is no public API feed to read",
+        "search_url": "https://job-boards.greenhouse.io/dbtlabsinc",
+        "decided": "2026-12-17"
+      },
+      "careers_url": "https://job-boards.greenhouse.io/dbtlabsinc",
+      "access": {
+        "robots": "boards-api.greenhouse.io robots.txt fetched 2026-12-17 (see verified.json hosts)",
+        "tos": "unreviewed",
+        "enabled": true,
+        "note": "triage 2026-12-17 (PRD #160): was a playwright target with no collector; the candidate Greenhouse probe did not give a usable feed, so it is reported as a gap with the careers URL"
+      },
+      "_decision": "unsupported"
+    },
+    {
+      "company": "Optiver",
+      "ats": "portal_unsupported",
+      "tier": 1,
+      "params": {
+        "status": "unsupported",
+        "reason": "greenhouse board token optiver: the boards API answered HTTP 200 with 0 postings on 2026-12-17 while optiver.com lists roles, so the real board token is unknown",
+        "search_url": "https://optiver.com/join-us/jobs/",
+        "decided": "2026-12-17"
+      },
+      "careers_url": "https://optiver.com/join-us/jobs/",
+      "access": {
+        "robots": "boards-api.greenhouse.io robots.txt fetched 2026-12-17 (see verified.json hosts)",
+        "tos": "unreviewed",
+        "enabled": true,
+        "note": "triage 2026-12-17 (PRD #160): was a playwright target with no collector; the candidate Greenhouse probe did not give a usable feed, so it is reported as a gap with the careers URL"
       },
       "_decision": "unsupported"
     }
