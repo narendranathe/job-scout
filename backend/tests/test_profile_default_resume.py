@@ -1,4 +1,4 @@
-"""Tests for default_resume_version on user_profile (Issue #39 part A).
+"""Tests for default_resume_version on user_profile.
 
 Covers:
 - column migration in init_profile_tables (idempotent)
@@ -231,8 +231,10 @@ def test_post_profile_correct_bearer_passes(secured_client):
         headers={"Authorization": "Bearer sekret"},
     )
     assert resp.status_code == 200
-    # GET is intentionally not gated; verify the write succeeded.
-    g = secured_client.get("/api/profile").get_json()
+    # GET /api/profile is gated too; send the same Bearer to verify the write.
+    g = secured_client.get(
+        "/api/profile", headers={"Authorization": "Bearer sekret"}
+    ).get_json()
     assert g.get("custom_skills") == ["python"]
 
 
