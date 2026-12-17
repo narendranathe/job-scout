@@ -6,6 +6,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added — Direct Sourcing (2026-12-17)
+
+A pipeline that pulls roles straight from employer ATS endpoints so new postings show up before aggregators list them: direct ATS APIs -> normalize -> dedupe -> knockout rules -> semantic score -> LLM rerank (top 30) -> new-PASS digest -> agent claim over MCP -> human approval. The human submits; nothing in it submits, auto-fills or posts an application. Overview: `docs/direct-sourcing.md`.
+
+- `backend/direct/` (new package, `python -m direct <command>`): SQLite store (`roles`, `runs`; `first_seen_at` set once and enforced by a trigger), polite HTTP client (robots.txt, `Retry-After`, 1 req/s/host, 3 attempts, on-disk cache with conditional requests, generic user agent), per-target coverage statuses, offline test doubles. Contract: `backend/direct/CONTRACT.md`.
+- Collectors: Greenhouse, Lever, Ashby, BambooHR, SmartRecruiters (disabled, blocked by its robots.txt), Workday (tenant-migration detection, per-run detail-fetch cap), Eightfold, Oracle HCM, sitemap + JSON-LD, and explicit `portal_unsupported` markers for nine employers that cannot be collected. Decisions and evidence: `backend/direct/docs/portals.md`.
+- Stages: dedupe (apply `registry.json` and Notion snapshot), title and description knockouts (seniority band, location, sponsorship, clearance, hard-gap and never-claim skills, compensation floor only when disclosed), semantic score (bge-small-en-v1.5 via fastembed, sqlite-vec), rerank (Qwen2.5 / Llama3.1 on Ollama). Every model-dependent part degrades with a visible flag in run coverage.
+- Scheduler and alerts: `python -m direct digest` (new-PASS digest, heartbeat once per UTC day, marked digested only after delivery), `python -m direct alarms` (new / reminder / resolved), `.github/workflows/direct-sweep.yml` (4 runs a day, state kept with `actions/cache` plus an artifact fallback, offline eval gate, coverage export).
+- MCP server (`python -m direct mcp`) and human approval gate (`python -m direct approve`): only the human CLI can mint a one-time approval code.
+- Eval kit (`python -m direct eval`): synthetic golden set, per-rule precision/recall, invariants (first_seen_at immutable, lane-title roles never dropped silently, thin re-collect keeps verdicts, dedupe hides but never deletes).
+- Dashboard: new Coverage tab (`frontend/src/tabs/CoverageTab.jsx`), `python -m direct export-coverage`, `GET /api/direct/coverage` and `GET /api/direct/roles`.
+- `api-data.json` gains a top-level `total_active` (count of all active jobs). The 500-row feed cap and every existing field are unchanged.
+- Candidate facts live only in the gitignored `backend/direct/candidate.local.json` (placeholder: `candidate.example.json`). Optional dependencies are in `backend/requirements-direct.txt` and imported lazily; `backend/requirements.txt` is unchanged.
+
+### Fixed
+- Company registry (`backend/config/companies.py`): 33 dead Greenhouse board tokens (404) corrected, moved to the right ATS (Notion, Zapier, Cohere, Vanta, Amplitude and others to Ashby; CrowdStrike, Snap to Workday) or disabled with a comment; Capital One Workday instance `wd12`; Walmart Workday instance `wd504` (the old host answers 422); CoreWeave and Adyen added.
+- `roles.comp_currency` is now persisted with the compensation figures, so a list endpoint that omits comp can no longer make a foreign-currency role look like it is below the candidate's floor.
+
 ### Added — Multi-User Auth + Company Priority + Search Autocomplete (2026-06-24)
 
 **Multi-user Supabase auth:**

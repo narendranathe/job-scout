@@ -1,0 +1,1 @@
+[{"url": "https://jobs.example.test/ok/1", "company": "Ok Co", "title": "Senior Data Engineer"}, "just a string", 42, null, ["nested", "list"], {}, {"unrelated": "fields", "only": "these"}, {"url": "n/a"}, {"url": "https://jobs.example.test/ok/2", "title": ["Senior", "Data Engineer"], "status": {"name": "Applied"}}]

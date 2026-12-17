@@ -1,0 +1,17 @@
+{
+  "meta": {"totalCount": 3},
+  "result": [
+    {"id": "101", "jobOpeningName": "Senior Data Engineer", "departmentId": "7", "departmentLabel": "Engineering",
+     "employmentStatusLabel": "Full-Time", "location": {"city": "Austin", "state": "Texas"},
+     "atsLocation": {"country": "United States", "state": "Texas", "province": null, "city": "Austin"},
+     "isRemote": null, "locationType": "0"},
+    {"id": "102", "jobOpeningName": "Staff ML Engineer", "departmentId": "7", "departmentLabel": "Engineering",
+     "employmentStatusLabel": "Full-Time", "location": {"city": null, "state": null},
+     "atsLocation": {"country": "United States", "state": null, "province": null, "city": null},
+     "isRemote": true, "locationType": "1"},
+    {"id": "103", "jobOpeningName": "Office Manager", "departmentId": "9", "departmentLabel": "Operations",
+     "employmentStatusLabel": "Part-Time", "location": {"city": "Austin", "state": "Texas"},
+     "atsLocation": {"country": "United States", "state": "Texas", "province": null, "city": "Austin"},
+     "isRemote": false, "locationType": "0"}
+  ]
+}

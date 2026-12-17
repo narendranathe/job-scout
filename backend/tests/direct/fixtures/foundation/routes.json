@@ -1,0 +1,3 @@
+[
+  {"method": "GET", "url": "https://boards.example.test/v1/stripe/jobs", "status": 200, "file": "jobs.json"}
+]

@@ -1,0 +1,4 @@
+{"offset": 2, "limit": 2, "totalFound": 3, "content": [
+  {"id": "7440000000000003", "name": "Recruiter", "releasedDate": "2026-12-01T00:00:00.000Z",
+   "location": {"city": "Boston", "region": "MA", "country": "us", "remote": false}}
+]}

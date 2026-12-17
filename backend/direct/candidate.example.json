@@ -1,0 +1,54 @@
+{
+  "_comment": "PLACEHOLDER profile. Copy this file to candidate.local.json (gitignored) and edit it there. Never commit real personal facts to this tracked file.",
+  "lane_titles": [
+    "data engineer",
+    "analytics engineer",
+    "ml engineer",
+    "machine learning engineer",
+    "ai engineer",
+    "forward deployed engineer",
+    "data platform engineer"
+  ],
+  "title_reject_terms": ["intern", "internship", "recruiter", "sales", "account executive"],
+  "seniority": {
+    "min": "senior",
+    "max": "staff",
+    "junior_terms": ["junior", "entry level", "associate", "new grad"],
+    "manager_terms": ["manager", "director", "head of", "vp"]
+  },
+  "locations": {
+    "allow_countries": ["US"],
+    "allow_remote": true,
+    "relocate": false,
+    "reject_terms": ["example-excluded-city"]
+  },
+  "work_authorization": {
+    "needs_sponsorship": false,
+    "refusal_phrases": ["unable to sponsor", "will not sponsor", "no sponsorship"],
+    "clearance_terms": ["security clearance", "ts/sci"],
+    "citizenship_terms": ["us citizen only", "citizenship required"]
+  },
+  "comp": {
+    "target": 100000,
+    "relaxed_floor": 80000,
+    "currency": "USD",
+    "knockout_when_disclosed_below_floor": true
+  },
+  "skills": {
+    "claimed": ["example-skill-a", "example-skill-b"],
+    "in_progress": ["example-skill-c"],
+    "never_claim": ["example-never-claim-skill"],
+    "hard_gaps": ["example-hard-gap-skill"],
+    "hard_gap_required_threshold": 1
+  },
+  "thresholds": {"pass": 0.62, "lane_floor": 0.35},
+  "models": {
+    "embedder": "fastembed",
+    "embedder_name": "BAAI/bge-small-en-v1.5",
+    "rerank_model": "qwen2.5:7b",
+    "ollama_host": "http://localhost:11434"
+  },
+  "profile_text_path": null,
+  "registry_path": null,
+  "notion_snapshot_path": null
+}

@@ -1,0 +1,292 @@
+# ═══════════════════════════════════════════════════════════════════════════
+#  JobScout Direct Sourcing: scheduled sweep + new-PASS digest + coverage alarms
+#
+#  Pipeline per run:  restore state -> sweep -> digest -> alarms -> save state
+#
+#  Schedule (UTC, 4 runs/day, off-peak non-zero minutes, none on the :20 slot
+#  used by scrape-and-deploy.yml):
+#      02:43  fast   (20:43 CST)   tier 0/1 targets only
+#      13:43  FULL   (07:43 CST)   every target; the morning digest sees everything
+#      17:43  fast   (11:43 CST)
+#      21:43  fast   (15:43 CST)
+#  The longest gap between runs is 11h (02:43 -> 13:43); `python -m direct alarms`
+#  raises a stale_sweep alarm after 14h without a recorded sweep.
+#  Scheduled runs happen on the default branch only; GitHub may delay them under
+#  load and disables schedules after 60 days without repository activity.
+#
+#  Minutes per month (estimate, not a measurement): a full run is ~12 min, a
+#  fast run ~5 min (setup + cached pip/model ~2 min, polite sweep at <= 1
+#  request/s/host, digest and alarms seconds).  Per day 12 + 3x5 = 27 min =>
+#  ~810 min/month.  Together with scrape-and-deploy.yml (~1,080 min/month) that is
+#  ~1,890 min, inside the 2,000-minute figure the repo documents.  Public
+#  repositories on GitHub-hosted runners are not metered, but the design keeps to
+#  that bound.  timeout-minutes (25) caps a runaway run.
+#
+#  Secrets: only the three the repo already uses (DISCORD_WEBHOOK_URL,
+#  TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID), passed to the digest and alarms steps
+#  and nowhere else.  The candidate profile (backend/direct/candidate.local.json)
+#  is gitignored and does not exist on the runner, so scheduled runs score
+#  against the placeholder profile and the `candidate_is_example` alarm says so.
+#  Because those verdicts are not meaningful, `python -m direct digest` then
+#  WITHHOLDS the role listing (nothing is listed, nothing is marked digested) and
+#  sends only the daily heartbeat saying how many roles were withheld.  Set the
+#  repository variable DIRECT_ALLOW_EXAMPLE_DIGEST=1 (exposed to the digest step)
+#  to send placeholder-scored digests anyway.  Run the sweep where the real
+#  profile lives for meaningful verdicts.
+#
+#  Degraded mode: Ollama is not available on GitHub-hosted runners.  The rerank
+#  stage then degrades by itself (semantic order kept) and the run records it in
+#  coverage flags.  This workflow lists `rerank` in DIRECT_EXPECTED_DEGRADED so
+#  that known degradation is not alarmed every run; embeddings use fastembed
+#  (bge-small-en-v1.5 via ONNX on CPU, model cached between runs).  Any OTHER
+#  degraded component (for example the embedder) still alarms.
+#
+#  ── STATE PERSISTENCE (the critical part) ─────────────────────────────────
+#  direct.db holds first_seen_at, the only trustworthy freshness signal (the
+#  aggregators' posted_at lags).  Runner disks vanish, so the file is restored
+#  at the start and saved at the end of every run:
+#
+#    1. actions/cache   primary.  Key `direct-state-v1-<run_id>-<attempt>` is
+#                       unique per run (caches are immutable), `restore-keys:
+#                       direct-state-v1-` restores the newest one.  Scoped to the
+#                       repository (not downloadable by outsiders).  Evicted after
+#                       7 days without being read, which 4 runs/day never allow.
+#    2. artifact        explicit fallback.  `direct-state`, 90 days.  Restored
+#                       with `gh run download` from the latest successful run
+#                       when the cache missed (eviction, branch scope, 10 GB cap).
+#                       TRADE-OFF: artifacts of a PUBLIC repository are
+#                       downloadable by any GitHub user, so the artifact holds
+#                       whatever verdict data the database holds.  With the
+#                       placeholder profile that is nothing about the owner; if
+#                       a real profile is ever used on the runner, set the
+#                       repository variable DIRECT_STATE_ARTIFACT=false to turn
+#                       the artifact off (and accept the cache as the only store).
+#
+#  Why not a dedicated state branch: it works and is durable, but every run
+#  adds a binary commit (~1,460 a year) to a public repo, the file is world
+#  readable, and it needs `contents: write`.  Why not the pattern in
+#  scrape-and-deploy.yml: actions/download-artifact@v4 without run-id/github-token
+#  only sees artifacts of the CURRENT run, so that restore step never finds the
+#  previous run's file (it hides behind continue-on-error).
+#
+#  FAILURE MODE: if neither store yields a usable database the run continues
+#  with a fresh one, every role is "first seen now", freshness lies.  The step
+#  "Verify restored state" detects exactly that and exports
+#  DIRECT_STATE_RESTORED=false; `python -m direct alarms` then raises the
+#  critical `state_not_restored` alarm (and resolves it once state is back).
+#  The digest also refuses to flood: a database with a single run is baselined
+#  silently with a one-line notice.  The very first run ever (nothing to restore)
+#  is started with the `bootstrap` input so it does not alarm.
+# ═══════════════════════════════════════════════════════════════════════════
+
+name: "Direct Sourcing Sweep"
+
+on:
+  schedule:
+    - cron: '43 2 * * *'
+    - cron: '43 13 * * *'   # the FULL run (see the mode step)
+    - cron: '43 17 * * *'
+    - cron: '43 21 * * *'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Sweep mode'
+        required: false
+        default: 'full'
+        type: choice
+        options:
+          - full
+          - fast
+      bootstrap:
+        description: 'First ever run: there is no state to restore, do not alarm'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+  actions: read   # gh run download (artifact fallback restore)
+
+concurrency:
+  group: direct-sweep
+  cancel-in-progress: false   # never kill a run that is about to write state; queue instead
+
+env:
+  DIRECT_STATE_DIR: ${{ github.workspace }}/.direct-state
+  DIRECT_DB_PATH: ${{ github.workspace }}/.direct-state/direct.db
+  DIRECT_CACHE_DIR: ${{ github.workspace }}/.direct-state/http-cache
+  FASTEMBED_CACHE_PATH: ${{ github.workspace }}/.fastembed-cache
+
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: |
+            backend/requirements.txt
+            backend/requirements-direct.txt
+
+      - name: Install dependencies
+        run: pip install -r backend/requirements.txt -r backend/requirements-direct.txt
+
+      - name: Cache the embedding model
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.FASTEMBED_CACHE_PATH }}
+          key: fastembed-bge-small-en-v1.5
+
+      # ── state: restore (cache first, artifact fallback) ──────────────────
+      - name: Prepare state directory
+        run: mkdir -p "$DIRECT_STATE_DIR"
+
+      - name: Restore state (cache)
+        id: state_cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ env.DIRECT_STATE_DIR }}/direct.db
+          key: direct-state-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            direct-state-v1-
+
+      - name: Restore state (artifact fallback)
+        if: steps.state_cache.outputs.cache-matched-key == '' && vars.DIRECT_STATE_ARTIFACT != 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # newest successful runs first; the first one whose artifact is still there wins
+          for run_id in $(gh run list --workflow direct-sweep.yml --status success --limit 5 \
+                            --json databaseId --jq '.[].databaseId'); do
+            if gh run download "$run_id" --name direct-state --dir "$DIRECT_STATE_DIR"; then
+              echo "restored state from the artifact of run $run_id"
+              exit 0
+            fi
+          done
+          echo "no usable state artifact found"
+        continue-on-error: true
+
+      - name: Verify restored state
+        working-directory: backend
+        env:
+          BOOTSTRAP: ${{ github.event.inputs.bootstrap }}
+        run: |
+          FLAG=""
+          if [ "$BOOTSTRAP" = "true" ]; then FLAG="--bootstrap"; fi
+          python -m direct.scheduler.statecheck check --db "$DIRECT_DB_PATH" $FLAG --github-env "$GITHUB_ENV"
+
+      # ── sweep ────────────────────────────────────────────────────────────
+      - name: Pick sweep mode
+        id: mode
+        env:
+          EVENT: ${{ github.event_name }}
+          SCHEDULE: ${{ github.event.schedule }}
+          INPUT_MODE: ${{ github.event.inputs.mode }}
+        run: |
+          if [ "$EVENT" = "workflow_dispatch" ]; then MODE="${INPUT_MODE:-full}"
+          elif [ "$SCHEDULE" = "43 13 * * *" ]; then MODE=full
+          else MODE=fast; fi
+          echo "mode=$MODE" >> "$GITHUB_OUTPUT"
+          echo "sweep mode: $MODE"
+
+      - name: Detect Ollama (optional rerank runtime)
+        run: |
+          if curl -fsS --max-time 3 http://localhost:11434/api/tags >/dev/null 2>&1; then
+            echo "ollama: available, rerank runs"
+          else
+            echo "ollama: not available, rerank is skipped (documented degraded mode)"
+            echo "DIRECT_EXPECTED_DEGRADED=rerank" >> "$GITHUB_ENV"
+          fi
+
+      # Offline scoring gate: synthetic golden set + invariants, no network, a few seconds.
+      # exit 1 = a threshold or invariant failed, 2 = the eval could not run.
+      - name: Eval gate (offline)
+        id: eval
+        working-directory: backend
+        run: python -m direct eval --no-failures
+        continue-on-error: true   # the sweep still runs; the failure is reported at the end
+
+      - name: Sweep
+        id: sweep
+        working-directory: backend
+        run: python -m direct sweep --mode "${{ steps.mode.outputs.mode }}"
+        continue-on-error: true   # digest and alarms must still run; the failure is alarmed below
+
+      # ── coverage export for the dashboard Coverage tab ───────────────────
+      # Writes frontend/public/direct-coverage.json and frontend/public/direct-roles/
+      # (both gitignored: they are build inputs, never committed).  The Pages build
+      # in scrape-and-deploy.yml downloads the `direct-coverage` artifact into
+      # frontend/public before `npm run build` (maintainer follow-up, see
+      # docs/direct-sourcing.md).  The export drops private reasons and dedupe
+      # detail.  Role shards carry verdicts: with a real candidate profile on the
+      # runner set the repository variable DIRECT_COVERAGE_ARTIFACT=false.
+      - name: Export coverage
+        if: always() && vars.DIRECT_COVERAGE_ARTIFACT != 'false'
+        id: export
+        working-directory: backend
+        run: python -m direct export-coverage
+        continue-on-error: true   # exit 2 = no database yet (nothing to publish)
+
+      - name: Upload coverage export
+        if: always() && steps.export.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: direct-coverage
+          path: |
+            frontend/public/direct-coverage.json
+            frontend/public/direct-roles/
+          retention-days: 7
+          overwrite: true
+
+      # ── digest + alarms (always; they never crash the job) ───────────────
+      - name: Digest
+        if: always()
+        working-directory: backend
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          DIRECT_ALLOW_EXAMPLE_DIGEST: ${{ vars.DIRECT_ALLOW_EXAMPLE_DIGEST }}
+        run: python -m direct digest
+
+      - name: Alarms
+        if: always()
+        working-directory: backend
+        env:
+          DIRECT_SWEEP_OUTCOME: ${{ steps.sweep.outcome }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python -m direct alarms
+
+      # ── state: save (cache + artifact) ───────────────────────────────────
+      - name: Finalize state file
+        if: always()
+        working-directory: backend
+        run: python -m direct.scheduler.statecheck finalize --db "$DIRECT_DB_PATH"
+
+      - name: Save state (cache)
+        if: always() && hashFiles('.direct-state/direct.db') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ env.DIRECT_STATE_DIR }}/direct.db
+          key: direct-state-v1-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Save state (artifact fallback)
+        if: always() && hashFiles('.direct-state/direct.db') != '' && vars.DIRECT_STATE_ARTIFACT != 'false'
+        uses: actions/upload-artifact@v4
+        with:
+          name: direct-state
+          path: ${{ env.DIRECT_STATE_DIR }}/direct.db
+          retention-days: 90
+          overwrite: true
+
+      - name: Fail the job when the sweep or the eval gate failed
+        if: steps.sweep.outcome == 'failure' || steps.eval.outcome == 'failure'
+        run: |
+          echo "sweep: ${{ steps.sweep.outcome }}, eval gate: ${{ steps.eval.outcome }} (digest, alarms and state saving still ran)"
+          exit 1

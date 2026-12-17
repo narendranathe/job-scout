@@ -1,0 +1,33 @@
+{
+ "total": 1003,
+ "jobPostings": [
+  {
+   "title": "SENIOR, DATA ENGINEER",
+   "externalPath": "/job/IN-KA-BANGALORE-Home-Office-Building-10/SENIOR--DATA-ENGINEER_R-2668776",
+   "locationsText": "IN KA BANGALORE Home Office Building 10",
+   "postedOn": "Posted 30+ Days Ago",
+   "bulletFields": [
+    "R-2668776"
+   ]
+  },
+  {
+   "title": "Principal, Data Engineer",
+   "externalPath": "/job/IN-TN-CHENNAI-Home-Office-Capita-Land/Principal--Data-Engineer_R-2663493",
+   "locationsText": "IN TN CHENNAI Home Office Capita Land",
+   "postedOn": "Posted 30+ Days Ago",
+   "bulletFields": [
+    "R-2663493"
+   ]
+  },
+  {
+   "title": "STAFF, DATA ENGINEER",
+   "externalPath": "/job/IN-KA-BANGALORE-Home-Office-PTPP1/STAFF--DATA-ENGINEER_R-2662248",
+   "locationsText": "IN KA BANGALORE Home Office PTPP1",
+   "postedOn": "Posted 30+ Days Ago",
+   "bulletFields": [
+    "R-2662248"
+   ]
+  }
+ ],
+ "facets": []
+}

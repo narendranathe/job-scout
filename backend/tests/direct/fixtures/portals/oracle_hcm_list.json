@@ -1,0 +1,50 @@
+{
+  "items": [
+    {
+      "SearchId": 1,
+      "Keyword": "data engineer",
+      "Offset": 0,
+      "Limit": 25,
+      "TotalJobsCount": 3,
+      "SiteNumber": "CX_TEST",
+      "requisitionList": [
+        {
+          "Id": "9001",
+          "Title": "Senior Data Engineer",
+          "PostedDate": "2026-12-15",
+          "PrimaryLocation": "Faketown, TL, Testland",
+          "WorkplaceTypeCode": "ORA_REMOTE",
+          "ShortDescriptionStr": "Build pipelines. Pay: $140,000 - $190,000 per year.",
+          "secondaryLocations": [
+            {
+              "Name": "Otherville, Testland",
+              "CountryCode": "TL"
+            },
+            {
+              "Name": "Faketown, TL, Testland"
+            }
+          ]
+        },
+        {
+          "Id": "9002",
+          "Title": "ML Engineer",
+          "PostedDate": "2026-12-10",
+          "PrimaryLocation": "Otherville, Testland",
+          "WorkplaceType": "On-site",
+          "ShortDescriptionStr": null,
+          "secondaryLocations": []
+        },
+        {
+          "Id": "9003",
+          "Title": "",
+          "PostedDate": "2026-12-01",
+          "PrimaryLocation": "Nowhere"
+        }
+      ]
+    }
+  ],
+  "hasMore": false,
+  "count": 1,
+  "limit": 25,
+  "offset": 0
+}

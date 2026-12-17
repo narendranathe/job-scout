@@ -1,0 +1,30 @@
+[
+ {
+  "Company": "Notion Co",
+  "Role": "Senior Data Engineer",
+  "URL": "https://boards.greenhouse.io/notionco/jobs/9100001",
+  "Status": "Applied",
+  "Applied": "2026-11-02"
+ },
+ {
+  "Company": "Page Inc",
+  "Job Title": "Analytics Engineer",
+  "Link": "",
+  "Status": "Rejected"
+ },
+ {
+  "Name": "Name Only Co",
+  "Role": "ML Engineer",
+  "Status": "Interview"
+ },
+ {
+  "Company": "Saved Co",
+  "Role": "Data Engineer",
+  "URL": "https://jobs.example.test/saved/1",
+  "Status": "Saved"
+ },
+ {
+  "Company": "",
+  "Role": ""
+ }
+]

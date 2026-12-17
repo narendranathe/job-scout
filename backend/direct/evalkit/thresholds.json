@@ -1,0 +1,24 @@
+{
+  "_comment": "Minimums / maximums `python -m direct eval` enforces. Rule precision / recall apply to every KO_* and DUP_* rule that appears in the golden set.",
+  "min_cases": 80,
+  "min_cases_per_group": {
+    "lane_titles": 8,
+    "seniority_edges": 8,
+    "junior_manager_cuts": 8,
+    "sponsorship_phrasing": 8,
+    "comp_floor_edges": 6,
+    "duplicates": 8,
+    "near_duplicates_distinct": 6,
+    "jd_language_mismatch": 4
+  },
+  "rule_precision_min": 0.95,
+  "rule_recall_min": 0.95,
+  "false_knockout_rate_max": 0.0,
+  "false_knockout_rate_all_max": 0.02,
+  "pass_precision_min": 0.9,
+  "pass_recall_min": 0.9,
+  "verdict_accuracy_min": 0.95,
+  "dedupe_accuracy_min": 0.95,
+  "false_merges_max": 0,
+  "invariants_must_pass": true
+}

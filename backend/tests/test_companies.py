@@ -47,7 +47,7 @@ def test_workday_wd_instance_is_valid_subdomain():
     A typo'd instance produces an unreachable DNS name. Restrict to the
     set that's actually been observed in the wild to make typos loud."""
     from config.companies import COMPANIES
-    valid = {"wd1", "wd2", "wd3", "wd5", "wd6", "wd101", "wd102", "wd103", "wd104", "wd105"}
+    valid = {"wd1", "wd2", "wd3", "wd5", "wd6", "wd12", "wd101", "wd102", "wd103", "wd104", "wd105", "wd504"}
     bad = [
         f"{c.get('name')}: wd_instance={c.get('wd_instance')!r}"
         for c in COMPANIES

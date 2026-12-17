@@ -1,0 +1,13 @@
+{
+ "https://boards.greenhouse.io/exampleco/jobs/9000001": {
+  "company": "ExampleCo",
+  "title": "Senior Data Engineer",
+  "status": "applied"
+ },
+ "https://jobs.lever.co/sampleinc/11111111-2222-3333-4444-555555555555": "applied",
+ "9000005": {
+  "company": "No Url Co",
+  "title": "Staff Data Engineer"
+ },
+ "version": 2
+}
