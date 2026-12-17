@@ -152,10 +152,12 @@ the holder is the same `agent`; or the holder's `claimed_at` is **older than
 
 * `VERDICTS = PASS, MAYBE, LOW, KNOCKOUT, UNSCORED`
 * `STATUSES = new, digested, claimed, awaiting_approval, applied, skipped, closed`
-* `COVERAGE_STATUSES = ok, empty, not_found, blocked, rate_limited,
+* `COVERAGE_STATUSES = ok, empty, partial, not_found, blocked, rate_limited,
   robots_disallowed, restricted, unsupported, tenant_migrated, timeout, error`
   (`ok`/`empty` = collector did its job; `restricted`/`unsupported` = neutral
-  policy states, not alarms).
+  policy states, not alarms; `partial` = a truncated listing that still
+  returned roles, set by `coverage_rules.refine_status` when a collector
+  reports `error` with roles; only `ok` ever closes roles).
 * `Target(company, ats, tier, params, access{robots,tos,enabled,note}, careers_url)`
 * `NormalizedRole(url, company, title, location, ats, posted_at, description,
   comp_min, comp_max, external_id, remote, content_hash, extra)` - `posted_at`

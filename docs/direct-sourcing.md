@@ -293,3 +293,25 @@ See "Open Issues and Next Work" in `specs/README.md`. In short: Workday roles ar
 title-scored until detail fetch has run; nine hard portals are unsupported by
 design; the real apply `registry.json` was not available, so its loader is
 tolerant and unverified against the real file; Ollama rerank was never run live.
+
+## Coverage breadth and rot-proofing (PRD #160)
+
+Code: `backend/direct/coverage_rules.py` (all rule logic), hooks of one line each in
+`pipeline.py` and `scheduler/alarms.py`. Tests: `backend/tests/direct/test_breadth_*.py`.
+
+### Coverage statuses: `partial` and the empty-board rule
+
+* **`partial`** is a coverage status for a truncated listing. The ATS collectors report
+  a pagination / role cap hit or a mid-way failure as `error` and still return the
+  roles they read; the pipeline now records that as `partial` (an `error` that returned
+  no roles stays `error`). Only `ok` closes roles, so a partial listing never closes
+  anything. For alarms `partial` is a failure status: ok -> partial raises the usual
+  `new_failure` warning, and it stays open while the target keeps being partial.
+* **Empty boards.** `empty` already never closed roles. The new alarm
+  `suspicious_empty:<company>` (warning) opens when a target reports `empty` for 3
+  consecutive observations after a non-zero count (`ok` or `partial` with roles; the
+  `previous_count` of the oldest empty entry is the baseline when the history window is
+  short). Runs that did not visit the target (fast sweeps) and failed runs are skipped;
+  they neither extend nor break the streak. A board that never had roles never alarms.
+  The alarm resolves when the board has roles again; closing the stale roles is left to
+  a human. The threshold is `scheduler.alarms.DEFAULT_EMPTY_RUNS`.
