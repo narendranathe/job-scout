@@ -39,6 +39,7 @@ import {
   isPlatinum,
   isHighComp,
   likelySponsor,
+  applyScoreWeights,
 } from "./lib/jobConstants.js";
 // Pill + JobCard extracted (PR 8/N).
 import { Pill } from "./components/Pill.jsx";
@@ -371,13 +372,6 @@ function getPriorityGroup(companyName, priorityCompanies, mode) {
     c => c.status === 'active' && c.name.toLowerCase() === companyName.toLowerCase()
   )
   return idx === -1 ? 999 : idx
-}
-
-// normalizeWeights: reserved for future weighted scoring — currently scores use fixed rank multipliers
-function normalizeWeights(raw) {
-  const total = Object.values(raw).reduce((a, b) => a + b, 0)
-  if (!total) return { skills: 0.53, role_fit: 0.25, logistics: 0.22, company_tier: 0.08 }
-  return Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, v / total]))
 }
 
 export default function App() {
@@ -1556,7 +1550,8 @@ export default function App() {
     }
     // Display-only relevance: linear decay past day 14, floor at 0.5×.
     // Original relevance_score is preserved for tracker/applications usage.
-    const base = j.relevance_score || 0;
+    // The Tune results sliders re-weight the stored score (no-op at defaults).
+    const base = applyScoreWeights(j, j.relevance_score || 0, scoreWeights);
     const decay = ageDays == null ? 1 : Math.max(0.5, 1 - Math.max(0, ageDays - 14) / 60);
     const _display_score = base * decay;
     const multiplier = getCompanyMultiplier(j.company, priorityCompanies, priorityMode);
@@ -1570,7 +1565,7 @@ export default function App() {
       _boosted_score: _display_score * multiplier,
       _priority_group: getPriorityGroup(j.company, priorityCompanies, priorityMode),
     };
-  }), [allJobs, priorityCompanies, priorityMode]);
+  }), [allJobs, priorityCompanies, priorityMode, scoreWeights]);
 
   // Build company → applications map for "already applied here" intelligence
   const companyApps = useMemo(() => {

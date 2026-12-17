@@ -137,11 +137,11 @@ export const SECONDARY_SKILLS = [
 const W = { core:0.36, secondary:0.17, title:0.15, location:0.10, experience:0.10, sponsorship:0.08, salary:0.04, platinum:0.08 };
 
 /**
- * Estimate the contribution of each scoring component for a job row.
- * Returns an array of rows ready to render as mini-bar breakdown.
- * Frontend-only: uses matched_skills + job fields; never calls the backend.
+ * Estimate the contribution of each scoring component for a job row, in score
+ * units (0-1 scale, same as relevance_score). Frontend-only: uses
+ * matched_skills + job fields; never calls the backend.
  */
-export function estimateScoreBreakdown(j) {
+export function estimateScoreComponents(j) {
   const matched = (j.matched_skills || []).map(s => s.toLowerCase());
   const title = (j.title || "").toLowerCase();
   const desc = (j.description || "").toLowerCase();
@@ -185,17 +185,73 @@ export function estimateScoreBreakdown(j) {
 
   const platEst = isPlatinum(j) ? W.platinum : 0;
 
+  return {
+    coreEst, secEst, titleEst, locEst, expEst, sponsEst, salEst, platEst,
+    coreHits, secHits, titleDriver, locDriver, expDriver, sponsDriver, salDriver,
+    platinum: isPlatinum(j),
+  };
+}
+
+/**
+ * Rows ready to render as the mini-bar breakdown in an expanded job card.
+ */
+export function estimateScoreBreakdown(j) {
+  const c = estimateScoreComponents(j);
+  const { coreHits, secHits } = c;
   const rows = [
-    { label:"Core skills",      maxPct:36, estPct:Math.round(coreEst*100),    driver: coreHits.length ? `${coreHits.length}/15: ${coreHits.slice(0,4).join(", ")}` : "none matched" },
-    { label:"Secondary skills", maxPct:17, estPct:Math.round(secEst*100),     driver: secHits.length  ? `${secHits.length}/35: ${secHits.slice(0,3).join(", ")}` : "none matched" },
-    { label:"Title relevance",  maxPct:15, estPct:Math.round(titleEst*100),   driver: titleDriver },
-    { label:"Location",         maxPct:10, estPct:Math.round(locEst*100),     driver: locDriver },
-    { label:"Experience level", maxPct:10, estPct:Math.round(expEst*100),     driver: expDriver },
-    { label:"Sponsorship",      maxPct: 8, estPct:Math.round(sponsEst*100),   driver: sponsDriver },
-    { label:"Salary tier",      maxPct: 4, estPct:Math.round(salEst*100),     driver: salDriver },
-    { label:"Platinum boost",   maxPct: 8, estPct:Math.round(platEst*100),    driver: isPlatinum(j) ? "Tier 0 company" : "not tier 0" },
+    { label:"Core skills",      maxPct:36, estPct:Math.round(c.coreEst*100),    driver: coreHits.length ? `${coreHits.length}/15: ${coreHits.slice(0,4).join(", ")}` : "none matched" },
+    { label:"Secondary skills", maxPct:17, estPct:Math.round(c.secEst*100),     driver: secHits.length  ? `${secHits.length}/35: ${secHits.slice(0,3).join(", ")}` : "none matched" },
+    { label:"Title relevance",  maxPct:15, estPct:Math.round(c.titleEst*100),   driver: c.titleDriver },
+    { label:"Location",         maxPct:10, estPct:Math.round(c.locEst*100),     driver: c.locDriver },
+    { label:"Experience level", maxPct:10, estPct:Math.round(c.expEst*100),     driver: c.expDriver },
+    { label:"Sponsorship",      maxPct: 8, estPct:Math.round(c.sponsEst*100),   driver: c.sponsDriver },
+    { label:"Salary tier",      maxPct: 4, estPct:Math.round(c.salEst*100),     driver: c.salDriver },
+    { label:"Platinum boost",   maxPct: 8, estPct:Math.round(c.platEst*100),    driver: c.platinum ? "Tier 0 company" : "not tier 0" },
   ];
   return rows;
+}
+
+/** Default "Tune results" slider values. */
+export const DEFAULT_SCORE_WEIGHTS = Object.freeze({ skills: 53, role_fit: 25, logistics: 22, company_tier: 8 });
+
+/** Raw slider values -> fractions summing to 1 (defaults when all are 0). */
+export function normalizeWeights(raw) {
+  const total = Object.values(raw).reduce((a, b) => a + b, 0);
+  if (!total) return normalizeWeights(DEFAULT_SCORE_WEIGHTS);
+  return Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, v / total]));
+}
+
+/**
+ * Re-weight a job's stored relevance score by the user's slider values.
+ *
+ * Each estimated component is grouped under a slider (skills = core +
+ * secondary, role_fit = title + experience, logistics = location + sponsorship
+ * + salary, company_tier = platinum). A group is scaled by
+ * (slider share) / (default share), and only that change is applied on top of
+ * the authoritative stored score:
+ *
+ *   adjusted = base + sum(component_g * (ratio_g - 1))
+ *
+ * At default weights every ratio is 1, so the result equals `base` and the
+ * ranking is unchanged. Never below 0.
+ */
+export function applyScoreWeights(j, base, weights) {
+  if (!weights) return base;
+  const w = normalizeWeights({
+    skills: weights.skills ?? 0, role_fit: weights.role_fit ?? 0,
+    logistics: weights.logistics ?? 0, company_tier: weights.company_tier ?? 0,
+  });
+  const d = normalizeWeights(DEFAULT_SCORE_WEIGHTS);
+  const rs = w.skills / d.skills, rr = w.role_fit / d.role_fit;
+  const rl = w.logistics / d.logistics, rc = w.company_tier / d.company_tier;
+  if (rs === 1 && rr === 1 && rl === 1 && rc === 1) return base;
+  const c = estimateScoreComponents(j);
+  const delta =
+    (c.coreEst + c.secEst) * (rs - 1) +
+    (c.titleEst + c.expEst) * (rr - 1) +
+    (c.locEst + c.sponsEst + c.salEst) * (rl - 1) +
+    c.platEst * (rc - 1);
+  return Math.max(0, base + delta);
 }
 
 /**
