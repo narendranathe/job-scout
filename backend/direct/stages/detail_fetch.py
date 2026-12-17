@@ -19,7 +19,9 @@ Rules
   ``DIRECT_DETAIL_FETCH_CAP``, default 150).  New roles go first.  Roles left
   over are reported, never silently dropped: ``cut_counts['detail_fetch.skipped_cap']``,
   ``pr.flags['detail_fetch'] = 'skipped_cap'``, ``ctx.run_flags['detail_fetch.skipped_cap']``
-  and a ``degraded`` coverage flag.
+  and a ``degraded`` coverage flag.  The ones with a lane title are counted
+  separately (``detail_fetch.skipped_cap_lane``, same name in ``ctx.run_flags``
+  and in the degraded message): those are the roles the owner most wants scored.
 * responses are cached on disk by content hash (``sha256(url + role content
   hash)`` under ``<client.cache_dir>/workday_detail``): a role whose cached
   detail exists costs no request (``detail_fetch.cache_hit``); a changed
@@ -36,12 +38,14 @@ import json
 import logging
 import os
 import tempfile
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
 
 from direct.collectors.ats_common import apply_comp, failure_status, html_to_text, join_locations, parse_json
 from direct.collectors.ats_workday import api_base, role_endpoints
 from direct.models import PipelineRole, iso_utc
+from direct.scoring import titles
 from direct.stages.base import Stage, StageContext, register_stage
 
 log = logging.getLogger(__name__)
@@ -61,6 +65,43 @@ def resolve_cap(ctx: StageContext) -> int:
         except (TypeError, ValueError):
             log.warning("detail_fetch: ignoring non-integer cap")
     return DEFAULT_CAP
+
+
+_UNKNOWN_TIER = 99
+_NO_AGE = float("inf")
+
+
+def _epoch(value) -> Optional[float]:
+    if not value:
+        return None
+    try:
+        dt = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return (dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)).timestamp()
+
+
+def is_lane_title(ctx: StageContext, pr: PipelineRole) -> bool:
+    """Same lane test (and flag) the title knockouts and the semantic stage use."""
+    if "lane_title" not in pr.flags:
+        pr.flags["lane_title"] = bool(titles.lane_match(pr.title, ctx.candidate.lane_titles))
+    return bool(pr.flags["lane_title"])
+
+
+def _tiers(ctx: StageContext) -> dict:
+    return {getattr(t, "company", None): getattr(t, "tier", _UNKNOWN_TIER) for t in (ctx.targets or [])}
+
+
+def fetch_priority(ctx: StageContext, pr: PipelineRole, tiers: Optional[dict] = None) -> tuple:
+    """Sort key (lower is fetched first): lane title, company tier (0 best, unknown
+    last), age (newest first: employer ``posted_at``, else the time we first saw the
+    role, else unknown last), new before known, then the url so the order is stable."""
+    tiers = _tiers(ctx) if tiers is None else tiers
+    when = _epoch(pr.role.posted_at) or _epoch((pr.prior or {}).get("first_seen_at"))
+    if when is None and pr.is_new:
+        when = ctx.now.timestamp() if hasattr(ctx.now, "timestamp") else _epoch(ctx.now)
+    return (0 if is_lane_title(ctx, pr) else 1, tiers.get(pr.company, _UNKNOWN_TIER),
+            -when if when is not None else _NO_AGE, 0 if pr.is_new else 1, pr.url)
 
 
 def _cache_dir(client) -> Optional[Path]:
@@ -138,10 +179,11 @@ class DetailFetchStage(Stage):
                     if pr.role.ats == "workday" and not pr.knocked_out and not pr.description]
         if not eligible:
             return roles
-        eligible.sort(key=lambda pr: not pr.is_new)  # stable: new roles first
+        tiers = _tiers(ctx)
+        eligible.sort(key=lambda pr: fetch_priority(ctx, pr, tiers))
         cap = resolve_cap(ctx)
         cache = _cache_dir(ctx.client)
-        fetched = skipped_cap = 0
+        fetched = skipped_cap = skipped_lane = 0
         halted: dict[str, str] = {}
         halted_skips = 0
         for pr in eligible:
@@ -162,6 +204,7 @@ class DetailFetchStage(Stage):
                 continue
             if fetched >= cap:
                 skipped_cap += 1
+                skipped_lane += is_lane_title(ctx, pr)
                 pr.flags["detail_fetch"] = "skipped_cap"
                 continue
             fetched += 1
@@ -187,7 +230,10 @@ class DetailFetchStage(Stage):
         if skipped_cap:
             ctx.cut(self.name, "skipped_cap", skipped_cap)
             ctx.run_flags["detail_fetch.skipped_cap"] = skipped_cap
-            ctx.degrade(self.name, f"cap {cap} reached; {skipped_cap} workday role(s) left without a description")
+            ctx.cut(self.name, "skipped_cap_lane", skipped_lane)
+            ctx.run_flags["detail_fetch.skipped_cap_lane"] = skipped_lane
+            lane_note = f" ({skipped_lane} lane-title role(s) left unfetched)" if skipped_lane else ""
+            ctx.degrade(self.name, f"cap {cap} reached; {skipped_cap} workday role(s) left without a description{lane_note}")
         if halted:
             if halted_skips:
                 ctx.cut(self.name, "host_halted", halted_skips)
