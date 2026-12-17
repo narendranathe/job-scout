@@ -287,6 +287,28 @@ wiring that artifact into the Pages build is a maintainer follow-up (see
   without them.
 * **R7** Tests are offline (recorded, trimmed fixtures plus `FakeTransport`).
 
+## Foundation and MCP hardening (PRD #161)
+
+Closes the known foundation gaps of the first release without changing existing
+behaviour; the contract details are in `backend/direct/CONTRACT.md`, section 12.
+
+* Collectors can read the candidate from `CollectContext.candidate` (Workday uses it
+  for its lane-title searches).
+* `PoliteClient` takes a per-call `max_attempts` (it can only lower the policy) and
+  has a public `robots_allows(url)`.
+* The store has `delete_kv`, and a claim carries its lease length in the additive
+  column `roles.claim_ttl_minutes` (schema version 2; existing databases upgrade on
+  open, nothing is lost).
+* The pipeline stores the reasons of roles that stay `UNSCORED`, and runs every stage
+  in a savepoint: a crashing stage leaves no partial writes, is recorded in coverage
+  `errors` and does not stop the sweep.
+* The MCP read tools use a connection that SQLite itself keeps read-only
+  (`store.open_db_readonly`). To make the approval gate hold even against a process
+  that can edit files, run the agent-facing server on a read-only copy or under another
+  OS user and keep `python -m direct approve` where the human runs it:
+  `backend/direct/mcp_server/README.md`, "Split deployment". A read-only WAL database
+  needs a readable directory; a `snapshot_readonly_copy` file does not.
+
 ## Known gaps
 
 See "Open Issues and Next Work" in `specs/README.md`. In short: Workday roles are
