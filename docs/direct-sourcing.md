@@ -412,7 +412,10 @@ and `tos` before relying on them.
   disallowed; the others have no tenant-neutral public feed). `test_breadth_vendors.py`
   pins the rule: a collector for one of these may only appear with a `collect` decision
   and its own tests (success, empty, 403, 429, malformed).
-* **First live pass (2026-12-17, 137 of the 150-request budget).** Every enabled target
+* **First live pass (2026-12-17, 137 of the 150-request budget).** The 137 is the builder's
+  count of every transport call, robots.txt fetches and two proxy-refused attempts included
+  (see `backend/direct/docs/portals.md` section 5.6). The per-target request counts stored in
+  `verified.json` add up to 125; the other 12 calls are not itemised per target. Every enabled target
   with a probe was checked once, non-Workday first: 97 ok, 3 empty (Dagster, Webflow,
   Spotify: the board answered 200 with 0 postings, so those targets deserve a look),
   13 rate limited (Microsoft and Netflix Eightfold answered 429 on the data request, and 11
