@@ -264,3 +264,40 @@ def test_partial_ok_to_partial_raises_new_failure_warning(tmp_db):
     add_run(tmp_db, hours_ago(1), [cov_target("Acme", "partial", count=4)])
     out = _tick(tmp_db, FakeChannel())
     assert out.active["new_failure:Acme"].severity == "warning"
+
+
+# --------------------------------------------------------------------------- dashboard export
+
+
+def test_a_target_that_stays_partial_keeps_a_failing_alarm_in_the_dashboard_export(tmp_db):
+    """A truncated listing used to be ``error``, which the dashboard counted as failing.
+
+    It is now ``partial``.  If the exporter's failing set misses it, the level-triggered
+    alarm and the health count go quiet after the first partial run.
+    """
+    from direct.exporters import coverage as cov
+    from tests.direct.test_dashboard_support import NOW, RUN1, RUN2, coverage, entry
+
+    run3 = "2026-12-16T09:00:00Z"
+    store.record_run(tmp_db, RUN1, coverage([entry("Acme", "greenhouse", count=40)]), 0, {}, mode="full")
+    for started in (RUN2, run3):
+        store.record_run(
+            tmp_db, started,
+            coverage([entry("Acme", "greenhouse", "partial", count=12, detail="listing cut at page 3")],
+                     started=started),
+            0, {}, finished_at=started, mode="full",
+        )
+
+    doc = cov.build_coverage(tmp_db, NOW)
+
+    row = {t["company"]: t for t in doc["targets"]}["Acme"]
+    assert row["status"] == "partial"
+    assert ("failing", "Acme") in {(a["kind"], a["company"]) for a in doc["alarms"]}
+    assert doc["health"]["level"] != "green"
+
+
+def test_the_exporter_failing_set_cannot_drift_from_the_scheduler_failure_set():
+    from direct.exporters.coverage import _FAILING_STATUSES
+    from direct.scheduler.alarms import FAILURE_STATUSES
+
+    assert _FAILING_STATUSES == FAILURE_STATUSES

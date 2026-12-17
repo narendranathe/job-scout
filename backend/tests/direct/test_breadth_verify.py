@@ -322,3 +322,31 @@ def test_cli_dry_run_writes_nothing_and_rejects_a_bad_budget(tmp_path, capsys):
     assert not out.exists()
     assert cli_main(["verify-targets", "--budget", "0", "--out", str(out)]) == 2
     assert cli_main(["verify-targets", "--budget", "5", "--only", "no-such-target", "--out", str(out)]) == 2
+
+
+def test_mark_tos_reviewed_needs_an_explicit_only_and_stamps_just_those_targets(tmp_path, capsys):
+    out = tmp_path / "v.json"
+    # No --only: refused, nothing written.  A blanket stamp would claim a human review of every target.
+    assert cli_main(["verify-targets", "--mark-tos-reviewed", "--out", str(out)]) == 2
+    assert "needs --only" in capsys.readouterr().out
+    assert not out.exists()
+
+    assert cli_main(["verify-targets", "--mark-tos-reviewed", "--only", "Anthropic", "--out", str(out)]) == 0
+    doc = json.loads(out.read_text("utf-8"))
+    assert rules.validate_verified(doc) == []
+    stamped = [t["company"] for t in doc["targets"] if (t.get("_compliance") or {}).get("tos_reviewed_on")]
+    assert stamped == ["Anthropic"]
+
+
+def test_a_missing_fixtures_dir_is_a_config_error_not_a_traceback(tmp_path, capsys):
+    code = cli_main(["verify-targets", "--budget", "2", "--only", "greenhouse",
+                     "--fixtures-dir", str(tmp_path / "nope"), "--out", str(tmp_path / "v.json")])
+    assert code == 2
+    assert "fixtures" in capsys.readouterr().out.lower()
+
+
+def test_verified_file_is_written_through_a_temp_file_and_leaves_none_behind(tmp_path):
+    target = tmp_path / "v.json"
+    vt._write_atomic(target, '{"a": 1}\n')
+    assert json.loads(target.read_text("utf-8")) == {"a": 1}
+    assert [p.name for p in tmp_path.iterdir()] == ["v.json"]

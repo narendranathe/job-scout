@@ -195,6 +195,15 @@ def mark_tos_reviewed(doc: dict, targets: Iterable, today: date) -> list:
     return done
 
 
+def _write_atomic(path, text: str) -> None:
+    """Write via a temp file and rename, so an interrupted run cannot leave invalid JSON."""
+    import os
+
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(text, encoding="utf-8")
+    os.replace(tmp, path)
+
+
 def _load_doc(path, today: date) -> dict:
     import json
 
@@ -218,6 +227,9 @@ def run(args) -> int:
     if args.budget is not None and args.budget < 1:
         print("error: --budget must be at least 1")
         return 2
+    if args.mark_tos_reviewed and not args.only:
+        print("error: --mark-tos-reviewed needs --only, so a review is recorded for named targets, never for all of them")
+        return 2
     today = datetime.now(timezone.utc).date()
     try:
         targets = filter_targets(load_targets(), args.only)
@@ -232,14 +244,18 @@ def run(args) -> int:
     if args.mark_tos_reviewed:
         done = mark_tos_reviewed(doc, targets, today)
         if not args.dry_run:
-            rules.verified_path(args.out).write_text(rules.dump_verified(doc), encoding="utf-8")
+            _write_atomic(rules.verified_path(args.out), rules.dump_verified(doc))
         print(f"tos_reviewed_on={today.isoformat()} recorded for {len(done)} target(s)")
         return 0
 
     if args.fixtures_dir:
         from direct.testing import FakeClock, FakeTransport
 
-        transport, clock = FakeTransport.from_routes_file(args.fixtures_dir), FakeClock()
+        try:
+            transport, clock = FakeTransport.from_routes_file(args.fixtures_dir), FakeClock()
+        except (OSError, ValueError) as exc:
+            print(f"config error: cannot read fixtures from {args.fixtures_dir}: {exc}")
+            return 2
     else:
         transport, clock = RequestsTransport(), None
     recorder = rules.RobotsRecorder(transport)
@@ -255,7 +271,7 @@ def run(args) -> int:
     drifted = sorted(h for h, r in doc.get("hosts", {}).items() if r.get("drift"))
     if not args.dry_run:
         path = rules.verified_path(args.out)
-        path.write_text(rules.dump_verified(doc), encoding="utf-8")
+        _write_atomic(path, rules.dump_verified(doc))
     if args.json:
         import json
 
