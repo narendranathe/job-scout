@@ -90,6 +90,7 @@ A mention with no section and no marker is "unlabeled" and never counts.
 | `SEM_LANE_MAYBE` | + `below_lane_floor` | lane title, score < pass (verdict `MAYBE`); `below_lane_floor` is true when score < `thresholds.lane_floor` |
 | `SEM_LOW` | same | non-lane title, score < pass (verdict `LOW`) |
 | `SEM_LANE_ONLY` | - | no profile text: lane title -> `MAYBE`, no score |
+| `SEM_TITLE_ONLY` | `embedder` (model id, `none` in lane-only mode), `description_chars` | additive marker, never changes verdict or score: the role was scored while its description was empty or shorter than 120 plain-text characters (`direct.scoring.provenance.MIN_DESCRIPTION_CHARS`), e.g. a Workday role the detail-fetch cap left without a description. Digest shows `title-only`; MCP `scored_with` carries it |
 
 `score` is `roles.score` (0-1): the mean cosine against the best 3 profile
 passages mapped through the embedder's calibration range. `embedder` is the
@@ -116,7 +117,7 @@ Run flags: `rerank: rerank=skipped (...)`, `rerank: rerank=partial (...)`.
 
 `knockouts_title.<KO_*>`, `knockouts_title.TITLE_NOT_LANE`,
 `knockouts_title.lane_title_knocked_out`, `knockouts_desc.<KO_*>`,
-`semantic.SEM_PASS|SEM_LANE_MAYBE|SEM_LOW|SEM_LANE_ONLY`,
+`semantic.SEM_PASS|SEM_LANE_MAYBE|SEM_LOW|SEM_LANE_ONLY|SEM_TITLE_ONLY`,
 `rerank.RERANK_FIT|RERANK_DEMOTED|never_claim_stripped|unparseable|request_failed`.
 
 ## Embeddings

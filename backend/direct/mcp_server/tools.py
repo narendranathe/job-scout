@@ -35,6 +35,7 @@ from typing import Any, Callable, Iterable, Optional
 from direct import store
 from direct.mcp_server import approval
 from direct.models import VERDICTS, iso_utc
+from direct.scoring import provenance
 
 log = logging.getLogger(__name__)
 
@@ -299,6 +300,14 @@ def _reasons_brief(raw: Any, limit: int = 3) -> list[str]:
     return out
 
 
+def _reasons_list(raw: Any) -> list:
+    try:
+        items = json.loads(raw) if isinstance(raw, str) else (raw or [])
+    except ValueError:
+        return []
+    return items if isinstance(items, list) else []
+
+
 def _summary(conn, row: sqlite3.Row, now: str) -> dict:
     plain = _plain(row["desc_head"])
     excerpt, cut = _excerpt(plain, EXCERPT_CHARS)
@@ -317,6 +326,7 @@ def _summary(conn, row: sqlite3.Row, now: str) -> dict:
         "verdict": row["verdict"],
         "score": None if row["score"] is None else round(float(row["score"]), 3),
         "reasons": _reasons_brief(row["reasons"]),
+        "scored_with": provenance.scored_with(_reasons_list(row["reasons"]), row["desc_head"] or ""),
         "status": row["status"],
         "claim": _claim_info(conn, row["url"], row["claimed_by"], row["claimed_at"], now),
         "description_excerpt": excerpt,
@@ -497,6 +507,7 @@ def get_role(conn, url: Any, *, now: Any = None) -> dict:
             if isinstance(r, dict)
         ],
         "reasons_truncated": len(reasons) > 30,
+        "scored_with": provenance.scored_with(reasons, role.get("description") or ""),
         "status": role["status"],
         "claim": _claim_info(conn, role["url"], role.get("claimed_by"), role.get("claimed_at"), ts),
         "approval_pending": approval.has_active_code(conn, role["url"], ts),
