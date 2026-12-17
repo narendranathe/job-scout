@@ -8,7 +8,6 @@ import flask
 import jwt as pyjwt
 
 os.environ.setdefault("SUPABASE_JWT_SECRET", "test-secret-32-chars-minimum-len!")
-os.environ.setdefault("GITHUB_TOKEN", "fake-token")
 
 from routes.company_request_routes import company_request_bp
 
@@ -41,6 +40,7 @@ def test_missing_company_name():
 
 def test_files_github_issue(monkeypatch):
     """Returns 201 with issue_url when GitHub API responds successfully."""
+    monkeypatch.setenv("GITHUB_TOKEN", "fake-token")
     fake_response = mock.MagicMock()
     fake_response.read.return_value = json.dumps(
         {"html_url": "https://github.com/narendranathe/job-scout/issues/99"}

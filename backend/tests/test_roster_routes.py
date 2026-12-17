@@ -1,6 +1,6 @@
 """Tests for the 3 public roster endpoints.
 
-PRD #89 Slice 1 acceptance criteria:
+Endpoints covered:
 
 * /api/role-taxonomy → ≥ 8 roles with shape {key, label, abbrevs, skills_core}
 * /api/companies-roster → 153 entries (matches len(COMPANIES)), each with
@@ -10,6 +10,7 @@ PRD #89 Slice 1 acceptance criteria:
 import importlib
 import os
 import sys
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -48,9 +49,18 @@ def client(tmp_path, monkeypatch):
         yield c, db_path
 
 
+def _now_iso(days_ago=0):
+    t = datetime.now(timezone.utc) - timedelta(days=days_ago)
+    return t.strftime("%Y-%m-%dT%H:%M:%S")
+
+
 def _seed_jobs(db_path, jobs):
-    """Insert ``jobs`` (list of dicts) into the test DB."""
+    """Insert ``jobs`` (list of dicts) into the test DB.
+
+    Dates default to now so they stay inside the roster's 30-day window.
+    """
     from storage.db import get_conn
+    now = _now_iso()
     conn = get_conn(db_path)
     for j in jobs:
         conn.execute(
@@ -64,9 +74,9 @@ def _seed_jobs(db_path, jobs):
             (
                 j["external_id"], j["title"], j["company"], j.get("location", ""),
                 j.get("ats", "greenhouse"),
-                j.get("posted_at", "2026-05-15T00:00:00"),
-                j.get("first_seen_at", "2026-05-15T00:00:00"),
-                j.get("last_seen_at", "2026-05-15T00:00:00"),
+                j.get("posted_at", now),
+                j.get("first_seen_at", now),
+                j.get("last_seen_at", now),
             ),
         )
     conn.commit()
@@ -141,7 +151,7 @@ def test_companies_roster_excludes_jobs_older_than_30d(client):
     c, db_path = client
     _seed_jobs(db_path, [
         {"external_id": "old1", "title": "DE", "company": "Stripe",
-         "posted_at": "2025-01-01T00:00:00"},
+         "posted_at": _now_iso(45)},
     ])
     from routes import roster_routes
     roster_routes._cache.clear()
@@ -217,6 +227,7 @@ def test_locations_roster_capped(client, monkeypatch):
 
 # ─── Thread-safety regression (#cache lock) ────────────────────────────────
 
+def test_cached_coalesces_concurrent_misses(client):
     """Two threads race the same key. Even with a deliberately-slow
     builder, only ONE invocation should happen — the lock blocks the
     second thread until the first has populated the cache.

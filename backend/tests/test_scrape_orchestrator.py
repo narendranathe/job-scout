@@ -1,8 +1,9 @@
 """Tests for the canonical scrape orchestrator (core/scrape_orchestrator.py).
 
-Targets the consolidation introduced in #21. We deliberately don't hit any
-real ATS — tests run against an in-memory SQLite DB with an empty company
-list patched in via monkeypatch.
+The orchestrator is the single entry point shared by the CLI, the server and
+the scheduled workflow. No test touches a real ATS or a browser: each one runs
+against a temporary SQLite DB with the company list, the Playwright scraper and
+the cycle counter stubbed out.
 """
 import inspect
 import os
@@ -16,6 +17,15 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from core import scrape_orchestrator
 from core.scrape_orchestrator import run_scrape
 from storage.db import init_db, get_conn
+
+
+@pytest.fixture(autouse=True)
+def _no_browser_no_counter_file(monkeypatch):
+    """Never launch Chromium or read the committed api-data.json counter."""
+    monkeypatch.setattr(
+        "scrapers.playwright_scraper.scrape_all_playwright", lambda *a, **k: []
+    )
+    monkeypatch.setattr(scrape_orchestrator, "_load_cycle_counter", lambda: 1)
 
 
 @pytest.fixture
