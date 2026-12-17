@@ -357,3 +357,59 @@ with them missing it fails fast with `UNUSABLE` and the sweep falls back to the 
 embedder with the visible flag `semantic: embedder=hash (...)`. Alternatives: set
 `models.embedder` to `ollama` and `ollama pull nomic-embed-text` (a separate registry),
 or `sentence-transformers` with a pre-populated `HF_HOME` and `HF_HUB_OFFLINE=1`.
+
+### Labelling and calibration
+
+The defaults `thresholds.pass` and `thresholds.lane_floor` are placeholders. Two commands
+turn your own judgement on stored roles into better values. Both are local: the labels
+live in `backend/direct/labels.local.jsonl` (override with `$DIRECT_LABELS_PATH`), which
+is gitignored together with `candidate.local.json` and its backups by the single pattern
+`backend/direct/*.local.*`. Labels are created with mode 0600, never logged and never
+exported.
+
+```
+cd backend
+python -m direct label                      # unlabelled open roles, one at a time
+python -m direct label --verdict PASS --verdict MAYBE --company ExampleCo --limit 20
+python -m direct label --all                # include roles that already have a label
+python -m direct calibrate                  # report only
+python -m direct calibrate --write          # also update candidate.local.json (backup first)
+```
+
+`label` reads answers from stdin, so it works interactively or piped. It shows the
+title, company, location, first-seen age and reason codes of each role, but not the
+description (`d` shows it) and not the score or verdict, so the judgement stays blind.
+Roles come in a stable pseudo-random order (a hash of the url), so a stopped session
+resumes where it left off and the sample is not biased toward top scores. Keys: `k`
+keep, `m` maybe, `s` skip, `d` description, `u` undo (restores the previous label),
+`q` quit. The file is append-only; the last record per role wins.
+
+`calibrate` joins the labels with the semantic scores stored in each role's reasons.
+Positive is `keep`, negative is `skip`; `maybe` is ignored unless `--maybe-as keep|skip`.
+Roles scored from the title alone (see the marker above), scored by a different embedder
+than the most common one, or never semantically scored are left out and counted
+(`--include-title-only` keeps the first kind). It refuses with fewer than 30 labels, and
+with fewer than 5 usable keep or skip roles. It prints:
+
+* the proposed `thresholds.pass` (the F-score-optimal score threshold; ties take the median)
+  and `thresholds.lane_floor` (the highest threshold at or below `pass` that still keeps
+  95% of the roles you labelled keep or maybe), next to the current values;
+* precision, recall and F-score (F1) per threshold on a grid, with the current and proposed
+  thresholds marked, and the PASS / MAYBE / LOW counts both settings would give over all
+  stored scored roles;
+* a hold-out check, always: the thresholds are fitted on a deterministic 70% of the
+  labels and scored on the other 30%;
+* an 80% interval for the pass threshold over 200 resamples, plus warnings instead of
+  overstated confidence: fewer than 50 labels, a wide interval, hold-out F-score far below
+  fit F-score, a poor keep / skip separation, a hash stand-in embedder.
+
+Thresholds are on the stored 0-1 score scale, so a proposal takes effect as fitted. The
+embedder's cosine-to-score range is a fixed per-embedder property; the cosine range that
+would spread your labels over 0-1 is printed for information only. `--write` changes only
+`thresholds.pass` and `thresholds.lane_floor` in the candidate file (the file named by
+`--candidate`, `$DIRECT_CANDIDATE_PATH` or `candidate.local.json`; the tracked example is
+never modified), after copying it to `candidate.local.json.bak-<UTC stamp>`, and validates
+the result with the loader's own rules first. Exit codes: `0` report printed (and written
+when asked), `1` refused, `2` the candidate file could not be read or written. Re-run
+`calibrate` after every embedder change: thresholds fitted on the hash stand-in do not
+transfer to a real model.
