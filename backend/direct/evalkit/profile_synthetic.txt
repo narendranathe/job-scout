@@ -1,0 +1,28 @@
+Synthetic eval profile (not a real person; every fact below is invented for the golden set).
+
+Summary
+Data engineer who builds batch and streaming data pipelines, models warehouse tables, and keeps data quality checks
+running. Comfortable with fakeskill-a and fakeskill-b, orchestration of scheduled workflows, and dashboards for analysts.
+
+Experience at Example Corp (fictional)
+- Built data pipelines that load warehouse tables from event streams and operational databases.
+- Designed orchestration for scheduled workflows with retries, alerts and data quality checks.
+- Modelled analytics tables so analysts can answer questions with fakeskill-a and fakeskill-b.
+- Trained and deployed machine learning models behind an internal service and monitored model drift.
+- Wrote documentation and onboarding guides for new teammates on the data platform.
+
+Experience at Sample Labs (fictional)
+- Migrated nightly batch jobs to streaming pipelines and reduced end to end latency for analysts.
+- Added data quality checks and alerting to warehouse tables used by finance and product dashboards.
+- Mentored two engineers and ran weekly reviews of pipeline design and warehouse modelling.
+- Supported experiments by building feature tables for machine learning models and monitoring their drift.
+- Reduced warehouse cost by pruning unused tables, partitioning large tables and tuning scheduled workflows.
+
+Projects
+- A small orchestration library for scheduled workflows with retries and alerts, written for fun.
+- A toy feature store for machine learning experiments with fakeskill-a and fakeskill-b.
+- Open source contributions to data quality tooling and documentation.
+
+Skills
+data pipelines, warehouse modelling, orchestration, data quality, streaming, batch processing, machine learning,
+analytics engineering, dashboards, documentation, mentoring, fakeskill-a, fakeskill-b

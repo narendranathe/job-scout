@@ -1,0 +1,225 @@
+# Hard portals: compliance decisions (stream 02)
+
+Decided **2026-12-16**. Every row answers three questions before any code was
+written: (a) is there a public, unauthenticated JSON / XML / sitemap endpoint
+that the public careers site itself uses without login or bot challenge, (b)
+what does `robots.txt` say for that path, (c) what do the public terms say about
+automated access. Status vocabulary:
+
+* **collect** - a collector exists and the target is enabled in `targets/portals.json`.
+* **manual-only** - an endpoint may exist but robots or terms forbid automated
+  reading; the target reports coverage `restricted` with the careers URL.
+* **unsupported** - no public, allowed feed exists; the target reports coverage
+  `unsupported` with the careers URL.
+
+Nothing here is a legal opinion. "No prohibition found" means the public pages
+that could be read were searched, not that the employer has consented. A human
+can flip any decision in `targets/local.json` (gitignored). The system never
+sends headers other than the generic `JobScoutDirect/1.0 (personal job-search
+tool)` user agent, never keeps cookies, and never retries a 401/403/429/challenge
+with another route (R2/R3).
+
+## 1. ATS vendors
+
+| Date | ATS type | Status | Collector (`ats` name) | Evidence |
+|------|----------|--------|------------------------|----------|
+| 2026-12-16 | Eightfold | collect (per tenant) | `portal_eightfold.py` (`eightfold`) | See 1.1. robots.txt on three tenants explicitly allows `/api/apply` and `/api/pcsx`; endpoints answer JSON without login. Which API a tenant serves differs and is a target param, never a fallback. |
+| 2026-12-16 | Oracle HCM (Candidate Experience) | collect-capable, no enabled tenant | `portal_oracle_hcm.py` (`oracle_hcm`) | See 1.2. REST resource is public and was verified on one tenant, but that tenant's own terms bar robots and the JPMorgan tenant is unreadable and restricted. Collector ships for employers a human reviews. |
+| 2026-12-16 | Taleo | unsupported | none (targets use `portal_unsupported`) | See 1.3. No Taleo tenant is in the employer list and no public, allowed, cookie-free feed was verified. |
+| 2026-12-16 | iCIMS | unsupported (vendor API) | `sitemap_jsonld` only if a tenant publishes sitemap + JSON-LD | See 1.4. No public JSON API; HTML-only listing pages. Not probed (no tenant in list). |
+| 2026-12-16 | SuccessFactors | unsupported (vendor API) | `sitemap_jsonld` only if a tenant publishes sitemap + JSON-LD | See 1.4. Same as iCIMS. |
+| 2026-12-16 | Phenom | unsupported (vendor API) | `sitemap_jsonld` only if a tenant publishes sitemap + JSON-LD | See 1.4. Search widget API needs values taken from the page; not used. |
+| 2026-12-16 | Radancy / TalentBrew | manual-only for the vendor search endpoint; sitemap route technically readable | none enabled | See 1.5. The standard `/search-jobs/` path is disallowed by robots.txt (verified on Citi). |
+
+### 1.1 Eightfold
+
+* Endpoints (public careers pages call them with no login):
+  `GET /api/apply/v2/jobs?domain=&query=&start=&num=` and detail
+  `GET /api/apply/v2/jobs/<id>?domain=`; `GET /api/pcsx/search?domain=&query=&start=&sort_by=`
+  and detail `GET /api/pcsx/position_details?position_id=&domain=&hl=en`.
+* robots.txt (fetched 2026-12-16 on `explore.jobs.netflix.net`,
+  `paypal.eightfold.ai`, `apply.careers.microsoft.com`): `User-agent: * /
+  Disallow: / / Allow: /careers / Allow: /api/apply / Allow: /api/pcsx /
+  Allow: /api/events ...` so both API prefixes are explicitly allowed.
+* Terms: Eightfold's Acceptable Use Policy (https://eightfold.ai/acceptable-use-policy/,
+  "Revised Aug 2025") has no clause on crawling or robots; it bars interfering
+  with the services, gaining unauthorized access to non-public information and
+  reverse engineering, and says a website visitor is deemed a Customer. An older
+  CultivateX Terms of Service page (https://eightfold.ai/cultivatex-terms-of-service/,
+  reported by search, not read in full) bars robots and spiders for that product.
+  Employer-specific terms are recorded per portal below.
+* Observed per tenant on 2026-12-16 (through `PoliteClient`):
+  Netflix `apply_v2` 200; Microsoft `apply_v2` 403 `{"message": "Not authorized
+  for PCSX"}` then `pcsx` 200; PayPal `apply_v2` 403 (reported by the
+  foundation brief, not re-requested) and `pcsx` 200; Morgan Stanley `pcsx` 200.
+  The collector never retries the other API after a refusal: the target chooses
+  `api` once, from this table.
+* PayPal: the `pcsx` search answers 200, but PayPal data-engineer coverage
+  already comes from the Workday target in `ats.json` (stream 01) and the
+  portals file merges by company name, so no second PayPal target is defined
+  here (it would replace the Workday one). A distinct-name target in
+  `local.json` is the way to add it.
+* Posting date: `pcsx` `postedTs`, `apply_v2` `t_create`. Netflix detail pages
+  carry a separate display date that does not match `t_create`; `posted_at`
+  stays the API timestamp and `first_seen_at` (store-owned) is the real
+  freshness signal.
+
+### 1.2 Oracle HCM Candidate Experience
+
+* Endpoint: `GET /hcmRestApi/resources/latest/recruitingCEJobRequisitions?onlyData=true&expand=requisitionList.secondaryLocations&finder=findReqs;siteNumber=<site>,limit=,offset=,keyword="",sortBy=POSTING_DATES_DESC`.
+  Shape verified 2026-12-16 on Oracle's own careers tenant
+  (`eeho.fa.us2.oraclecloud.com`, site `jobsearch`): HTTP 200, `items[0].TotalJobsCount`,
+  `items[0].requisitionList[]` with `Id`, `Title`, `PostedDate`, `PrimaryLocation`,
+  `ShortDescriptionStr`. 2 development requests were made to confirm the shape.
+* robots.txt on that host: no file (4xx), treated as allowed (RFC 9309, as the client does).
+* Terms: Oracle's website terms of use (https://www.oracle.com/legal/terms/;
+  the page itself answered 403 to the reader, wording taken from search results)
+  prohibit use of any robot, spider, scraper or other automated means on Oracle
+  sites without written permission. Oracle's own careers site is an Oracle site,
+  so **Oracle-the-employer is manual-only and no target is defined**. No further
+  requests were sent to it.
+* Customer tenants are governed by the employer's own terms; see JPMorgan below.
+
+### 1.3 Taleo
+
+No request was made. Taleo career sections are per-tenant, the listing search
+is a script-driven call that needs state created by the landing page, and the
+foundation client deliberately keeps no cookies (R2). Not verified here as a
+vendor fact; the decision is conservative and `unsupported`. A tenant that
+publishes a sitemap with JSON-LD can use `sitemap_jsonld` after a human review.
+
+### 1.4 iCIMS, SuccessFactors, Phenom
+
+No request was made (none of these vendors hosts a listed employer). Their
+public listing pages are HTML or script-rendered, and their JSON search calls
+depend on tokens taken from the page. Decision `unsupported` for the vendor
+endpoints. Generic alternative implemented and verified on two other portals:
+sitemap + JSON-LD (see 1.5 and Wells Fargo), usable for any tenant that
+publishes both and whose robots/terms a human has reviewed.
+
+### 1.5 Radancy / TalentBrew and the sitemap route
+
+* Verified on `jobs.citi.com` (2026-12-16): `robots.txt` is `User-agent: * /
+  Disallow:/search-jobs/`, which is the vendor search path, so it is not used.
+  `/sitemap.xml` answered 200 (7,250 URLs, 2,974 postings) and a posting page
+  carried a schema.org `JobPosting` JSON-LD block with `datePosted` and the full
+  description. Citi's terms nonetheless prohibit "data scraping" (see Citi row),
+  so Citi is manual-only.
+* The collector `portal_sitemap.py` (`sitemap_jsonld`) reads only the sitemap
+  and the JSON-LD of posting pages (both published for crawlers). It is the
+  route used for Wells Fargo.
+
+## 2. Employer portals
+
+| Date | Employer | Status | Collector / target `ats` | Evidence (summary) |
+|------|----------|--------|--------------------------|--------------------|
+| 2026-12-16 | Microsoft | collect | `eightfold` (`pcsx`) | robots allows `/api/pcsx`; `pcsx` 200 (809 hits for "data engineer"); `apply_v2` 403 so not used; terms: see 2.1 |
+| 2026-12-16 | Morgan Stanley | collect | `eightfold` (`pcsx`) | `morganstanley.eightfold.ai` robots allows `/api/pcsx`; `pcsx` search + detail 200; terms: see 2.1 |
+| 2026-12-16 | Netflix (stream 01 had it disabled) | collect | `eightfold` (`apply_v2`) | `explore.jobs.netflix.net` robots allows `/api/apply`; search + detail 200 |
+| 2026-12-16 | Wells Fargo | collect | `sitemap_jsonld` | `wellsfargojobs.com` robots `Allow: /` + Sitemap; sitemap 200, JSON-LD on postings; terms: see 2.1 |
+| 2026-12-16 | PayPal | covered by stream 01 Workday | none here | Eightfold `pcsx` 200 but would duplicate Workday and replace its target; see 1.1 |
+| 2026-12-16 | Capital One | covered by stream 01 Workday | none here | `ats.json` Workday target verified by stream 01; nothing added |
+| 2026-12-16 | Bank of America | covered by stream 01 Workday (unverified there) | none here | `ats.json` Workday target, not re-verified (Workday 429 from this container) |
+| 2026-12-16 | Amazon | manual-only | `portal_unsupported` | Conditions of Use (2026-06-22) bar data mining and robots; `amazon.jobs` now 301-redirects to `atoz.amazon`; robots.txt itself allows; details in 2.2 |
+| 2026-12-16 | Google | unsupported | `portal_unsupported` | robots.txt disallows `jobs/results?page=`; no public JSON/RSS/sitemap; script-rendered; details in 2.2 |
+| 2026-12-16 | Meta | manual-only | `portal_unsupported` | robots.txt header prohibits automated collection without written permission; details in 2.2 |
+| 2026-12-16 | Apple | unsupported | `portal_unsupported` | robots.txt answered 301 (unreadable, treated as disallow); search API needs a session CSRF token; details in 2.2 |
+| 2026-12-16 | Uber | manual-only | `portal_unsupported` | robots.txt `disallow: */api/` covers the careers API; details in 2.2 |
+| 2026-12-16 | Tesla | manual-only | `portal_unsupported` | Akamai answered 403 Access Denied even for robots.txt; stopped after one request; details in 2.2 |
+| 2026-12-16 | Goldman Sachs | manual-only | `portal_unsupported` | robots `Allow: /roles/` then `Disallow: /`; data on a separate API host; Goldman Sachs site terms bar robots; details in 2.2 |
+| 2026-12-16 | JPMorgan Chase | manual-only | `portal_unsupported` | Oracle HCM robots.txt answered 302 to an outage page twice (assumed disallow); JPMorgan web terms bar robots, spiders and agents; details in 2.2 |
+| 2026-12-16 | Citi | manual-only | `portal_unsupported` | robots `Disallow:/search-jobs/`; Citigroup terms prohibit data scraping; details in 2.2 |
+
+### 2.1 Collected portals: terms evidence
+
+* **Microsoft.** Microsoft Terms of Use (https://www.microsoft.com/en-us/legal/terms-of-use,
+  "Last Updated: February 7, 2022") forbid "web scraping, web harvesting, or web
+  data extraction methods to extract data from the AI services" and harvesting
+  information about others; job postings are neither. The careers page footer is
+  rendered by script (no terms link visible to the reader) and no careers-site
+  terms were found. Residual risk: Microsoft's careers terms were not readable;
+  the decision rests on robots.txt plus the absence of a prohibition.
+* **Morgan Stanley.** The terms pages (https://www.morganstanley.com/disclaimers,
+  503 to the reader; https://morganstanley.com/terms via search) show no
+  automated-access clause; regional site terms bar unauthorized use and
+  overburdening. Request volume is capped and throttled to 1 request/second.
+* **Netflix.** Netflix Terms of Use (https://help.netflix.com/legal/termsofuse,
+  section 1.5 as reported by search) bar robots, spiders and scrapers for "the
+  Netflix service" (streaming). The careers portal is a separate Eightfold-hosted
+  site (`explore.jobs.netflix.net`) whose robots.txt explicitly allows the API.
+  No careers-specific terms were found. Residual risk is noted; flip
+  `access.enabled` in `local.json` to stop.
+* **Wells Fargo.** wellsfargojobs.com robots.txt: `User-agent: * / Allow: /` and
+  a Sitemap line. The General Terms of Use (https://www.wellsfargo.com/privacy-security/terms/)
+  prohibit copying, reproducing or republishing portions of the site without
+  permission and mention automated violation detection, but name no robots or
+  scraping; the careers-site terms page was not found. Only the published
+  sitemap and posting JSON-LD are read; descriptions are used locally, not
+  republished.
+
+### 2.2 Not collected: evidence
+
+* **Amazon.** `amazon.jobs` 301-redirects to `atoz.amazon/en-us/jobs/search`.
+  `atoz.amazon/robots.txt` (fetched) disallows only `/apis/` and `/assets/`, but
+  the Conditions of Use at https://atoz.amazon/en-us/conditions-of-use (last
+  updated 2026-06-22) list under License and Access "any use of data mining,
+  robots, or similar data gathering and extraction tools" and add Agent rules
+  (identify as `Agent/<name>`, no circumvention). The earlier public
+  `amazon.jobs/en/search.json` is therefore not used. Manual: https://atoz.amazon/en-us/jobs/search?q=data%20engineer
+* **Google.** `www.google.com/robots.txt` (fetched) disallows
+  `/about/careers/applications/jobs/results?page=` (and `?*&page=`), so only the
+  first page of results could be read and its data is embedded in script; no
+  public JSON, RSS or job sitemap was found. Unsupported. Manual:
+  https://www.google.com/about/careers/applications/jobs/results?q=data%20engineer
+* **Meta.** `www.metacareers.com/robots.txt` (fetched) opens with "Collection of
+  data on Facebook through automated means is prohibited unless you have
+  express written permission from Facebook" and disallows `/ajax/`, `/*.php`,
+  `/*cursor=`. Manual-only. Manual: https://www.metacareers.com/jobs?q=data%20engineer
+* **Apple.** `jobs.apple.com/robots.txt` answered HTTP 301 to `apple.com`; the
+  client treats an unfetchable robots.txt as disallow, and the search API is
+  known to need a session CSRF token (not verified). Unsupported. Manual:
+  https://jobs.apple.com/en-us/search?search=data%20engineer
+* **Uber.** `www.uber.com/robots.txt` (fetched) has `disallow: */api/`, which
+  covers the careers search API. Manual-only. Manual: https://www.uber.com/us/en/careers/list/?query=data%20engineer
+* **Tesla.** `www.tesla.com/robots.txt` answered HTTP 403 "Access Denied"
+  (Akamai edge error page). One request, then stopped; no alternative route was
+  tried (R2). Manual-only. Manual: https://www.tesla.com/careers/search/?query=data%20engineer
+* **Goldman Sachs.** `higher.gs.com/robots.txt` (fetched): `Allow: /roles/` then
+  `Disallow: /` for `*`; job data is served by a different host
+  (`api-higher.gs.com`, robots 404) through the site's own script, which is
+  outside the allowed path's purpose. `goldmansachs.com/terms-and-conditions`
+  answered 403 to the reader; other Goldman Sachs site terms found by search
+  (Alumni, Marquee) prohibit robots and spiders. Manual-only. Manual: https://higher.gs.com/roles
+* **JPMorgan Chase.** Runs Oracle HCM (`jpmc.fa.oraclecloud.com`, site
+  `CX_1001`). `robots.txt` answered HTTP 302 to an Oracle "Unplanned Outage"
+  page on two requests on 2026-12-16, so the client assumed disallow (RFC 9309
+  for an unreachable robots.txt). JPMorgan Chase web terms (https://www.chase.com/digital/resources/terms-of-use,
+  via search) treat use of robots, spiders, scripts and AI agents as
+  unauthorized. Manual-only; re-check if the tenant becomes reachable. Manual:
+  https://www.jpmorganchase.com/careers
+* **Citi.** `jobs.citi.com/robots.txt`: `Disallow:/search-jobs/`. The terms
+  link redirects to https://www.citigroup.com/global/terms: "Unauthorized use of
+  Citigroup's web sites and systems including but not limited to data scraping
+  ... is strictly prohibited". Although the sitemap and JSON-LD were readable
+  (2026-12-16), the terms say no. Manual-only. Manual: https://jobs.citi.com/search-jobs?k=data%20engineer
+
+## 3. Live-request log (budget 80)
+
+48 requests were made through `PoliteClient` (robots.txt fetches included;
+reading public terms pages with the page reader is not counted): robots.txt for
+Amazon (`amazon.jobs`, `atoz.amazon`), Microsoft, Oracle tenants, Goldman Sachs
+(two hosts), Citi, Netflix, PayPal, Meta, Uber, Tesla, Apple, Google, Wells
+Fargo; data requests on Netflix, Microsoft, PayPal, Morgan Stanley, Oracle's own
+tenant, Citi (sitemap + one posting), Wells Fargo (sitemap + one posting) and a
+3-target end-to-end run of the finished collectors. Every 403 was recorded and
+not retried by another route.
+
+## 4. How to add or change a portal
+
+1. Check robots.txt for the exact path and the employer's public terms; add a
+   dated row above with evidence.
+2. Collectable: add the target to `targets/portals.json` (or `local.json`) with
+   an `ats` that matches a registered collector and `access.enabled = true` only
+   after a verified request.
+3. Not collectable: `ats = "portal_unsupported"`, `params.status` `restricted`
+   or `unsupported`, a reason and the careers search URL.

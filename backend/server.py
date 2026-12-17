@@ -108,6 +108,7 @@ app.register_blueprint(roster_bp)
 # Files GitHub Issues via GITHUB_TOKEN for unknown companies.
 from routes.company_request_routes import company_request_bp
 app.register_blueprint(company_request_bp)
+from routes.direct_routes import direct_bp; app.register_blueprint(direct_bp)  # GET /api/direct/{coverage,roles}
 
 
 # State + state singleton are imported above from core.state (PR 2/8).

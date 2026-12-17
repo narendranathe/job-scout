@@ -1,0 +1,4 @@
+{"jobs": [
+  {"id": 1, "url": "https://boards.example.test/stripe/1", "title": "Senior Data Engineer", "location": "Remote", "desc": "Synthetic posting one."},
+  {"id": 2, "url": "https://boards.example.test/stripe/2", "title": "Data Engineering Intern", "location": "Remote", "desc": "Synthetic posting two."}
+]}

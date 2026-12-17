@@ -155,6 +155,14 @@ def export(db_path: str = DB_PATH, output_path: str = None, cycle_counter: int =
     for label, lo, hi in [("<$130K",0,130000),("$130-160K",130000,160000),("$160-200K",160000,200000),("$200-250K",200000,250000),("$250-300K",250000,300000),("$300K+",300000,9e9)]:
         sal_bk.append({"range": label, "count": sum(1 for s in salaries if lo <= s < hi)})
 
+    # The feed above is capped (LIMIT 500). Report how many active jobs exist in
+    # total so the dashboard can say how many are not in the feed. Additive only.
+    total_active = len(jobs)
+    try:
+        total_active = int(conn.execute("SELECT COUNT(*) FROM jobs WHERE is_active = 1").fetchone()[0])
+    except Exception as e:
+        log.warning("Could not count active jobs: %s", e)
+
     runs = []
     try:
         runs = [dict(r) for r in conn.execute("SELECT * FROM scrape_runs ORDER BY started_at DESC LIMIT 20").fetchall()]
@@ -165,6 +173,7 @@ def export(db_path: str = DB_PATH, output_path: str = None, cycle_counter: int =
 
     data = {
         "jobs": jobs,
+        "total_active": total_active,
         "stats": {
             "total_jobs": total, "high_match": high,
             "high_match_threshold": round(high_match_threshold, 3),
@@ -200,4 +209,4 @@ def export(db_path: str = DB_PATH, output_path: str = None, cycle_counter: int =
 
 
 def _empty():
-    return {"jobs":[],"stats":{"total_jobs":0,"high_match":0,"remote_pct":0,"avg_salary":0,"h1b_pct":0,"rare_skills":0,"companies_tracked":0},"distributions":{"ats":[],"cities":[],"salary_buckets":[]},"top_companies":[],"trend":[],"runs":[],"exported_at":datetime.now(timezone.utc).isoformat()}
+    return {"jobs":[],"total_active":0,"stats":{"total_jobs":0,"high_match":0,"remote_pct":0,"avg_salary":0,"h1b_pct":0,"rare_skills":0,"companies_tracked":0},"distributions":{"ats":[],"cities":[],"salary_buckets":[]},"top_companies":[],"trend":[],"runs":[],"exported_at":datetime.now(timezone.utc).isoformat()}

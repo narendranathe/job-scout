@@ -1,0 +1,326 @@
+{
+ "apiVersion": "1",
+ "jobs": [
+  {
+   "id": "6adee270-03bf-4b1b-915b-eba5fb56d1b6",
+   "title": "Sales Assist Representative",
+   "department": "Sales",
+   "team": "Sales",
+   "employmentType": "FullTime",
+   "location": "APAC",
+   "shouldDisplayCompensationOnJobPostings": true,
+   "secondaryLocations": [],
+   "publishedAt": "2026-06-08T21:00:14.036+00:00",
+   "isListed": true,
+   "isRemote": true,
+   "workplaceType": "Remote",
+   "address": {
+    "postalAddress": {}
+   },
+   "jobUrl": "https://jobs.ashbyhq.com/zapier/6adee270-03bf-4b1b-915b-eba5fb56d1b6",
+   "applyUrl": "https://jobs.ashbyhq.com/zapier/6adee270-03bf-4b1b-915b-eba5fb56d1b6/application",
+   "descriptionHtml": "<h2><strong>AI at Zapier</strong></h2><p style=\"min-height:1.5em\">At <a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"https://zapier.com/about\"><u>Zapier</u></a>, we build and use automation every day to make work more efficient, creative, and human. So if you’re using AI tools while applying here - that’s great! We just ask that you use them <strong>responsibly and transparently</stron",
+   "descriptionPlain": "AI AT ZAPIER\n\nAt Zapier https://zapier.com/about, we build and use automation every day to make work more efficient, creative, and human. So if you’re using AI tools while applying here - that’s great! We just ask that you use them responsibly and transparently.\n\nCheck out our guidance on How to Collaborate with AI During Zapier’s Hiring Process https://zapier.com/l/jobs/ai-at-zapier, including ho",
+   "compensation": {
+    "compensationTierSummary": "₹35,75,300 – ₹49,96,800 • Offers Equity • Offers Commission",
+    "scrapeableCompensationSalarySummary": "₹35,75,300 - ₹49,96,800",
+    "compensationTiers": [
+     {
+      "id": "4abec16b-cac9-4210-a9a6-c66b692b4f52",
+      "tierSummary": "OTE ₹35,75,300 – ₹49,96,800 • Offers Equity • Offers Commission",
+      "title": "India",
+      "additionalInformation": null,
+      "components": [
+       {
+        "id": "28f01b45-2ed7-4111-a68d-ca0cc12bac7b",
+        "summary": "OTE ₹35,75,300 – ₹49,96,800",
+        "compensationType": "Salary",
+        "interval": "1 YEAR",
+        "currencyCode": "INR",
+        "minValue": 3575300,
+        "maxValue": 4996800
+       },
+       {
+        "id": "5ec07661-7f70-4fb2-b3bc-4c37774455aa",
+        "summary": "Offers Commission",
+        "compensationType": "Commission",
+        "interval": "1 YEAR",
+        "currencyCode": "INR",
+        "minValue": null,
+        "maxValue": null
+       },
+       {
+        "id": "1159e983-cd7a-4737-8987-aac85bed0bef",
+        "summary": "Offers Equity",
+        "compensationType": "EquityPercentage",
+        "interval": "NONE",
+        "currencyCode": null,
+        "minValue": null,
+        "maxValue": null
+       }
+      ]
+     }
+    ],
+    "summaryComponents": [
+     {
+      "compensationType": "Salary",
+      "interval": "1 YEAR",
+      "currencyCode": "INR",
+      "minValue": 3575300,
+      "maxValue": 4996800
+     },
+     {
+      "compensationType": "Commission",
+      "interval": "1 YEAR",
+      "currencyCode": "INR",
+      "minValue": null,
+      "maxValue": null
+     },
+     {
+      "compensationType": "EquityPercentage",
+      "interval": "NONE",
+      "currencyCode": null,
+      "minValue": null,
+      "maxValue": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "d4576c10-a27e-47fa-a056-30c898b9e672",
+   "title": "Account Executive, Mid Market",
+   "department": "Sales",
+   "team": "Sales",
+   "employmentType": "FullTime",
+   "location": "NAMER",
+   "shouldDisplayCompensationOnJobPostings": true,
+   "secondaryLocations": [],
+   "publishedAt": "2026-08-26T18:09:24.238+00:00",
+   "isListed": true,
+   "isRemote": true,
+   "workplaceType": "Remote",
+   "address": {
+    "postalAddress": {
+     "addressRegion": "California",
+     "addressCountry": "United States",
+     "addressLocality": "San Francisco"
+    }
+   },
+   "jobUrl": "https://jobs.ashbyhq.com/zapier/d4576c10-a27e-47fa-a056-30c898b9e672",
+   "applyUrl": "https://jobs.ashbyhq.com/zapier/d4576c10-a27e-47fa-a056-30c898b9e672/application",
+   "descriptionHtml": "<h2><strong>AI at Zapier</strong></h2><p style=\"min-height:1.5em\">At <a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"https://zapier.com/about\"><u>Zapier</u></a>, we build and use automation every day to make work more efficient, creative, and human. So if you’re using AI tools while applying here - that’s great! We just ask that you use them <strong>responsibly and transparently</stron",
+   "descriptionPlain": "AI AT ZAPIER\n\nAt Zapier https://zapier.com/about, we build and use automation every day to make work more efficient, creative, and human. So if you’re using AI tools while applying here - that’s great! We just ask that you use them responsibly and transparently.\n\nCheck out our guidance on How to Collaborate with AI During Zapier’s Hiring Process https://zapier.com/l/jobs/ai-at-zapier, including ho",
+   "compensation": {
+    "compensationTierSummary": "$140K – $170K • Offers Equity • Offers Commission • Multiple Ranges",
+    "scrapeableCompensationSalarySummary": "$140K - $170K",
+    "compensationTiers": [
+     {
+      "id": "ac4f5c80-9b70-4b9b-8acf-8bf650d63739",
+      "tierSummary": "OTE $140K – $170K • Offers Equity • Offers Commission",
+      "title": "L2 USA",
+      "additionalInformation": null,
+      "components": [
+       {
+        "id": "f77d244f-db4b-4cf6-8e1c-5637e001caa4",
+        "summary": "Offers Commission",
+        "compensationType": "Commission",
+        "interval": "1 YEAR",
+        "currencyCode": "USD",
+        "minValue": null,
+        "maxValue": null
+       },
+       {
+        "id": "752db50f-dd4d-488a-9e18-e4c05a748a25",
+        "summary": "Offers Equity",
+        "compensationType": "EquityPercentage",
+        "interval": "NONE",
+        "currencyCode": null,
+        "minValue": null,
+        "maxValue": null
+       },
+       {
+        "id": "8550a105-18c3-4381-8fd4-2495c794c4c2",
+        "summary": "OTE $140K – $170K",
+        "compensationType": "Salary",
+        "interval": "1 YEAR",
+        "currencyCode": "USD",
+        "minValue": 140000,
+        "maxValue": 170000
+       }
+      ]
+     },
+     {
+      "id": "d0ba0fdb-f21d-4be5-a496-e9195af26d24",
+      "tierSummary": "OTE CA$140K – CA$170K • Offers Equity • Offers Commission",
+      "title": "L2 Canada",
+      "additionalInformation": null,
+      "components": [
+       {
+        "id": "67fb7a99-b172-43e8-958a-c93f97015cec",
+        "summary": "Offers Commission",
+        "compensationType": "Commission",
+        "interval": "1 YEAR",
+        "currencyCode": "CAD",
+        "minValue": null,
+        "maxValue": null
+       },
+       {
+        "id": "4465888b-9fb6-4d73-a2bc-b01562df8fb9",
+        "summary": "Offers Equity",
+        "compensationType": "EquityPercentage",
+        "interval": "NONE",
+        "currencyCode": null,
+        "minValue": null,
+        "maxValue": null
+       },
+       {
+        "id": "db92bace-c7cb-491b-9afc-fcb284c29124",
+        "summary": "OTE CA$140K – CA$170K",
+        "compensationType": "Salary",
+        "interval": "1 YEAR",
+        "currencyCode": "CAD",
+        "minValue": 140000,
+        "maxValue": 170000
+       }
+      ]
+     }
+    ],
+    "summaryComponents": [
+     {
+      "compensationType": "Commission",
+      "minValue": null,
+      "maxValue": null,
+      "interval": "1 YEAR"
+     },
+     {
+      "compensationType": "EquityPercentage",
+      "minValue": null,
+      "maxValue": null,
+      "interval": "1 YEAR"
+     },
+     {
+      "compensationType": "Salary",
+      "interval": "1 YEAR",
+      "currencyCode": "USD",
+      "minValue": 140000,
+      "maxValue": 170000
+     }
+    ]
+   }
+  },
+  {
+   "id": "b942f43e-6684-47f5-8caf-36af4cbfa7e8",
+   "title": "Sr. Backend Engineer",
+   "department": "Engineering",
+   "team": "Engineering",
+   "employmentType": "FullTime",
+   "location": "India",
+   "shouldDisplayCompensationOnJobPostings": true,
+   "secondaryLocations": [],
+   "publishedAt": "2026-12-02T23:11:51.863+00:00",
+   "isListed": true,
+   "isRemote": true,
+   "workplaceType": "Remote",
+   "address": null,
+   "jobUrl": "https://jobs.ashbyhq.com/zapier/b942f43e-6684-47f5-8caf-36af4cbfa7e8",
+   "applyUrl": "https://jobs.ashbyhq.com/zapier/b942f43e-6684-47f5-8caf-36af4cbfa7e8/application",
+   "descriptionHtml": "<h2><strong>AI at Zapier</strong></h2><p style=\"min-height:1.5em\">At <a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"https://zapier.com/about\"><u>Zapier</u></a>, we build and use automation every day to make work more efficient, creative, and human. So if you’re using AI tools while applying here - that’s great! We just ask that you use them <strong>responsibly and transparently</stron",
+   "descriptionPlain": "AI AT ZAPIER\n\nAt Zapier https://zapier.com/about, we build and use automation every day to make work more efficient, creative, and human. So if you’re using AI tools while applying here - that’s great! We just ask that you use them responsibly and transparently.\n\nCheck out our guidance on How to Collaborate with AI During Zapier’s Hiring Process https://zapier.com/l/jobs/ai-at-zapier, including ho",
+   "compensation": {
+    "compensationTierSummary": "₹64,10,100 – ₹96,15,100 • Offers Equity • Offers Bonus",
+    "scrapeableCompensationSalarySummary": "₹64,10,100 - ₹96,15,100",
+    "compensationTiers": [
+     {
+      "id": "e345deec-7d64-421b-a830-409c29e5cdc9",
+      "tierSummary": "Base Salary ₹64,10,100 – ₹96,15,100 • Offers Equity • Offers Bonus",
+      "title": "India",
+      "additionalInformation": null,
+      "components": [
+       {
+        "id": "2df63715-23b8-49f3-8c87-ef6dd4a7c421",
+        "summary": "Offers Equity",
+        "compensationType": "EquityPercentage",
+        "interval": "NONE",
+        "currencyCode": null,
+        "minValue": null,
+        "maxValue": null
+       },
+       {
+        "id": "1b8c9d76-3827-4a45-bb09-924324dccf0b",
+        "summary": "Offers Bonus",
+        "compensationType": "Bonus",
+        "interval": "1 YEAR",
+        "currencyCode": "INR",
+        "minValue": null,
+        "maxValue": null
+       },
+       {
+        "id": "e9b082ab-bc50-40ba-9cae-183f6f781cf5",
+        "summary": "Base Salary ₹64,10,100 – ₹96,15,100",
+        "compensationType": "Salary",
+        "interval": "1 YEAR",
+        "currencyCode": "INR",
+        "minValue": 6410100,
+        "maxValue": 9615100
+       }
+      ]
+     }
+    ],
+    "summaryComponents": [
+     {
+      "compensationType": "EquityPercentage",
+      "interval": "NONE",
+      "currencyCode": null,
+      "minValue": null,
+      "maxValue": null
+     },
+     {
+      "compensationType": "Bonus",
+      "interval": "1 YEAR",
+      "currencyCode": "INR",
+      "minValue": null,
+      "maxValue": null
+     },
+     {
+      "compensationType": "Salary",
+      "interval": "1 YEAR",
+      "currencyCode": "INR",
+      "minValue": 6410100,
+      "maxValue": 9615100
+     }
+    ]
+   }
+  },
+  {
+   "id": "6ddcfe47-6cce-469b-ba6d-4f0e83440c9d",
+   "title": "Senior Full-Stack Engineer - Product",
+   "department": "Product",
+   "team": "Engineering",
+   "employmentType": "FullTime",
+   "location": "Global",
+   "shouldDisplayCompensationOnJobPostings": false,
+   "secondaryLocations": [],
+   "publishedAt": "2024-02-07T20:30:20.299+00:00",
+   "isListed": true,
+   "isRemote": true,
+   "workplaceType": "Remote",
+   "address": {
+    "postalAddress": {
+     "addressRegion": "California ",
+     "addressCountry": "USA",
+     "addressLocality": "San Francisco"
+    }
+   },
+   "jobUrl": "https://jobs.ashbyhq.com/Railway/6ddcfe47-6cce-469b-ba6d-4f0e83440c9d",
+   "applyUrl": "https://jobs.ashbyhq.com/Railway/6ddcfe47-6cce-469b-ba6d-4f0e83440c9d/application",
+   "descriptionHtml": "<p style=\"min-height:1.5em\"><em>This is a remote position available anywhere in the world! Linkedin makes us show a country, but we hire the best people wherever they are.</em></p><p style=\"min-height:1.5em\">Our core mission at Railway is to make software engineers higher leverage. We believe that people should be given powerful tools so that they can spend less time setting up to do, and more tim",
+   "descriptionPlain": "This is a remote position available anywhere in the world! Linkedin makes us show a country, but we hire the best people wherever they are.\n\nOur core mission at Railway is to make software engineers higher leverage. We believe that people should be given powerful tools so that they can spend less time setting up to do, and more time doing.\n\nAt Railway, we believe that making tooling more accessibl",
+   "compensation": {
+    "compensationTierSummary": null,
+    "scrapeableCompensationSalarySummary": null,
+    "compensationTiers": [],
+    "summaryComponents": []
+   }
+  }
+ ]
+}

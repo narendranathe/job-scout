@@ -1,0 +1,2031 @@
+{
+  "_comment": "Stream 01 verified ATS-API targets. Overrides seed.json (see CONTRACT.md section 4). access.note carries the verification date and any correction; _status is informational (verified | unverified | dead | robots_disallowed). Candidate facts never go here (R5).",
+  "targets": [
+    {
+      "company": "Anthropic",
+      "ats": "greenhouse",
+      "tier": 0,
+      "params": {
+        "slug": "anthropic"
+      },
+      "careers_url": "https://boards.greenhouse.io/anthropic",
+      "access": {
+        "robots": "allowed: robots.txt disallows only /embed/",
+        "tos": "allowed",
+        "enabled": true,
+        "note": "verified 2026-12-16: HTTP 200, 718 postings"
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "Stripe",
+      "ats": "greenhouse",
+      "tier": 0,
+      "params": {
+        "slug": "stripe"
+      },
+      "careers_url": "https://boards.greenhouse.io/stripe",
+      "access": {
+        "robots": "allowed: robots.txt disallows only /embed/",
+        "tos": "allowed",
+        "enabled": true,
+        "note": "verified 2026-12-16: HTTP 200, 736 postings"
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "Databricks",
+      "ats": "greenhouse",
+      "tier": 0,
+      "params": {
+        "slug": "databricks"
+      },
+      "careers_url": "https://boards.greenhouse.io/databricks",
+      "access": {
+        "robots": "allowed: robots.txt disallows only /embed/",
+        "tos": "allowed",
+        "enabled": true,
+        "note": "verified 2026-12-16: HTTP 200, 778 postings"
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "Point72",
+      "ats": "greenhouse",
+      "tier": 0,
+      "params": {
+        "slug": "point72"
+      },
+      "careers_url": "https://boards.greenhouse.io/point72",
+      "access": {
+        "robots": "allowed: robots.txt disallows only /embed/",
+        "tos": "allowed",
+        "enabled": true,
+        "note": "verified 2026-12-16: HTTP 200, 197 postings"
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "Palantir",
+      "ats": "lever",
+      "tier": 1,
+      "params": {
+        "slug": "palantir"
+      },
+      "careers_url": "https://jobs.lever.co/palantir",
+      "access": {
+        "robots": "allowed: User-agent * Allow /, Crawl-delay 1 (honoured by the client)",
+        "tos": "allowed",
+        "enabled": true,
+        "note": "verified 2026-12-16: HTTP 200, 1 postings (limit=1 probe)"
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "Scale AI",
+      "ats": "greenhouse",
+      "tier": 1,
+      "params": {
+        "slug": "scaleai"
+      },
+      "careers_url": "https://boards.greenhouse.io/scaleai",
+      "access": {
+        "robots": "allowed: robots.txt disallows only /embed/",
+        "tos": "allowed",
+        "enabled": true,
+        "note": "verified 2026-12-16: HTTP 200, 164 postings"
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "Coinbase",
+      "ats": "greenhouse",
+      "tier": 1,
+      "params": {
+        "slug": "coinbase"
+      },
+      "careers_url": "https://boards.greenhouse.io/coinbase",
+      "access": {
+        "robots": "allowed: robots.txt disallows only /embed/",
+        "tos": "allowed",
+        "enabled": true,
+        "note": "verified 2026-12-16: HTTP 200, 223 postings"
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "Datadog",
+      "ats": "greenhouse",
+      "tier": 1,
+      "params": {
+        "slug": "datadog"
+      },
+      "careers_url": "https://boards.greenhouse.io/datadog",
+      "access": {
+        "robots": "allowed: robots.txt disallows only /embed/",
+        "tos": "allowed",
+        "enabled": true,
+        "note": "verified 2026-12-16: HTTP 200, 400 postings"
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "Reddit",
+      "ats": "greenhouse",
+      "tier": 1,
+      "params": {
+        "slug": "reddit"
+      },
+      "careers_url": "https://boards.greenhouse.io/reddit",
+      "access": {
+        "robots": "allowed: robots.txt disallows only /embed/",
+        "tos": "allowed",
+        "enabled": true,
+        "note": "verified 2026-12-16: HTTP 200, 181 postings"
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "Plaid",
+      "ats": "ashby",
+      "tier": 1,
+      "params": {
+        "slug": "plaid"
+      },
+      "careers_url": "https://jobs.ashbyhq.com/plaid",
+      "access": {
+        "robots": "allowed: empty robots.txt",
+        "tos": "allowed",
+        "enabled": true,
+        "note": "moved Lever -> Ashby (Lever and Greenhouse boards both answer 404); verified 2026-12-16 (133 postings)"
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "Anduril",
+      "ats": "greenhouse",
+      "tier": 1,
+      "params": {
+        "slug": "andurilindustries"
+      },
+      "careers_url": "https://boards.greenhouse.io/andurilindustries",
+      "access": {
+        "robots": "allowed: robots.txt disallows only /embed/",
+        "tos": "allowed",
+        "enabled": true,
+        "note": "verified 2026-12-16: HTTP 200, 2616 postings"
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "Fivetran",
+      "ats": "greenhouse",
+      "tier": 1,
+      "params": {
+        "slug": "fivetran"
+      },
+      "careers_url": "https://boards.greenhouse.io/fivetran",
+      "access": {
+        "robots": "allowed: robots.txt disallows only /embed/",
+        "tos": "allowed",
+        "enabled": true,
+        "note": "verified 2026-12-16: HTTP 200, 171 postings"
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "Discord",
+      "ats": "greenhouse",
+      "tier": 1,
+      "params": {
+        "slug": "discord"
+      },
+      "careers_url": "https://boards.greenhouse.io/discord",
+      "access": {
+        "robots": "allowed: robots.txt disallows only /embed/",
+        "tos": "allowed",
+        "enabled": true,
+        "note": "verified 2026-12-16: HTTP 200, 26 postings"
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "Virtu Financial",
+      "ats": "greenhouse",
+      "tier": 1,
+      "params": {
+        "slug": "virtu"
+      },
+      "careers_url": "https://boards.greenhouse.io/virtu",
+      "access": {
+        "robots": "allowed: robots.txt disallows only /embed/",
+        "tos": "allowed",
+        "enabled": true,
+        "note": "verified 2026-12-16: HTTP 200, 39 postings"
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "PIMCO",
+      "ats": "workday",
+      "tier": 1,
+      "params": {
+        "slug": "pimco",
+        "wd_instance": "wd1",
+        "wd_board": "pimco-careers",
+        "host": "pimco.wd1.myworkdayjobs.com"
+      },
+      "careers_url": "https://pimco.wd1.myworkdayjobs.com/pimco-careers",
+      "access": {
+        "robots": "not readable: bot wall (HTTP 429)",
+        "tos": "unreviewed",
+        "enabled": false,
+        "note": "robots.txt request answered HTTP 429 with a bot-wall page on 2026-12-16 (not retried, R2); re-check later; config unchanged"
+      },
+      "_status": "blocked"
+    },
+    {
+      "company": "Netflix",
+      "ats": "eightfold",
+      "tier": 1,
+      "params": {},
+      "careers_url": "https://explore.jobs.netflix.net",
+      "access": {
+        "robots": "not checked",
+        "tos": "allowed",
+        "enabled": false,
+        "note": "Lever board netflix answers 404; careers moved to its own Eightfold portal (stream 02: portal collector); checked 2026-12-16; unverified portal"
+      },
+      "_status": "dead"
+    },
+    {
+      "company": "Spotify",
+      "ats": "lever",
+      "tier": 1,
+      "params": {
+        "slug": "spotify"
+      },
+      "careers_url": "https://jobs.lever.co/spotify",
+      "access": {
+        "robots": "allowed: User-agent * Allow /, Crawl-delay 1 (honoured by the client)",
+        "tos": "allowed",
+        "enabled": true,
+        "note": "verified 2026-12-16: HTTP 200, 0 postings (limit=1 probe) (board answers, 0 postings today)"
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "Vercel",
+      "ats": "greenhouse",
+      "tier": 1,
+      "params": {
+        "slug": "vercel"
+      },
+      "careers_url": "https://job-boards.greenhouse.io/vercel",
+      "access": {
+        "robots": "allowed: robots.txt disallows only /embed/",
+        "tos": "allowed",
+        "enabled": true,
+        "note": "moved Ashby -> Greenhouse (Ashby board exists but is empty); verified 2026-12-16 (78 postings)"
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "Linear",
+      "ats": "ashby",
+      "tier": 1,
+      "params": {
+        "slug": "linear"
+      },
+      "careers_url": "https://jobs.ashbyhq.com/linear",
+      "access": {
+        "robots": "allowed: empty robots.txt",
+        "tos": "allowed",
+        "enabled": true,
+        "note": "verified 2026-12-16: HTTP 200, 32 postings"
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "Supabase",
+      "ats": "ashby",
+      "tier": 1,
+      "params": {
+        "slug": "supabase"
+      },
+      "careers_url": "https://jobs.ashbyhq.com/supabase",
+      "access": {
+        "robots": "allowed: empty robots.txt",
+        "tos": "allowed",
+        "enabled": true,
+        "note": "verified 2026-12-16: HTTP 200, 81 postings"
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "Figma",
+      "ats": "greenhouse",
+      "tier": 2,
+      "params": {
+        "slug": "figma"
+      },
+      "careers_url": "https://boards.greenhouse.io/figma",
+      "access": {
+        "robots": "allowed: robots.txt disallows only /embed/",
+        "tos": "allowed",
+        "enabled": true,
+        "note": "verified 2026-12-16: HTTP 200, 154 postings"
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "Notion",
+      "ats": "ashby",
+      "tier": 2,
+      "params": {
+        "slug": "notion"
+      },
+      "careers_url": "https://jobs.ashbyhq.com/notion",
+      "access": {
+        "robots": "allowed: empty robots.txt",
+        "tos": "allowed",
+        "enabled": true,
+        "note": "moved Greenhouse -> Ashby; verified 2026-12-16 (169 postings)"
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "Brex",
+      "ats": "greenhouse",
+      "tier": 2,
+      "params": {
+        "slug": "brex"
+      },
+      "careers_url": "https://boards.greenhouse.io/brex",
+      "access": {
+        "robots": "allowed: robots.txt disallows only /embed/",
+        "tos": "allowed",
+        "enabled": true,
+        "note": "verified 2026-12-16: HTTP 200, 272 postings"
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "Airtable",
+      "ats": "greenhouse",
+      "tier": 2,
+      "params": {
+        "slug": "airtable"
+      },
+      "careers_url": "https://boards.greenhouse.io/airtable",
+      "access": {
+        "robots": "allowed: robots.txt disallows only /embed/",
+        "tos": "allowed",
+        "enabled": true,
+        "note": "verified 2026-12-16: HTTP 200, 11 postings"
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "MongoDB",
+      "ats": "greenhouse",
+      "tier": 2,
+      "params": {
+        "slug": "mongodb"
+      },
+      "careers_url": "https://boards.greenhouse.io/mongodb",
+      "access": {
+        "robots": "allowed: robots.txt disallows only /embed/",
+        "tos": "allowed",
+        "enabled": true,
+        "note": "verified 2026-12-16: HTTP 200, 450 postings"
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "Elastic",
+      "ats": "greenhouse",
+      "tier": 2,
+      "params": {
+        "slug": "elastic"
+      },
+      "careers_url": "https://boards.greenhouse.io/elastic",
+      "access": {
+        "robots": "allowed: robots.txt disallows only /embed/",
+        "tos": "allowed",
+        "enabled": true,
+        "note": "verified 2026-12-16: HTTP 200, 315 postings"
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "Cloudflare",
+      "ats": "greenhouse",
+      "tier": 2,
+      "params": {
+        "slug": "cloudflare"
+      },
+      "careers_url": "https://boards.greenhouse.io/cloudflare",
+      "access": {
+        "robots": "allowed: robots.txt disallows only /embed/",
+        "tos": "allowed",
+        "enabled": true,
+        "note": "verified 2026-12-16: HTTP 200, 557 postings"
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "GitLab",
+      "ats": "greenhouse",
+      "tier": 2,
+      "params": {
+        "slug": "gitlab"
+      },
+      "careers_url": "https://boards.greenhouse.io/gitlab",
+      "access": {
+        "robots": "allowed: robots.txt disallows only /embed/",
+        "tos": "allowed",
+        "enabled": true,
+        "note": "verified 2026-12-16: HTTP 200, 239 postings"
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "HashiCorp",
+      "ats": "greenhouse",
+      "tier": 2,
+      "params": {
+        "slug": "hashicorp"
+      },
+      "careers_url": "https://boards.greenhouse.io/hashicorp",
+      "access": {
+        "robots": "allowed: robots.txt disallows only /embed/",
+        "tos": "allowed",
+        "enabled": false,
+        "note": "Greenhouse token hashicorp answers 404 (HashiCorp is part of IBM); no public board found; checked 2026-12-16"
+      },
+      "_status": "dead"
+    },
+    {
+      "company": "CrowdStrike",
+      "ats": "workday",
+      "tier": 2,
+      "params": {
+        "slug": "crowdstrike",
+        "wd_instance": "wd5",
+        "wd_board": "crowdstrikecareers",
+        "host": "crowdstrike.wd5.myworkdayjobs.com"
+      },
+      "careers_url": "https://crowdstrike.wd5.myworkdayjobs.com/crowdstrikecareers",
+      "access": {
+        "robots": "allowed: Allow /crowdstrikecareers/, Disallow /refreshFacet/",
+        "tos": "unreviewed",
+        "enabled": true,
+        "note": "moved Greenhouse -> Workday; verified 2026-12-16: 204 hits for \"data engineer\""
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "Block (Square)",
+      "ats": "greenhouse",
+      "tier": 2,
+      "params": {
+        "slug": "block"
+      },
+      "careers_url": "https://boards.greenhouse.io/block",
+      "access": {
+        "robots": "allowed: robots.txt disallows only /embed/",
+        "tos": "allowed",
+        "enabled": true,
+        "note": "verified 2026-12-16: HTTP 200, 174 postings"
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "Twilio",
+      "ats": "greenhouse",
+      "tier": 2,
+      "params": {
+        "slug": "twilio"
+      },
+      "careers_url": "https://boards.greenhouse.io/twilio",
+      "access": {
+        "robots": "allowed: robots.txt disallows only /embed/",
+        "tos": "allowed",
+        "enabled": true,
+        "note": "verified 2026-12-16: HTTP 200, 103 postings"
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "Affirm",
+      "ats": "greenhouse",
+      "tier": 2,
+      "params": {
+        "slug": "affirm"
+      },
+      "careers_url": "https://boards.greenhouse.io/affirm",
+      "access": {
+        "robots": "allowed: robots.txt disallows only /embed/",
+        "tos": "allowed",
+        "enabled": true,
+        "note": "verified 2026-12-16: HTTP 200, 218 postings"
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "Gusto",
+      "ats": "greenhouse",
+      "tier": 2,
+      "params": {
+        "slug": "gusto"
+      },
+      "careers_url": "https://boards.greenhouse.io/gusto",
+      "access": {
+        "robots": "allowed: robots.txt disallows only /embed/",
+        "tos": "allowed",
+        "enabled": true,
+        "note": "verified 2026-12-16: HTTP 200, 89 postings"
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "Toast",
+      "ats": "greenhouse",
+      "tier": 2,
+      "params": {
+        "slug": "toast"
+      },
+      "careers_url": "https://boards.greenhouse.io/toast",
+      "access": {
+        "robots": "allowed: robots.txt disallows only /embed/",
+        "tos": "allowed",
+        "enabled": true,
+        "note": "verified 2026-12-16: HTTP 200, 309 postings"
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "Samsara",
+      "ats": "greenhouse",
+      "tier": 2,
+      "params": {
+        "slug": "samsara"
+      },
+      "careers_url": "https://boards.greenhouse.io/samsara",
+      "access": {
+        "robots": "allowed: robots.txt disallows only /embed/",
+        "tos": "allowed",
+        "enabled": true,
+        "note": "verified 2026-12-16: HTTP 200, 302 postings"
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "Miro",
+      "ats": "greenhouse",
+      "tier": 2,
+      "params": {
+        "slug": "realtimeboardglobal"
+      },
+      "careers_url": "https://job-boards.greenhouse.io/realtimeboardglobal",
+      "access": {
+        "robots": "allowed: robots.txt disallows only /embed/",
+        "tos": "allowed",
+        "enabled": true,
+        "note": "Miro was RealtimeBoard; Greenhouse token realtimeboardglobal; verified 2026-12-16 (11 postings)"
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "Navan",
+      "ats": "greenhouse",
+      "tier": 2,
+      "params": {
+        "slug": "navan"
+      },
+      "careers_url": "https://boards.greenhouse.io/navan",
+      "access": {
+        "robots": "allowed: robots.txt disallows only /embed/",
+        "tos": "allowed",
+        "enabled": false,
+        "note": "Greenhouse token navan answers 404; no public ATS board found; checked 2026-12-16"
+      },
+      "_status": "dead"
+    },
+    {
+      "company": "Grammarly",
+      "ats": "ashby",
+      "tier": 2,
+      "params": {
+        "slug": "Superhuman%20Platform%20Inc"
+      },
+      "careers_url": "https://jobs.ashbyhq.com/Superhuman%20Platform%20Inc",
+      "access": {
+        "robots": "allowed: empty robots.txt",
+        "tos": "allowed",
+        "enabled": true,
+        "note": "company is now Superhuman; board on Ashby, slug is URL-encoded and case sensitive; verified 2026-12-16 (67 postings)"
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "Canva",
+      "ats": "greenhouse",
+      "tier": 2,
+      "params": {
+        "slug": "canva"
+      },
+      "careers_url": "https://boards.greenhouse.io/canva",
+      "access": {
+        "robots": "allowed: robots.txt disallows only /embed/",
+        "tos": "allowed",
+        "enabled": false,
+        "note": "Greenhouse token canva answers 404; no public ATS board found (own portal); checked 2026-12-16"
+      },
+      "_status": "dead"
+    },
+    {
+      "company": "Zapier",
+      "ats": "ashby",
+      "tier": 2,
+      "params": {
+        "slug": "zapier"
+      },
+      "careers_url": "https://jobs.ashbyhq.com/zapier",
+      "access": {
+        "robots": "allowed: empty robots.txt",
+        "tos": "allowed",
+        "enabled": true,
+        "note": "moved Greenhouse -> Ashby; verified 2026-12-16 (3 postings)"
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "Webflow",
+      "ats": "greenhouse",
+      "tier": 2,
+      "params": {
+        "slug": "webflow"
+      },
+      "careers_url": "https://boards.greenhouse.io/webflow",
+      "access": {
+        "robots": "allowed: robots.txt disallows only /embed/",
+        "tos": "allowed",
+        "enabled": true,
+        "note": "verified 2026-12-16: HTTP 200, 0 postings (board answers, 0 postings today)"
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "Grafana Labs",
+      "ats": "greenhouse",
+      "tier": 2,
+      "params": {
+        "slug": "grafanalabs"
+      },
+      "careers_url": "https://boards.greenhouse.io/grafanalabs",
+      "access": {
+        "robots": "allowed: robots.txt disallows only /embed/",
+        "tos": "allowed",
+        "enabled": true,
+        "note": "verified 2026-12-16: HTTP 200, 111 postings"
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "Temporal",
+      "ats": "ashby",
+      "tier": 2,
+      "params": {
+        "slug": "temporal"
+      },
+      "careers_url": "https://jobs.ashbyhq.com/temporal",
+      "access": {
+        "robots": "allowed: empty robots.txt",
+        "tos": "allowed",
+        "enabled": true,
+        "note": "moved Greenhouse -> Ashby; verified 2026-12-16 (101 postings)"
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "Cockroach Labs",
+      "ats": "greenhouse",
+      "tier": 2,
+      "params": {
+        "slug": "cockroachlabs"
+      },
+      "careers_url": "https://boards.greenhouse.io/cockroachlabs",
+      "access": {
+        "robots": "allowed: robots.txt disallows only /embed/",
+        "tos": "allowed",
+        "enabled": true,
+        "note": "verified 2026-12-16: HTTP 200, 7 postings"
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "PlanetScale",
+      "ats": "greenhouse",
+      "tier": 2,
+      "params": {
+        "slug": "planetscale"
+      },
+      "careers_url": "https://boards.greenhouse.io/planetscale",
+      "access": {
+        "robots": "allowed: robots.txt disallows only /embed/",
+        "tos": "allowed",
+        "enabled": true,
+        "note": "verified 2026-12-16: HTTP 200, 4 postings"
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "Vanta",
+      "ats": "ashby",
+      "tier": 2,
+      "params": {
+        "slug": "vanta"
+      },
+      "careers_url": "https://jobs.ashbyhq.com/vanta",
+      "access": {
+        "robots": "allowed: empty robots.txt",
+        "tos": "allowed",
+        "enabled": true,
+        "note": "moved Greenhouse -> Ashby; verified 2026-12-16 (41 postings)"
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "Weights & Biases",
+      "ats": "greenhouse",
+      "tier": 2,
+      "params": {
+        "slug": "wandb"
+      },
+      "careers_url": "https://boards.greenhouse.io/wandb",
+      "access": {
+        "robots": "allowed: robots.txt disallows only /embed/",
+        "tos": "allowed",
+        "enabled": false,
+        "note": "Greenhouse token wandb answers 404; acquired by CoreWeave, see target CoreWeave; checked 2026-12-16"
+      },
+      "_status": "dead"
+    },
+    {
+      "company": "Cohere",
+      "ats": "ashby",
+      "tier": 2,
+      "params": {
+        "slug": "cohere"
+      },
+      "careers_url": "https://jobs.ashbyhq.com/cohere",
+      "access": {
+        "robots": "allowed: empty robots.txt",
+        "tos": "allowed",
+        "enabled": true,
+        "note": "moved Greenhouse -> Ashby (not \"Cohere Health\"); verified 2026-12-16 (127 postings)"
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "Mistral AI",
+      "ats": "ashby",
+      "tier": 2,
+      "params": {
+        "slug": "mistral.ai"
+      },
+      "careers_url": "https://jobs.ashbyhq.com/mistral.ai",
+      "access": {
+        "robots": "allowed: empty robots.txt",
+        "tos": "allowed",
+        "enabled": true,
+        "note": "moved Greenhouse -> Ashby; slug has a dot; verified 2026-12-16 (294 postings)"
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "Hugging Face",
+      "ats": "greenhouse",
+      "tier": 2,
+      "params": {
+        "slug": "huggingface"
+      },
+      "careers_url": "https://boards.greenhouse.io/huggingface",
+      "access": {
+        "robots": "allowed: robots.txt disallows only /embed/",
+        "tos": "allowed",
+        "enabled": false,
+        "note": "Greenhouse token huggingface answers 404; moved to Workable (apply.workable.com/huggingface), no collector; checked 2026-12-16"
+      },
+      "_status": "dead"
+    },
+    {
+      "company": "Perplexity",
+      "ats": "ashby",
+      "tier": 2,
+      "params": {
+        "slug": "perplexity"
+      },
+      "careers_url": "https://jobs.ashbyhq.com/perplexity",
+      "access": {
+        "robots": "allowed: empty robots.txt",
+        "tos": "allowed",
+        "enabled": true,
+        "note": "moved Greenhouse -> Ashby; verified 2026-12-16 (145 postings)"
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "Instacart",
+      "ats": "greenhouse",
+      "tier": 2,
+      "params": {
+        "slug": "instacart"
+      },
+      "careers_url": "https://boards.greenhouse.io/instacart",
+      "access": {
+        "robots": "allowed: robots.txt disallows only /embed/",
+        "tos": "allowed",
+        "enabled": true,
+        "note": "verified 2026-12-16: HTTP 200, 102 postings"
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "Lyft",
+      "ats": "greenhouse",
+      "tier": 2,
+      "params": {
+        "slug": "lyft"
+      },
+      "careers_url": "https://boards.greenhouse.io/lyft",
+      "access": {
+        "robots": "allowed: robots.txt disallows only /embed/",
+        "tos": "allowed",
+        "enabled": true,
+        "note": "verified 2026-12-16: HTTP 200, 145 postings"
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "Airbnb",
+      "ats": "greenhouse",
+      "tier": 2,
+      "params": {
+        "slug": "airbnb"
+      },
+      "careers_url": "https://boards.greenhouse.io/airbnb",
+      "access": {
+        "robots": "allowed: robots.txt disallows only /embed/",
+        "tos": "allowed",
+        "enabled": true,
+        "note": "verified 2026-12-16: HTTP 200, 175 postings"
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "Pinterest",
+      "ats": "greenhouse",
+      "tier": 2,
+      "params": {
+        "slug": "pinterest"
+      },
+      "careers_url": "https://boards.greenhouse.io/pinterest",
+      "access": {
+        "robots": "allowed: robots.txt disallows only /embed/",
+        "tos": "allowed",
+        "enabled": true,
+        "note": "verified 2026-12-16: HTTP 200, 133 postings"
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "Snap",
+      "ats": "workday",
+      "tier": 2,
+      "params": {
+        "slug": "snapchat",
+        "wd_instance": "wd1",
+        "wd_board": "snap",
+        "host": "snapchat.wd1.myworkdayjobs.com"
+      },
+      "careers_url": "https://snapchat.wd1.myworkdayjobs.com/snap",
+      "access": {
+        "robots": "allowed (robots.txt fetched, CXS path not disallowed)",
+        "tos": "unreviewed",
+        "enabled": true,
+        "note": "Greenhouse token snap answers 404; Workday board snapchat.wd1/snap from the public careers link; verified 2026-12-16: 103 hits for \"data engineer\""
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "Robinhood",
+      "ats": "greenhouse",
+      "tier": 2,
+      "params": {
+        "slug": "robinhood"
+      },
+      "careers_url": "https://boards.greenhouse.io/robinhood",
+      "access": {
+        "robots": "allowed: robots.txt disallows only /embed/",
+        "tos": "allowed",
+        "enabled": true,
+        "note": "verified 2026-12-16: HTTP 200, 208 postings"
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "Chime",
+      "ats": "greenhouse",
+      "tier": 2,
+      "params": {
+        "slug": "chime"
+      },
+      "careers_url": "https://boards.greenhouse.io/chime",
+      "access": {
+        "robots": "allowed: robots.txt disallows only /embed/",
+        "tos": "allowed",
+        "enabled": true,
+        "note": "verified 2026-12-16: HTTP 200, 77 postings"
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "Faire",
+      "ats": "greenhouse",
+      "tier": 2,
+      "params": {
+        "slug": "faire"
+      },
+      "careers_url": "https://boards.greenhouse.io/faire",
+      "access": {
+        "robots": "allowed: robots.txt disallows only /embed/",
+        "tos": "allowed",
+        "enabled": true,
+        "note": "verified 2026-12-16: HTTP 200, 71 postings"
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "Flexport",
+      "ats": "greenhouse",
+      "tier": 2,
+      "params": {
+        "slug": "flexport"
+      },
+      "careers_url": "https://boards.greenhouse.io/flexport",
+      "access": {
+        "robots": "allowed: robots.txt disallows only /embed/",
+        "tos": "allowed",
+        "enabled": true,
+        "note": "verified 2026-12-16: HTTP 200, 229 postings"
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "Pagerduty",
+      "ats": "greenhouse",
+      "tier": 2,
+      "params": {
+        "slug": "pagerduty"
+      },
+      "careers_url": "https://boards.greenhouse.io/pagerduty",
+      "access": {
+        "robots": "allowed: robots.txt disallows only /embed/",
+        "tos": "allowed",
+        "enabled": true,
+        "note": "verified 2026-12-16: HTTP 200, 54 postings"
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "Okta",
+      "ats": "greenhouse",
+      "tier": 2,
+      "params": {
+        "slug": "okta"
+      },
+      "careers_url": "https://boards.greenhouse.io/okta",
+      "access": {
+        "robots": "allowed: robots.txt disallows only /embed/",
+        "tos": "allowed",
+        "enabled": true,
+        "note": "verified 2026-12-16: HTTP 200, 341 postings"
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "SentinelOne",
+      "ats": "greenhouse",
+      "tier": 2,
+      "params": {
+        "slug": "sentinellabs"
+      },
+      "careers_url": "https://job-boards.greenhouse.io/sentinellabs",
+      "access": {
+        "robots": "allowed: robots.txt disallows only /embed/",
+        "tos": "allowed",
+        "enabled": true,
+        "note": "Greenhouse token sentinellabs; verified 2026-12-16 (175 postings)"
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "Retool",
+      "ats": "ashby",
+      "tier": 2,
+      "params": {
+        "slug": "retool"
+      },
+      "careers_url": "https://jobs.ashbyhq.com/retool",
+      "access": {
+        "robots": "allowed: empty robots.txt",
+        "tos": "allowed",
+        "enabled": false,
+        "note": "Ashby board retool answers 404 and Greenhouse retool answers 404; no board found; checked 2026-12-16"
+      },
+      "_status": "dead"
+    },
+    {
+      "company": "Neon",
+      "ats": "ashby",
+      "tier": 2,
+      "params": {
+        "slug": "neondatabase"
+      },
+      "careers_url": "https://jobs.ashbyhq.com/neondatabase",
+      "access": {
+        "robots": "allowed: empty robots.txt",
+        "tos": "allowed",
+        "enabled": false,
+        "note": "Ashby board neondatabase answers 404; acquired by Databricks, no board found; checked 2026-12-16"
+      },
+      "_status": "dead"
+    },
+    {
+      "company": "PostHog",
+      "ats": "ashby",
+      "tier": 2,
+      "params": {
+        "slug": "posthog"
+      },
+      "careers_url": "https://jobs.ashbyhq.com/posthog",
+      "access": {
+        "robots": "allowed: empty robots.txt",
+        "tos": "allowed",
+        "enabled": true,
+        "note": "verified 2026-12-16: HTTP 200, 11 postings"
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "Railway",
+      "ats": "ashby",
+      "tier": 2,
+      "params": {
+        "slug": "railway"
+      },
+      "careers_url": "https://jobs.ashbyhq.com/railway",
+      "access": {
+        "robots": "allowed: empty robots.txt",
+        "tos": "allowed",
+        "enabled": true,
+        "note": "verified 2026-12-16: HTTP 200, 7 postings"
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "Resend",
+      "ats": "ashby",
+      "tier": 2,
+      "params": {
+        "slug": "resend"
+      },
+      "careers_url": "https://jobs.ashbyhq.com/resend",
+      "access": {
+        "robots": "allowed: empty robots.txt",
+        "tos": "allowed",
+        "enabled": true,
+        "note": "verified 2026-12-16: HTTP 200, 7 postings"
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "Tinybird",
+      "ats": "lever",
+      "tier": 2,
+      "params": {
+        "slug": "tinybird"
+      },
+      "careers_url": "https://jobs.lever.co/tinybird",
+      "access": {
+        "robots": "allowed: User-agent * Allow /, Crawl-delay 1 (honoured by the client)",
+        "tos": "allowed",
+        "enabled": true,
+        "note": "moved Ashby -> Lever (verified with limit=1); verified 2026-12-16 (at least 1 posting, limit=1 probe)"
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "MotherDuck",
+      "ats": "ashby",
+      "tier": 2,
+      "params": {
+        "slug": "motherduck"
+      },
+      "careers_url": "https://jobs.ashbyhq.com/motherduck",
+      "access": {
+        "robots": "allowed: empty robots.txt",
+        "tos": "allowed",
+        "enabled": true,
+        "note": "verified 2026-12-16: HTTP 200, 7 postings"
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "Hex",
+      "ats": "ashby",
+      "tier": 2,
+      "params": {
+        "slug": "hex"
+      },
+      "careers_url": "https://jobs.ashbyhq.com/hex",
+      "access": {
+        "robots": "allowed: empty robots.txt",
+        "tos": "allowed",
+        "enabled": true,
+        "note": "verified 2026-12-16: HTTP 200, 41 postings"
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "Visa",
+      "ats": "smartrecruiters",
+      "tier": 3,
+      "params": {
+        "slug": "Visa"
+      },
+      "careers_url": "https://careers.smartrecruiters.com/Visa",
+      "access": {
+        "robots": "DISALLOWED: robots.txt = \"User-agent: * Disallow: /\" (only LinkedInBot is allowed)",
+        "tos": "unreviewed",
+        "enabled": false,
+        "note": "api.smartrecruiters.com robots.txt disallows every agent except LinkedInBot (checked 2026-12-16); collector exists and is tested but we do not work around robots.txt (R2/R3)"
+      },
+      "_status": "robots_disallowed"
+    },
+    {
+      "company": "KPMG",
+      "ats": "smartrecruiters",
+      "tier": 3,
+      "params": {
+        "slug": "KPMG"
+      },
+      "careers_url": "https://careers.smartrecruiters.com/KPMG",
+      "access": {
+        "robots": "DISALLOWED: robots.txt = \"User-agent: * Disallow: /\" (only LinkedInBot is allowed)",
+        "tos": "unreviewed",
+        "enabled": false,
+        "note": "api.smartrecruiters.com robots.txt disallows every agent except LinkedInBot (checked 2026-12-16); collector exists and is tested but we do not work around robots.txt (R2/R3)"
+      },
+      "_status": "robots_disallowed"
+    },
+    {
+      "company": "Bosch",
+      "ats": "smartrecruiters",
+      "tier": 3,
+      "params": {
+        "slug": "BoschGroup"
+      },
+      "careers_url": "https://careers.smartrecruiters.com/BoschGroup",
+      "access": {
+        "robots": "DISALLOWED: robots.txt = \"User-agent: * Disallow: /\" (only LinkedInBot is allowed)",
+        "tos": "unreviewed",
+        "enabled": false,
+        "note": "api.smartrecruiters.com robots.txt disallows every agent except LinkedInBot (checked 2026-12-16); collector exists and is tested but we do not work around robots.txt (R2/R3)"
+      },
+      "_status": "robots_disallowed"
+    },
+    {
+      "company": "McDonald's",
+      "ats": "smartrecruiters",
+      "tier": 3,
+      "params": {
+        "slug": "McDonalds"
+      },
+      "careers_url": "https://careers.smartrecruiters.com/McDonalds",
+      "access": {
+        "robots": "DISALLOWED: robots.txt = \"User-agent: * Disallow: /\" (only LinkedInBot is allowed)",
+        "tos": "unreviewed",
+        "enabled": false,
+        "note": "api.smartrecruiters.com robots.txt disallows every agent except LinkedInBot (checked 2026-12-16); collector exists and is tested but we do not work around robots.txt (R2/R3)"
+      },
+      "_status": "robots_disallowed"
+    },
+    {
+      "company": "Loom",
+      "ats": "greenhouse",
+      "tier": 3,
+      "params": {
+        "slug": "loom"
+      },
+      "careers_url": "https://boards.greenhouse.io/loom",
+      "access": {
+        "robots": "allowed: robots.txt disallows only /embed/",
+        "tos": "allowed",
+        "enabled": false,
+        "note": "Greenhouse token loom answers 404; product absorbed by Atlassian, no board found; checked 2026-12-16"
+      },
+      "_status": "dead"
+    },
+    {
+      "company": "CircleCI",
+      "ats": "greenhouse",
+      "tier": 3,
+      "params": {
+        "slug": "circleci"
+      },
+      "careers_url": "https://boards.greenhouse.io/circleci",
+      "access": {
+        "robots": "allowed: robots.txt disallows only /embed/",
+        "tos": "allowed",
+        "enabled": true,
+        "note": "verified 2026-12-16: HTTP 200, 19 postings"
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "LaunchDarkly",
+      "ats": "greenhouse",
+      "tier": 3,
+      "params": {
+        "slug": "launchdarkly"
+      },
+      "careers_url": "https://boards.greenhouse.io/launchdarkly",
+      "access": {
+        "robots": "allowed: robots.txt disallows only /embed/",
+        "tos": "allowed",
+        "enabled": true,
+        "note": "verified 2026-12-16: HTTP 200, 31 postings"
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "Amplitude",
+      "ats": "ashby",
+      "tier": 3,
+      "params": {
+        "slug": "amplitude"
+      },
+      "careers_url": "https://jobs.ashbyhq.com/amplitude",
+      "access": {
+        "robots": "allowed: empty robots.txt",
+        "tos": "allowed",
+        "enabled": true,
+        "note": "moved Greenhouse -> Ashby; verified 2026-12-16 (49 postings)"
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "Calendly",
+      "ats": "greenhouse",
+      "tier": 3,
+      "params": {
+        "slug": "calendly"
+      },
+      "careers_url": "https://boards.greenhouse.io/calendly",
+      "access": {
+        "robots": "allowed: robots.txt disallows only /embed/",
+        "tos": "allowed",
+        "enabled": true,
+        "note": "verified 2026-12-16: HTTP 200, 2 postings"
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "ClickUp",
+      "ats": "greenhouse",
+      "tier": 3,
+      "params": {
+        "slug": "clickup"
+      },
+      "careers_url": "https://boards.greenhouse.io/clickup",
+      "access": {
+        "robots": "allowed: robots.txt disallows only /embed/",
+        "tos": "allowed",
+        "enabled": false,
+        "note": "Greenhouse token clickup answers 404; no public ATS board found; checked 2026-12-16"
+      },
+      "_status": "dead"
+    },
+    {
+      "company": "HubSpot",
+      "ats": "greenhouse",
+      "tier": 3,
+      "params": {
+        "slug": "hubspotjobs"
+      },
+      "careers_url": "https://job-boards.greenhouse.io/hubspotjobs",
+      "access": {
+        "robots": "allowed: robots.txt disallows only /embed/",
+        "tos": "allowed",
+        "enabled": true,
+        "note": "Greenhouse token hubspotjobs; verified 2026-12-16 (35 postings)"
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "Asana",
+      "ats": "greenhouse",
+      "tier": 3,
+      "params": {
+        "slug": "asana"
+      },
+      "careers_url": "https://boards.greenhouse.io/asana",
+      "access": {
+        "robots": "allowed: robots.txt disallows only /embed/",
+        "tos": "allowed",
+        "enabled": true,
+        "note": "verified 2026-12-16: HTTP 200, 120 postings"
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "Dropbox",
+      "ats": "greenhouse",
+      "tier": 3,
+      "params": {
+        "slug": "dropbox"
+      },
+      "careers_url": "https://boards.greenhouse.io/dropbox",
+      "access": {
+        "robots": "allowed: robots.txt disallows only /embed/",
+        "tos": "allowed",
+        "enabled": true,
+        "note": "verified 2026-12-16: HTTP 200, 81 postings"
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "Atlassian",
+      "ats": "greenhouse",
+      "tier": 3,
+      "params": {
+        "slug": "atlassian"
+      },
+      "careers_url": "https://boards.greenhouse.io/atlassian",
+      "access": {
+        "robots": "allowed: robots.txt disallows only /embed/",
+        "tos": "allowed",
+        "enabled": false,
+        "note": "Greenhouse token atlassian answers 404; own careers portal (stream 02); checked 2026-12-16"
+      },
+      "_status": "dead"
+    },
+    {
+      "company": "Zoom",
+      "ats": "greenhouse",
+      "tier": 3,
+      "params": {
+        "slug": "zoomvideocommunications"
+      },
+      "careers_url": "https://boards.greenhouse.io/zoomvideocommunications",
+      "access": {
+        "robots": "allowed: robots.txt disallows only /embed/",
+        "tos": "allowed",
+        "enabled": false,
+        "note": "Greenhouse token zoomvideocommunications answers 404; no public board found (likely Workday, unverified); checked 2026-12-16"
+      },
+      "_status": "dead"
+    },
+    {
+      "company": "Rubrik",
+      "ats": "greenhouse",
+      "tier": 3,
+      "params": {
+        "slug": "rubrik"
+      },
+      "careers_url": "https://boards.greenhouse.io/rubrik",
+      "access": {
+        "robots": "allowed: robots.txt disallows only /embed/",
+        "tos": "allowed",
+        "enabled": true,
+        "note": "verified 2026-12-16: HTTP 200, 235 postings"
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "Zscaler",
+      "ats": "greenhouse",
+      "tier": 3,
+      "params": {
+        "slug": "zscaler"
+      },
+      "careers_url": "https://boards.greenhouse.io/zscaler",
+      "access": {
+        "robots": "allowed: robots.txt disallows only /embed/",
+        "tos": "allowed",
+        "enabled": true,
+        "note": "verified 2026-12-16: HTTP 200, 345 postings"
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "Verkada",
+      "ats": "greenhouse",
+      "tier": 3,
+      "params": {
+        "slug": "verkada"
+      },
+      "careers_url": "https://boards.greenhouse.io/verkada",
+      "access": {
+        "robots": "allowed: robots.txt disallows only /embed/",
+        "tos": "allowed",
+        "enabled": true,
+        "note": "verified 2026-12-16: HTTP 200, 350 postings"
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "Nutanix",
+      "ats": "greenhouse",
+      "tier": 3,
+      "params": {
+        "slug": "nutanix"
+      },
+      "careers_url": "https://boards.greenhouse.io/nutanix",
+      "access": {
+        "robots": "allowed: robots.txt disallows only /embed/",
+        "tos": "allowed",
+        "enabled": false,
+        "note": "Greenhouse token nutanix answers 404; no public board found (likely Workday, unverified); checked 2026-12-16"
+      },
+      "_status": "dead"
+    },
+    {
+      "company": "Pure Storage",
+      "ats": "greenhouse",
+      "tier": 3,
+      "params": {
+        "slug": "purestorage"
+      },
+      "careers_url": "https://boards.greenhouse.io/purestorage",
+      "access": {
+        "robots": "allowed: robots.txt disallows only /embed/",
+        "tos": "allowed",
+        "enabled": true,
+        "note": "verified 2026-12-16: HTTP 200, 461 postings"
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "Starburst",
+      "ats": "greenhouse",
+      "tier": 3,
+      "params": {
+        "slug": "starburst"
+      },
+      "careers_url": "https://boards.greenhouse.io/starburst",
+      "access": {
+        "robots": "allowed: robots.txt disallows only /embed/",
+        "tos": "allowed",
+        "enabled": true,
+        "note": "verified 2026-12-16: HTTP 200, 31 postings"
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "Materialize",
+      "ats": "ashby",
+      "tier": 3,
+      "params": {
+        "slug": "materialize"
+      },
+      "careers_url": "https://jobs.ashbyhq.com/materialize",
+      "access": {
+        "robots": "allowed: empty robots.txt",
+        "tos": "allowed",
+        "enabled": true,
+        "note": "moved Greenhouse -> Ashby; verified 2026-12-16 (5 postings)"
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "StarTree",
+      "ats": "greenhouse",
+      "tier": 3,
+      "params": {
+        "slug": "startree"
+      },
+      "careers_url": "https://boards.greenhouse.io/startree",
+      "access": {
+        "robots": "allowed: robots.txt disallows only /embed/",
+        "tos": "allowed",
+        "enabled": true,
+        "note": "verified 2026-12-16: HTTP 200, 3 postings"
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "ClickHouse",
+      "ats": "ashby",
+      "tier": 3,
+      "params": {
+        "slug": "clickhouse"
+      },
+      "careers_url": "https://jobs.ashbyhq.com/clickhouse",
+      "access": {
+        "robots": "allowed: empty robots.txt",
+        "tos": "allowed",
+        "enabled": true,
+        "note": "moved Greenhouse -> Ashby; verified 2026-12-16 (207 postings)"
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "Cribl",
+      "ats": "ashby",
+      "tier": 3,
+      "params": {
+        "slug": "cribl"
+      },
+      "careers_url": "https://jobs.ashbyhq.com/cribl",
+      "access": {
+        "robots": "allowed: empty robots.txt",
+        "tos": "allowed",
+        "enabled": true,
+        "note": "old slug criaboratories was a typo; board is on Ashby; verified 2026-12-16 (68 postings)"
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "Handshake",
+      "ats": "ashby",
+      "tier": 3,
+      "params": {
+        "slug": "handshake"
+      },
+      "careers_url": "https://jobs.ashbyhq.com/handshake",
+      "access": {
+        "robots": "allowed: empty robots.txt",
+        "tos": "allowed",
+        "enabled": true,
+        "note": "moved Lever -> Ashby; verified 2026-12-16 (73 postings)"
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "Calm",
+      "ats": "lever",
+      "tier": 3,
+      "params": {
+        "slug": "calm"
+      },
+      "careers_url": "https://jobs.lever.co/calm",
+      "access": {
+        "robots": "allowed: User-agent * Allow /, Crawl-delay 1 (honoured by the client)",
+        "tos": "allowed",
+        "enabled": false,
+        "note": "Lever board calm answers 404; no public board found; checked 2026-12-16"
+      },
+      "_status": "dead"
+    },
+    {
+      "company": "Prefect",
+      "ats": "ashby",
+      "tier": 2,
+      "params": {
+        "slug": "prefect"
+      },
+      "careers_url": "https://jobs.ashbyhq.com/prefect",
+      "access": {
+        "robots": "allowed: empty robots.txt",
+        "tos": "allowed",
+        "enabled": true,
+        "note": "moved BambooHR -> Ashby (BambooHR tenant redirects to the marketing site); verified 2026-12-16 (4 postings)"
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "Dagster",
+      "ats": "greenhouse",
+      "tier": 2,
+      "params": {
+        "slug": "dagsterlabs"
+      },
+      "careers_url": "https://job-boards.greenhouse.io/dagsterlabs",
+      "access": {
+        "robots": "allowed: robots.txt disallows only /embed/",
+        "tos": "allowed",
+        "enabled": true,
+        "note": "moved BambooHR -> Greenhouse (token dagsterlabs); board answers but has 0 postings; Dagster and Prefect merged in 2026; verified 2026-12-16 (0 postings)"
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "Great Expectations",
+      "ats": "bamboohr",
+      "tier": 3,
+      "params": {
+        "slug": "greatexpectations"
+      },
+      "careers_url": "https://greatexpectations.bamboohr.com/careers",
+      "access": {
+        "robots": "allowed: Disallow empty",
+        "tos": "unreviewed",
+        "enabled": false,
+        "note": "BambooHR tenant redirects to the marketing site (retired); no replacement board found; checked 2026-12-16"
+      },
+      "_status": "dead"
+    },
+    {
+      "company": "NVIDIA",
+      "ats": "workday",
+      "tier": 0,
+      "params": {
+        "slug": "nvidia",
+        "wd_instance": "wd5",
+        "wd_board": "NVIDIAExternalCareerSite",
+        "host": "nvidia.wd5.myworkdayjobs.com"
+      },
+      "careers_url": "https://nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite",
+      "access": {
+        "robots": "allowed (robots.txt fetched, CXS path not disallowed)",
+        "tos": "unreviewed",
+        "enabled": true,
+        "note": "verified 2026-12-16: 1579 hits for \"data engineer\""
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "Walmart",
+      "ats": "workday",
+      "tier": 1,
+      "params": {
+        "slug": "walmart",
+        "wd_instance": "wd504",
+        "wd_board": "WalmartExternal",
+        "host": "walmart.wd504.myworkdayjobs.com"
+      },
+      "careers_url": "https://walmart.wd504.myworkdayjobs.com/WalmartExternal",
+      "access": {
+        "robots": "allowed: sitemap only",
+        "tos": "unreviewed",
+        "enabled": true,
+        "note": "tenant moved wd1/wd5 -> wd504 (old CXS host answers 422); verified 2026-12-16: 1003 hits for \"data engineer\""
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "Bank of America",
+      "ats": "workday",
+      "tier": 2,
+      "params": {
+        "slug": "bankofamerica",
+        "wd_instance": "wd5",
+        "wd_board": "BofA_External",
+        "host": "bankofamerica.wd5.myworkdayjobs.com"
+      },
+      "careers_url": "https://bankofamerica.wd5.myworkdayjobs.com/BofA_External",
+      "access": {
+        "robots": "not readable: bot wall (HTTP 429)",
+        "tos": "unreviewed",
+        "enabled": false,
+        "note": "robots.txt request answered HTTP 429 with a bot-wall page on 2026-12-16 (not retried, R2); re-check later; config unchanged"
+      },
+      "_status": "blocked"
+    },
+    {
+      "company": "Disney",
+      "ats": "workday",
+      "tier": 2,
+      "params": {
+        "slug": "disney",
+        "wd_instance": "wd5",
+        "wd_board": "disneycareer",
+        "host": "disney.wd5.myworkdayjobs.com"
+      },
+      "careers_url": "https://disney.wd5.myworkdayjobs.com/disneycareer",
+      "access": {
+        "robots": "not readable: bot wall (HTTP 429)",
+        "tos": "unreviewed",
+        "enabled": false,
+        "note": "robots.txt request answered HTTP 429 with a bot-wall page on 2026-12-16 (not retried, R2); re-check later; config unchanged"
+      },
+      "_status": "blocked"
+    },
+    {
+      "company": "Capital One",
+      "ats": "workday",
+      "tier": 2,
+      "params": {
+        "slug": "capitalone",
+        "wd_instance": "wd12",
+        "wd_board": "Capital_One",
+        "host": "capitalone.wd12.myworkdayjobs.com"
+      },
+      "careers_url": "https://capitalone.wd12.myworkdayjobs.com/Capital_One",
+      "access": {
+        "robots": "allowed (robots.txt fetched, CXS path not disallowed)",
+        "tos": "unreviewed",
+        "enabled": true,
+        "note": "instance moved wd1 -> wd12 (public careers link capitalone.wd12.myworkdayjobs.com/Capital_One); verified 2026-12-16: 1203 hits for \"data engineer\""
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "Amex",
+      "ats": "workday",
+      "tier": 2,
+      "params": {
+        "slug": "aexp",
+        "wd_instance": "wd5",
+        "wd_board": "amex-careers",
+        "host": "aexp.wd5.myworkdayjobs.com"
+      },
+      "careers_url": "https://aexp.wd5.myworkdayjobs.com/amex-careers",
+      "access": {
+        "robots": "not checked",
+        "tos": "unreviewed",
+        "enabled": true,
+        "note": "carried over from config/companies.py; NOT re-verified on 2026-12-16 (Workday answered HTTP 429 to this container, backed off per R2/R3); the collector reports tenant_migrated / not_found if the config rotted"
+      },
+      "_status": "unverified"
+    },
+    {
+      "company": "Target",
+      "ats": "workday",
+      "tier": 3,
+      "params": {
+        "slug": "target",
+        "wd_instance": "wd1",
+        "wd_board": "TGT_External",
+        "host": "target.wd1.myworkdayjobs.com"
+      },
+      "careers_url": "https://target.wd1.myworkdayjobs.com/TGT_External",
+      "access": {
+        "robots": "not checked",
+        "tos": "unreviewed",
+        "enabled": true,
+        "note": "carried over from config/companies.py; NOT re-verified on 2026-12-16 (Workday answered HTTP 429 to this container, backed off per R2/R3); the collector reports tenant_migrated / not_found if the config rotted"
+      },
+      "_status": "unverified"
+    },
+    {
+      "company": "Deloitte",
+      "ats": "workday",
+      "tier": 3,
+      "params": {
+        "slug": "deloitte",
+        "wd_instance": "wd5",
+        "wd_board": "DeloitteCareers",
+        "host": "deloitte.wd5.myworkdayjobs.com"
+      },
+      "careers_url": "https://deloitte.wd5.myworkdayjobs.com/DeloitteCareers",
+      "access": {
+        "robots": "not checked",
+        "tos": "unreviewed",
+        "enabled": true,
+        "note": "carried over from config/companies.py; NOT re-verified on 2026-12-16 (Workday answered HTTP 429 to this container, backed off per R2/R3); the collector reports tenant_migrated / not_found if the config rotted"
+      },
+      "_status": "unverified"
+    },
+    {
+      "company": "Adobe",
+      "ats": "workday",
+      "tier": 2,
+      "params": {
+        "slug": "adobe",
+        "wd_instance": "wd5",
+        "wd_board": "external_experienced",
+        "host": "adobe.wd5.myworkdayjobs.com"
+      },
+      "careers_url": "https://adobe.wd5.myworkdayjobs.com/external_experienced",
+      "access": {
+        "robots": "not readable: bot wall (HTTP 429)",
+        "tos": "unreviewed",
+        "enabled": false,
+        "note": "robots.txt request answered HTTP 429 with a bot-wall page on 2026-12-16 (not retried, R2); re-check later; config unchanged"
+      },
+      "_status": "blocked"
+    },
+    {
+      "company": "Cisco",
+      "ats": "workday",
+      "tier": 2,
+      "params": {
+        "slug": "cisco",
+        "wd_instance": "wd1",
+        "wd_board": "Cisco_Career_Site",
+        "host": "cisco.wd1.myworkdayjobs.com"
+      },
+      "careers_url": "https://cisco.wd1.myworkdayjobs.com/Cisco_Career_Site",
+      "access": {
+        "robots": "not checked",
+        "tos": "unreviewed",
+        "enabled": true,
+        "note": "carried over from config/companies.py; NOT re-verified on 2026-12-16 (Workday answered HTTP 429 to this container, backed off per R2/R3); the collector reports tenant_migrated / not_found if the config rotted"
+      },
+      "_status": "unverified"
+    },
+    {
+      "company": "Mastercard",
+      "ats": "workday",
+      "tier": 2,
+      "params": {
+        "slug": "mastercard",
+        "wd_instance": "wd1",
+        "wd_board": "CorporateCareers",
+        "host": "mastercard.wd1.myworkdayjobs.com"
+      },
+      "careers_url": "https://mastercard.wd1.myworkdayjobs.com/CorporateCareers",
+      "access": {
+        "robots": "not checked",
+        "tos": "unreviewed",
+        "enabled": true,
+        "note": "carried over from config/companies.py; NOT re-verified on 2026-12-16 (Workday answered HTTP 429 to this container, backed off per R2/R3); the collector reports tenant_migrated / not_found if the config rotted"
+      },
+      "_status": "unverified"
+    },
+    {
+      "company": "Charles Schwab",
+      "ats": "workday",
+      "tier": 2,
+      "params": {
+        "slug": "schwab",
+        "wd_instance": "wd1",
+        "wd_board": "myschwabcareerportal",
+        "host": "schwab.wd1.myworkdayjobs.com"
+      },
+      "careers_url": "https://schwab.wd1.myworkdayjobs.com/myschwabcareerportal",
+      "access": {
+        "robots": "not checked / empty robots.txt on wd1",
+        "tos": "unreviewed",
+        "enabled": false,
+        "note": "CXS answers HTTP 422 on wd1 (2026-12-16); correct instance/board not found (no public Workday link; likely a custom portal such as schwabjobs.com, stream 02); tenant probing not spent"
+      },
+      "_status": "dead"
+    },
+    {
+      "company": "BNY Mellon",
+      "ats": "workday",
+      "tier": 3,
+      "params": {
+        "slug": "bnymellon",
+        "wd_instance": "wd1",
+        "wd_board": "BNYM_Careers",
+        "host": "bnymellon.wd1.myworkdayjobs.com"
+      },
+      "careers_url": "https://bnymellon.wd1.myworkdayjobs.com/BNYM_Careers",
+      "access": {
+        "robots": "not checked",
+        "tos": "unreviewed",
+        "enabled": true,
+        "note": "carried over from config/companies.py; NOT re-verified on 2026-12-16 (Workday answered HTTP 429 to this container, backed off per R2/R3); the collector reports tenant_migrated / not_found if the config rotted"
+      },
+      "_status": "unverified"
+    },
+    {
+      "company": "State Street",
+      "ats": "workday",
+      "tier": 3,
+      "params": {
+        "slug": "statestreet",
+        "wd_instance": "wd5",
+        "wd_board": "Global",
+        "host": "statestreet.wd5.myworkdayjobs.com"
+      },
+      "careers_url": "https://statestreet.wd5.myworkdayjobs.com/Global",
+      "access": {
+        "robots": "not checked",
+        "tos": "unreviewed",
+        "enabled": true,
+        "note": "carried over from config/companies.py; NOT re-verified on 2026-12-16 (Workday answered HTTP 429 to this container, backed off per R2/R3); the collector reports tenant_migrated / not_found if the config rotted"
+      },
+      "_status": "unverified"
+    },
+    {
+      "company": "PayPal",
+      "ats": "workday",
+      "tier": 1,
+      "params": {
+        "slug": "paypal",
+        "wd_instance": "wd1",
+        "wd_board": "jobs",
+        "host": "paypal.wd1.myworkdayjobs.com"
+      },
+      "careers_url": "https://paypal.wd1.myworkdayjobs.com/jobs",
+      "access": {
+        "robots": "allowed: Allow /jobs/, Disallow /refreshFacet/",
+        "tos": "unreviewed",
+        "enabled": true,
+        "note": "verified 2026-12-16: 252 hits for \"data engineer\" (the Eightfold API paypal.eightfold.ai answered 403 and is not used); the detail GET answered 429 + bot wall from this container"
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "Palo Alto Networks",
+      "ats": "workday",
+      "tier": 1,
+      "params": {
+        "slug": "paloaltonetworks",
+        "wd_instance": "wd5",
+        "wd_board": "panwexternalcareers",
+        "host": "paloaltonetworks.wd5.myworkdayjobs.com"
+      },
+      "careers_url": "https://paloaltonetworks.wd5.myworkdayjobs.com/panwexternalcareers",
+      "access": {
+        "robots": "allowed for the CXS path: robots.txt disallows only the site UI path /panwexternalcareers/ and /refreshFacet/",
+        "tos": "unreviewed",
+        "enabled": true,
+        "note": "verified 2026-12-16: 461 hits for \"data engineer\""
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "Adyen",
+      "ats": "greenhouse",
+      "tier": 2,
+      "params": {
+        "slug": "adyen"
+      },
+      "careers_url": "https://job-boards.greenhouse.io/adyen",
+      "access": {
+        "robots": "allowed: robots.txt disallows only /embed/",
+        "tos": "allowed",
+        "enabled": true,
+        "note": "verified 2026-12-16: HTTP 200, 229 postings"
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "CoreWeave",
+      "ats": "greenhouse",
+      "tier": 2,
+      "params": {
+        "slug": "coreweave"
+      },
+      "careers_url": "https://job-boards.greenhouse.io/coreweave",
+      "access": {
+        "robots": "allowed: robots.txt disallows only /embed/",
+        "tos": "allowed",
+        "enabled": true,
+        "note": "verified 2026-12-16: HTTP 200, 331 postings (includes the former Weights & Biases team)"
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "Checkout.com",
+      "ats": "ashby",
+      "tier": 2,
+      "params": {
+        "slug": "checkout.com"
+      },
+      "careers_url": "https://jobs.ashbyhq.com/checkout.com",
+      "access": {
+        "robots": "allowed: empty robots.txt",
+        "tos": "allowed",
+        "enabled": true,
+        "note": "DEAD greenhouse token checkout; board is on Ashby; verified 2026-12-16: 155 postings"
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "Klarna",
+      "ats": "lever",
+      "tier": 2,
+      "params": {
+        "slug": "klarna"
+      },
+      "careers_url": "https://jobs.lever.co/klarna",
+      "access": {
+        "robots": "allowed: User-agent * Allow /, Crawl-delay 1 (honoured by the client)",
+        "tos": "allowed",
+        "enabled": false,
+        "note": "DEAD greenhouse token klarna and lever klarna both answer 404 (2026-12-16); no verified replacement"
+      },
+      "_status": "dead"
+    },
+    {
+      "company": "Zendesk",
+      "ats": "workday",
+      "tier": 2,
+      "params": {
+        "slug": "zendesk",
+        "wd_instance": "wd1",
+        "wd_board": "zendesk",
+        "host": "zendesk.wd1.myworkdayjobs.com"
+      },
+      "careers_url": "https://zendesk.wd1.myworkdayjobs.com/zendesk",
+      "access": {
+        "robots": "not readable: bot wall (HTTP 429)",
+        "tos": "unreviewed",
+        "enabled": false,
+        "note": "Greenhouse token zendesk answers 404 (2026-12-16); Workday board zendesk.wd1/zendesk from the public careers link; robots.txt request answered HTTP 429 + bot wall on 2026-12-16 (not retried, R2) so it is disabled until re-checked"
+      },
+      "_status": "blocked"
+    }
+  ]
+}

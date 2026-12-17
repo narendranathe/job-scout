@@ -85,3 +85,11 @@ backend/resume_vault/
 # ── Supabase / feature-branch env files ───────────────────────────────────────
 backend/.env
 frontend/.env.local
+
+# ── JobScout Direct Sourcing (private / generated) ────────────────────────────
+backend/direct/candidate.local.json
+backend/direct/direct.db*
+backend/direct/.cache/
+backend/direct/targets/local.json
+frontend/public/direct-coverage.json
+frontend/public/direct-roles/

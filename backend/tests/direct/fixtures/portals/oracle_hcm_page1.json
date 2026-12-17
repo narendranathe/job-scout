@@ -1,0 +1,21 @@
+{
+  "items": [
+    {
+      "TotalJobsCount": 4,
+      "requisitionList": [
+        {
+          "Id": "1",
+          "Title": "Data Engineer A",
+          "PostedDate": "2026-12-15",
+          "PrimaryLocation": "Faketown"
+        },
+        {
+          "Id": "2",
+          "Title": "Data Engineer B",
+          "PostedDate": "2026-12-14",
+          "PrimaryLocation": "Faketown"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://jobs.example.test/en/</loc><lastmod>2026-12-01T00:00:00Z</lastmod></url>
+  <url><loc>https://jobs.example.test/en/jobs/r-100/senior-data-engineer/</loc><lastmod>2026-12-16T00:00:00Z</lastmod></url>
+  <url><loc>https://jobs.example.test/fr/jobs/r-100/senior-data-engineer/</loc><lastmod>2026-12-16T00:00:00Z</lastmod></url>
+  <url><loc>https://jobs.example.test/en/jobs/r-101/staff-ml-engineer/?utm_source=x</loc><lastmod>2026-12-15T00:00:00Z</lastmod></url>
+  <url><loc>https://jobs.example.test/en/jobs/r-102/branch-teller/</loc><lastmod>2026-12-14T00:00:00Z</lastmod></url>
+  <url><loc>https://jobs.example.test/en/jobs/r-103/ai-engineer/</loc><lastmod>2026-12-13T00:00:00Z</lastmod></url>
+  <url><loc>https://other.example.test/en/jobs/r-999/data-engineer/</loc></url>
+</urlset>

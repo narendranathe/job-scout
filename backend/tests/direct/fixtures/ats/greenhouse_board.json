@@ -1,0 +1,154 @@
+{
+ "jobs": [
+  {
+   "absolute_url": "https://www.cockroachlabs.com/careers/job/?gh_jid=8079608",
+   "education": "education_optional",
+   "internal_job_id": 3500423,
+   "location": {
+    "name": "New York, NY"
+   },
+   "metadata": null,
+   "id": 8079608,
+   "updated_at": "2026-11-30T16:56:36-05:00",
+   "requisition_id": "REV468",
+   "title": "Deal Desk Manager, AMER",
+   "pay_input_ranges": [
+    {
+     "min_cents": 14200000,
+     "max_cents": 18500000,
+     "currency_type": "USD",
+     "title": "Annual Anticipated Base Salary Range",
+     "blurb": "<p>The annual anticipated base salary range for candidates for this role is listed below. Salary is one component of the Cockroach Labs’ Total Rewards package, "
+    }
+   ],
+   "company_name": "Cockroach Labs",
+   "first_published": "2026-07-28T13:56:58-04:00",
+   "language": "en",
+   "application_deadline": null,
+   "content": "&lt;div&gt;\n&lt;div&gt;&amp;nbsp;&lt;/div&gt;\n&lt;div&gt;\n&lt;div&gt;&lt;img src=&quot;https://res.cloudinary.com/o2bwt8ar/image/upload/f_auto,q_auto/CockroachLabs_Symbol_Black_2&quot; alt=&quot;&quot; width=&quot;92&quot;&gt;&lt;/div&gt;\n&lt;h1&gt;Category-defining tech. Career-defining work.&lt;/h1&gt;\n&lt;p&gt;For more than a decade, Cockroach Labs has built database technology trusted to power some of the world&#x27;s most mission-critical applications. Now, as AI transforms how software is created and operated, the infrastructure behind it has to keep pace. Cockroach Continuum is built to meet this moment, bringing individual databases together into one fleet designed for agentic applications, where AI agents help teams provision, scale, and optimize workloads at machine speed.&lt;/p&gt;",
+   "departments": [
+    {
+     "id": 16414,
+     "name": "Sales",
+     "child_ids": [],
+     "parent_id": null
+    }
+   ],
+   "offices": [
+    {
+     "id": 10692,
+     "name": "New York, NY",
+     "location": "New York, NY, United States",
+     "child_ids": [],
+     "parent_id": null
+    }
+   ],
+   "ai_disclaimer": null,
+   "include_ai_disclaimer": null,
+   "ai_opt_out_request_url": null
+  },
+  {
+   "absolute_url": "https://www.cockroachlabs.com/careers/job/?gh_jid=8328236",
+   "education": "education_optional",
+   "internal_job_id": 3600019,
+   "location": {
+    "name": "New York, NY; Remote, United States; San Mateo, CA; Toronto, Canada"
+   },
+   "metadata": null,
+   "id": 8328236,
+   "updated_at": "2026-11-10T09:52:10-05:00",
+   "requisition_id": "ENG172",
+   "title": "Member of Technical Staff (Storage)",
+   "pay_input_ranges": [
+    {
+     "min_cents": 18000000,
+     "max_cents": 23810000,
+     "currency_type": "USD",
+     "title": "Annual Anticipated Base Salary Range (USD)",
+     "blurb": "<p>The annual anticipated base salary range for candidates for this role is listed below. Salary is one component of the Cockroach Labs’ Total Rewards package, "
+    },
+    {
+     "min_cents": 15900000,
+     "max_cents": 21010000,
+     "currency_type": "CAD",
+     "title": "Annual Anticipated Base Salary Range (CAD)",
+     "blurb": ""
+    }
+   ],
+   "company_name": "Cockroach Labs",
+   "first_published": "2026-11-10T09:52:10-05:00",
+   "language": "en",
+   "application_deadline": null,
+   "content": "&lt;div&gt;\n&lt;div&gt;&amp;nbsp;&lt;/div&gt;\n&lt;div&gt;\n&lt;h1&gt;&lt;img src=&quot;https://res.cloudinary.com/o2bwt8ar/image/upload/f_auto,q_auto/CockroachLabs_Symbol_Black_2&quot; alt=&quot;&quot; width=&quot;92&quot;&gt;&lt;/h1&gt;\n&lt;h1&gt;&amp;nbsp;&lt;/h1&gt;\n&lt;h1&gt;&amp;nbsp;&lt;/h1&gt;\n&lt;h1&gt;Category-defining tech. Career-defining work.&lt;/h1&gt;\n&lt;p&gt;",
+   "departments": [
+    {
+     "id": 16411,
+     "name": "Engineering",
+     "child_ids": [],
+     "parent_id": null
+    }
+   ],
+   "offices": [
+    {
+     "id": 10692,
+     "name": "New York, NY",
+     "location": "New York, NY, United States",
+     "child_ids": [],
+     "parent_id": null
+    },
+    {
+     "id": 62572,
+     "name": "Toronto, ON",
+     "location": "Toronto, Ontario, Canada",
+     "child_ids": [],
+     "parent_id": null
+    }
+   ],
+   "ai_disclaimer": null,
+   "include_ai_disclaimer": null,
+   "ai_opt_out_request_url": null
+  },
+  {
+   "absolute_url": "https://www.cockroachlabs.com/careers/job/?gh_jid=8331987",
+   "education": "education_optional",
+   "internal_job_id": 3601486,
+   "location": {
+    "name": "London, UK"
+   },
+   "metadata": null,
+   "id": 8331987,
+   "updated_at": "2026-11-05T22:32:09-05:00",
+   "requisition_id": "REV476",
+   "title": "Account Executive, UK ",
+   "pay_input_ranges": [],
+   "company_name": "Cockroach Labs",
+   "first_published": "2026-11-05T22:30:30-05:00",
+   "language": "en",
+   "application_deadline": null,
+   "content": "&lt;div&gt;\n&lt;div&gt;&amp;nbsp;&lt;/div&gt;\n&lt;div&gt;\n&lt;div&gt;&lt;img src=&quot;https://res.cloudinary.com/o2bwt8ar/image/upload/f_auto,q_auto/CockroachLabs_Symbol_Black_2&quot; alt=&quot;Cockroach Labs&quot; width=&quot;92&quot;&gt;&lt;/div&gt;\n&lt;h1&gt;Category-defining tech. Career-defining work.&lt;/h1&gt;\n&lt;p&gt;",
+   "departments": [
+    {
+     "id": 16414,
+     "name": "Sales",
+     "child_ids": [],
+     "parent_id": null
+    }
+   ],
+   "offices": [
+    {
+     "id": 109479,
+     "name": "London, UK",
+     "location": "London, England, United Kingdom",
+     "child_ids": [],
+     "parent_id": null
+    }
+   ],
+   "ai_disclaimer": null,
+   "include_ai_disclaimer": null,
+   "ai_opt_out_request_url": null
+  }
+ ],
+ "meta": {
+  "total": 3
+ }
+}

@@ -1,0 +1,475 @@
+{
+ "alarms": [
+  {
+   "ats": "eightfold",
+   "company": "Wingtip Payments",
+   "count": 0,
+   "detail": "403 from the API; not worked around",
+   "key": "new_failure:Wingtip Payments",
+   "kind": "new_failure",
+   "previous_count": 30,
+   "severity": "critical",
+   "status": "blocked"
+  },
+  {
+   "ats": "workday",
+   "company": "Adventure Works",
+   "count": 0,
+   "detail": "old CXS host answers 422; tenant moved",
+   "key": "tenant_migrated:Adventure Works",
+   "kind": "tenant_migrated",
+   "previous_count": 40,
+   "severity": "critical",
+   "status": "tenant_migrated"
+  },
+  {
+   "ats": "greenhouse",
+   "company": "Litware AI",
+   "count": 4,
+   "detail": "",
+   "key": "count_drop:Litware AI",
+   "kind": "count_drop",
+   "previous_count": 15,
+   "severity": "warning",
+   "status": "ok"
+  },
+  {
+   "ats": "taleo",
+   "company": "Trey Research",
+   "count": 0,
+   "detail": "robots.txt disallows the search path",
+   "key": "failing:Trey Research",
+   "kind": "failing",
+   "previous_count": null,
+   "severity": "warning",
+   "status": "robots_disallowed"
+  },
+  {
+   "ats": "lever",
+   "company": "Tailspin Systems",
+   "count": 0,
+   "detail": "board token returned 404; check the slug",
+   "key": "token_404:Tailspin Systems",
+   "kind": "token_404",
+   "previous_count": 6,
+   "severity": "warning",
+   "status": "not_found"
+  }
+ ],
+ "flags": {
+  "candidate_is_example": true,
+  "degraded": [
+   "rerank: ollama not reachable; roles keep their semantic verdict"
+  ]
+ },
+ "freshness": {
+  "basis": "first_seen_at",
+  "buckets": [
+   {
+    "MAYBE": 1,
+    "PASS": 1,
+    "all": 3,
+    "label": "<1h",
+    "max_hours": 1,
+    "min_hours": 0
+   },
+   {
+    "MAYBE": 1,
+    "PASS": 1,
+    "all": 5,
+    "label": "1-6h",
+    "max_hours": 6,
+    "min_hours": 1
+   },
+   {
+    "MAYBE": 2,
+    "PASS": 2,
+    "all": 6,
+    "label": "6-24h",
+    "max_hours": 24,
+    "min_hours": 6
+   },
+   {
+    "MAYBE": 1,
+    "PASS": 1,
+    "all": 4,
+    "label": "1-3d",
+    "max_hours": 72,
+    "min_hours": 24
+   },
+   {
+    "MAYBE": 1,
+    "PASS": 1,
+    "all": 4,
+    "label": "3-7d",
+    "max_hours": 168,
+    "min_hours": 72
+   },
+   {
+    "MAYBE": 1,
+    "PASS": 1,
+    "all": 4,
+    "label": "7-30d",
+    "max_hours": 720,
+    "min_hours": 168
+   },
+   {
+    "MAYBE": 0,
+    "PASS": 0,
+    "all": 1,
+    "label": ">30d",
+    "max_hours": null,
+    "min_hours": 720
+   }
+  ],
+  "scope": "open roles",
+  "total": 27
+ },
+ "funnel": {
+  "MAYBE": 21,
+  "PASS": 11,
+  "after_dedupe": 210,
+  "after_knockouts": 172,
+  "collected": 224,
+  "cuts": {
+   "collect_dropped": 3,
+   "dedupe": 14,
+   "knockouts": 38
+  },
+  "mode": "full",
+  "reranked": 0,
+  "run_id": 2,
+  "scored": 160,
+  "unscored": 12
+ },
+ "generated_at": "2026-12-16T12:00:00Z",
+ "health": {
+  "critical": 2,
+  "level": "red",
+  "reasons": [
+   "2 critical alarms",
+   "3 warnings",
+   "1 degraded component",
+   "run used the placeholder example profile"
+  ],
+  "warning": 3
+ },
+ "latest_run": {
+  "age_hours": 6.0,
+  "duration_ms": 900,
+  "errors": {
+   "by_kind": {
+    "collector": 1
+   },
+   "count": 1
+  },
+  "finished_at": "2026-12-16T06:00:00Z",
+  "id": 2,
+  "mode": "full",
+  "new_pass": 1,
+  "new_roles": 3,
+  "pass_count": 11,
+  "requests": 7,
+  "roles_seen": 224,
+  "stages_run": [
+   "knockouts_title",
+   "semantic"
+  ],
+  "started_at": "2026-12-16T06:00:00Z",
+  "status_counts": {
+   "blocked": 1,
+   "not_found": 1,
+   "ok": 4,
+   "restricted": 1,
+   "robots_disallowed": 1,
+   "tenant_migrated": 1,
+   "unsupported": 1
+  },
+  "targets": 10
+ },
+ "not_covered": [
+  {
+   "ats": "eightfold",
+   "careers_url": "https://careers.example.test/wingtip",
+   "company": "Wingtip Payments",
+   "detail": "403 from the API; not worked around",
+   "observed_at": "2026-12-16T06:00:00Z",
+   "reason": "the host refused automated access (401/403/challenge); not worked around",
+   "status": "blocked"
+  },
+  {
+   "ats": "icims",
+   "careers_url": "https://careers.example.test/blue-yonder",
+   "company": "Blue Yonder Airlines",
+   "detail": "",
+   "observed_at": null,
+   "reason": "configured but never swept",
+   "status": "never_swept"
+  },
+  {
+   "ats": "oracle_hcm",
+   "careers_url": "https://careers.example.test/lucerne",
+   "company": "Lucerne Publishing",
+   "detail": "terms of service forbid automated access",
+   "observed_at": "2026-12-16T06:00:00Z",
+   "reason": "access policy forbids automated collection",
+   "status": "restricted"
+  },
+  {
+   "ats": "taleo",
+   "careers_url": "https://careers.example.test/trey",
+   "company": "Trey Research",
+   "detail": "robots.txt disallows the search path",
+   "observed_at": "2026-12-16T06:00:00Z",
+   "reason": "robots.txt disallows this path",
+   "status": "robots_disallowed"
+  },
+  {
+   "ats": "playwright",
+   "careers_url": "https://careers.example.test/coho",
+   "company": "Coho Winery",
+   "detail": "portal needs a browser session",
+   "observed_at": "2026-12-16T06:00:00Z",
+   "reason": "no collector for this ATS (nothing is fetched; a headless browser is out of scope)",
+   "status": "unsupported"
+  }
+ ],
+ "posted_lag": {
+  "basis": "first_seen_at - posted_at",
+  "buckets": [
+   {
+    "count": 0,
+    "label": "before first seen",
+    "max_hours": 0,
+    "min_hours": null
+   },
+   {
+    "count": 3,
+    "label": "<1h",
+    "max_hours": 1,
+    "min_hours": 0
+   },
+   {
+    "count": 2,
+    "label": "1-6h",
+    "max_hours": 6,
+    "min_hours": 1
+   },
+   {
+    "count": 4,
+    "label": "6-24h",
+    "max_hours": 24,
+    "min_hours": 6
+   },
+   {
+    "count": 5,
+    "label": "1-3d",
+    "max_hours": 72,
+    "min_hours": 24
+   },
+   {
+    "count": 3,
+    "label": ">3d",
+    "max_hours": null,
+    "min_hours": 72
+   }
+  ],
+  "max_hours": 200.0,
+  "median_hours": 8.0,
+  "missing_posted_at": 10,
+  "n": 17,
+  "negative": 0,
+  "note": "the first sweep of a target backfills existing postings, so their lag is the posting's age, not collection delay",
+  "p90_hours": 200.0,
+  "scope": "open roles"
+ },
+ "roles": {
+  "by_verdict": {
+   "LOW": 7,
+   "MAYBE": 7,
+   "PASS": 7,
+   "UNSCORED": 6
+  },
+  "open": 27,
+  "total": 27
+ },
+ "schema_version": 1,
+ "targets": [
+  {
+   "ats": "workday",
+   "careers_url": null,
+   "company": "Adventure Works",
+   "count": 0,
+   "delta": null,
+   "detail": "old CXS host answers 422; tenant moved",
+   "http_status": 422,
+   "in_latest_run": true,
+   "last_ok_at": "2026-12-15T06:00:00Z",
+   "observed_at": "2026-12-16T06:00:00Z",
+   "previous_count": 40,
+   "status": "tenant_migrated",
+   "tenant_used": "wd1",
+   "tier": null
+  },
+  {
+   "ats": "playwright",
+   "careers_url": "https://careers.example.test/coho",
+   "company": "Coho Winery",
+   "count": 0,
+   "delta": null,
+   "detail": "portal needs a browser session",
+   "http_status": null,
+   "in_latest_run": true,
+   "last_ok_at": null,
+   "observed_at": "2026-12-16T06:00:00Z",
+   "previous_count": null,
+   "status": "unsupported",
+   "tenant_used": null,
+   "tier": 3
+  },
+  {
+   "ats": "ashby",
+   "careers_url": null,
+   "company": "Contoso Labs",
+   "count": 11,
+   "delta": 0,
+   "detail": "",
+   "http_status": 200,
+   "in_latest_run": true,
+   "last_ok_at": "2026-12-16T06:00:00Z",
+   "observed_at": "2026-12-16T06:00:00Z",
+   "previous_count": 11,
+   "status": "ok",
+   "tenant_used": null,
+   "tier": null
+  },
+  {
+   "ats": "workday",
+   "careers_url": null,
+   "company": "Fabrikam Cloud",
+   "count": 90,
+   "delta": 3,
+   "detail": "",
+   "http_status": 200,
+   "in_latest_run": true,
+   "last_ok_at": "2026-12-16T06:00:00Z",
+   "observed_at": "2026-12-16T06:00:00Z",
+   "previous_count": 87,
+   "status": "ok",
+   "tenant_used": null,
+   "tier": null
+  },
+  {
+   "ats": "greenhouse",
+   "careers_url": null,
+   "company": "Litware AI",
+   "count": 4,
+   "delta": -11,
+   "detail": "",
+   "http_status": 200,
+   "in_latest_run": true,
+   "last_ok_at": "2026-12-16T06:00:00Z",
+   "observed_at": "2026-12-16T06:00:00Z",
+   "previous_count": 15,
+   "status": "ok",
+   "tenant_used": null,
+   "tier": null
+  },
+  {
+   "ats": "oracle_hcm",
+   "careers_url": "https://careers.example.test/lucerne",
+   "company": "Lucerne Publishing",
+   "count": 0,
+   "delta": null,
+   "detail": "terms of service forbid automated access",
+   "http_status": null,
+   "in_latest_run": true,
+   "last_ok_at": null,
+   "observed_at": "2026-12-16T06:00:00Z",
+   "previous_count": null,
+   "status": "restricted",
+   "tenant_used": null,
+   "tier": 3
+  },
+  {
+   "ats": "greenhouse",
+   "careers_url": null,
+   "company": "Northwind Data",
+   "count": 27,
+   "delta": 3,
+   "detail": "",
+   "http_status": 200,
+   "in_latest_run": true,
+   "last_ok_at": "2026-12-16T06:00:00Z",
+   "observed_at": "2026-12-16T06:00:00Z",
+   "previous_count": 24,
+   "status": "ok",
+   "tenant_used": null,
+   "tier": null
+  },
+  {
+   "ats": "smartrecruiters",
+   "careers_url": null,
+   "company": "Proseware",
+   "count": 9,
+   "delta": null,
+   "detail": "",
+   "http_status": 200,
+   "in_latest_run": false,
+   "last_ok_at": "2026-12-15T06:00:00Z",
+   "observed_at": "2026-12-15T06:00:00Z",
+   "previous_count": null,
+   "status": "ok",
+   "tenant_used": null,
+   "tier": null
+  },
+  {
+   "ats": "lever",
+   "careers_url": null,
+   "company": "Tailspin Systems",
+   "count": 0,
+   "delta": null,
+   "detail": "board token returned 404; check the slug",
+   "http_status": 404,
+   "in_latest_run": true,
+   "last_ok_at": "2026-12-15T06:00:00Z",
+   "observed_at": "2026-12-16T06:00:00Z",
+   "previous_count": 6,
+   "status": "not_found",
+   "tenant_used": null,
+   "tier": null
+  },
+  {
+   "ats": "taleo",
+   "careers_url": "https://careers.example.test/trey",
+   "company": "Trey Research",
+   "count": 0,
+   "delta": null,
+   "detail": "robots.txt disallows the search path",
+   "http_status": 200,
+   "in_latest_run": true,
+   "last_ok_at": null,
+   "observed_at": "2026-12-16T06:00:00Z",
+   "previous_count": null,
+   "status": "robots_disallowed",
+   "tenant_used": null,
+   "tier": 3
+  },
+  {
+   "ats": "eightfold",
+   "careers_url": "https://careers.example.test/wingtip",
+   "company": "Wingtip Payments",
+   "count": 0,
+   "delta": null,
+   "detail": "403 from the API; not worked around",
+   "http_status": 403,
+   "in_latest_run": true,
+   "last_ok_at": "2026-12-15T06:00:00Z",
+   "observed_at": "2026-12-16T06:00:00Z",
+   "previous_count": 30,
+   "status": "blocked",
+   "tenant_used": null,
+   "tier": 3
+  }
+ ]
+}

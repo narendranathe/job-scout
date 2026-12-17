@@ -1,0 +1,32 @@
+[
+ {
+  "url": "https://boards.greenhouse.io/exampleco/jobs/9000001",
+  "company": "ExampleCo",
+  "title": "Senior Data Engineer",
+  "status": "applied",
+  "internal_note": "ignored"
+ },
+ {
+  "apply_url": "https://jobs.lever.co/sampleinc/11111111-2222-3333-4444-555555555555",
+  "employer": "Sample Inc",
+  "role": "Analytics Engineer",
+  "status": "interview"
+ },
+ {
+  "job_url": "https://careers.fakeco.example.test/job/9000003",
+  "Company Name": "Fake Co",
+  "Position": "ML Engineer"
+ },
+ {
+  "link": "https://jobs.example.test/ref/9000004",
+  "company": "Linky"
+ },
+ {
+  "company": "No Url Co",
+  "title": "Staff Data Engineer",
+  "job_id": "REQ-9000005"
+ },
+ {
+  "req_id": "R-9000006"
+ }
+]
