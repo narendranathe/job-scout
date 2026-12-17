@@ -185,6 +185,7 @@ export function JobsTab({ state }) {
             </span>
             {visibleCount < fj.length && (
               <button
+                className="load-more-btn"
                 onClick={() => setVisibleCount(v => Math.min(v + PAGE_SIZE, fj.length))}
                 style={{padding:"10px 32px",borderRadius:9,border:`1.5px solid ${t.ac}`,background:"none",color:t.ac,fontWeight:700,fontSize:15,cursor:"pointer",fontFamily:"inherit",width:"100%",maxWidth:320}}
               >
