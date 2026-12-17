@@ -1,0 +1,62 @@
+{
+  "lane_titles": [
+    "data engineer",
+    "SECRETLANE-777"
+  ],
+  "title_reject_terms": [
+    "intern"
+  ],
+  "seniority": {
+    "min": "senior",
+    "max": "staff",
+    "junior_terms": [],
+    "manager_terms": []
+  },
+  "locations": {
+    "allow_countries": [
+      "Testland"
+    ],
+    "allow_remote": true,
+    "relocate": false,
+    "reject_terms": []
+  },
+  "work_authorization": {
+    "needs_sponsorship": true,
+    "refusal_phrases": [
+      "SECRETVISA-555"
+    ],
+    "clearance_terms": [],
+    "citizenship_terms": []
+  },
+  "comp": {
+    "target": 424242,
+    "relaxed_floor": 313131,
+    "currency": "FKE",
+    "knockout_when_disclosed_below_floor": true
+  },
+  "skills": {
+    "claimed": [
+      "SECRETSKILL123"
+    ],
+    "in_progress": [
+      "SECRETPROGRESS-888"
+    ],
+    "never_claim": [
+      "SECRETNEVER-999"
+    ],
+    "hard_gaps": [
+      "SECRETGAP-666"
+    ],
+    "hard_gap_required_threshold": 1
+  },
+  "thresholds": {
+    "pass": 0.6,
+    "lane_floor": 0.3
+  },
+  "models": {
+    "embedder": "none",
+    "embedder_name": "fake-embedder",
+    "rerank_model": "fake-rerank",
+    "ollama_host": "http://127.0.0.1:1"
+  }
+}
