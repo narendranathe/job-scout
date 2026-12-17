@@ -8,7 +8,11 @@ rate limit and the generic user agent apply.  The client runs with a single atte
 per request: a 429 stops that host for the rest of the run (the remaining targets on
 it are recorded as ``skipped: host_rate_limited``) and is never retried harder.
 ``--budget`` is a hard cap on transport calls (robots.txt fetches included); when it
-runs out the remaining targets keep their previous result.  Results are written to
+runs out the remaining targets keep their previous result.  The robots.txt each host
+answered is hashed and stored per host (decision-time hash); a change that makes a collected
+path disallowed is recorded as ``drift`` and raises the ``robots_drift`` alarm.
+``--robots-only`` does just that check (one request per host); ``--mark-tos-reviewed``
+stamps today's date as ``tos_reviewed_on`` (180 days until the ToS review is stale).  Results are written to
 ``targets/verified.json`` (schema: ``coverage_rules.VERIFIED_SCHEMA``); a result older
 than 30 days is stale and gets re-checked on the next run.
 """
@@ -32,8 +36,14 @@ def register(subparsers):
                     "and write a dated result per target to targets/verified.json. A 429 stops that host for the run. "
                     "Non-Workday employers go first. Results older than 30 days are stale and re-checked.",
     )
-    p.add_argument("--budget", type=int, required=True, metavar="N",
-                   help="hard cap on HTTP requests this run (robots.txt fetches count)")
+    p.add_argument("--budget", type=int, default=None, metavar="N",
+                   help="hard cap on HTTP requests this run (robots.txt fetches count); required except with "
+                        "--mark-tos-reviewed")
+    p.add_argument("--robots-only", action="store_true",
+                   help="only fetch robots.txt once per host and record / compare its hash (compliance drift); "
+                        "costs one request per host")
+    p.add_argument("--mark-tos-reviewed", action="store_true",
+                   help="no requests: record today as tos_reviewed_on for the targets selected by --only")
     p.add_argument("--only", metavar="FILTER",
                    help="comma-separated: an ats name (workday), tier:N, or a company glob ('Acme*'); case-insensitive")
     p.add_argument("--force", action="store_true", help="re-check targets whose result is still fresh")
@@ -151,6 +161,40 @@ def verify(targets: Iterable, client, doc: dict, today: date, *, force: bool = F
     return report
 
 
+def record_robots(doc: dict, recorder, targets: Iterable, today: date) -> int:
+    """Hash the robots.txt answers ``recorder`` saw into ``doc['hosts']``; returns hosts recorded."""
+    wanted = rules.paths_by_host(targets)
+    n = 0
+    for host, (status, text) in sorted(recorder.seen.items()):
+        if host in wanted:
+            rules.record_host_robots(doc, host, status, text, wanted[host], today)
+            n += 1
+    return n
+
+
+def check_robots(targets: Iterable, client, today: date) -> list:
+    """Fetch ``/robots.txt`` once per host of ``targets`` (the client's transport must be a
+    :class:`coverage_rules.RobotsRecorder`).  Returns hosts not reached because the budget ran out."""
+    from direct.http import BudgetExceeded
+
+    hosts = sorted(rules.paths_by_host(targets))
+    for i, host in enumerate(hosts):
+        try:
+            client.get(f"https://{host}/robots.txt")
+        except BudgetExceeded:
+            return hosts[i:]
+    return []
+
+
+def mark_tos_reviewed(doc: dict, targets: Iterable, today: date) -> list:
+    done = []
+    for t in targets:
+        entry = rules.entry_for(doc, t.company, create=True)
+        entry.setdefault("_compliance", {})["tos_reviewed_on"] = today.isoformat()
+        done.append(t.company)
+    return done
+
+
 def _load_doc(path, today: date) -> dict:
     import json
 
@@ -166,9 +210,12 @@ def _load_doc(path, today: date) -> dict:
 
 def run(args) -> int:
     from direct.config import ConfigError, load_targets
-    from direct.http import PoliteClient
+    from direct.http import PoliteClient, RequestsTransport
 
-    if args.budget < 1:
+    if args.budget is None and not args.mark_tos_reviewed:
+        print("error: --budget is required")
+        return 2
+    if args.budget is not None and args.budget < 1:
         print("error: --budget must be at least 1")
         return 2
     today = datetime.now(timezone.utc).date()
@@ -182,29 +229,46 @@ def run(args) -> int:
         print("no targets matched")
         return 2
 
+    if args.mark_tos_reviewed:
+        done = mark_tos_reviewed(doc, targets, today)
+        if not args.dry_run:
+            rules.verified_path(args.out).write_text(rules.dump_verified(doc), encoding="utf-8")
+        print(f"tos_reviewed_on={today.isoformat()} recorded for {len(done)} target(s)")
+        return 0
+
     if args.fixtures_dir:
         from direct.testing import FakeClock, FakeTransport
 
-        client = PoliteClient(FakeTransport.from_routes_file(args.fixtures_dir), FakeClock(),
-                              cache=False, max_requests=args.budget, max_attempts=1)
+        transport, clock = FakeTransport.from_routes_file(args.fixtures_dir), FakeClock()
     else:
-        client = PoliteClient(cache=False, max_requests=args.budget, max_attempts=1)
+        transport, clock = RequestsTransport(), None
+    recorder = rules.RobotsRecorder(transport)
+    client = PoliteClient(recorder, clock, cache=False, max_requests=args.budget, max_attempts=1)
 
-    report = verify(targets, client, doc, today, force=args.force)
+    report = VerifyReport(budget=args.budget)
+    if args.robots_only:
+        left = check_robots(targets, client, today)
+        report.requests, report.budget_exhausted, report.not_checked = client.total_requests, bool(left), left
+    else:
+        report = verify(targets, client, doc, today, force=args.force)
+    hosts = record_robots(doc, recorder, targets, today)
+    drifted = sorted(h for h, r in doc.get("hosts", {}).items() if r.get("drift"))
     if not args.dry_run:
         path = rules.verified_path(args.out)
         path.write_text(rules.dump_verified(doc), encoding="utf-8")
     if args.json:
         import json
 
-        print(json.dumps(report.to_dict(), indent=2, sort_keys=True))
+        print(json.dumps({**report.to_dict(), "robots_hosts": hosts, "robots_drift": drifted}, indent=2, sort_keys=True))
     else:
         counts = ", ".join(f"{k}={v}" for k, v in sorted(report.status_counts.items())) or "-"
         tag = " (dry run, nothing written)" if args.dry_run else ""
         print(f"verify-targets{tag}: requests={report.requests}/{args.budget} checked={len(report.checked)} "
-              f"fresh-skipped={len(report.skipped_fresh)} [{counts}]")
+              f"fresh-skipped={len(report.skipped_fresh)} robots-hosts={hosts} [{counts}]")
         for host in report.stopped_hosts:
             print(f"stopped host after HTTP 429: {host}")
+        for host in drifted:
+            print(f"ROBOTS DRIFT: {host} now disallows a collected path")
         if report.budget_exhausted:
             print(f"budget exhausted: {len(report.not_checked)} target(s) not checked this run")
     return 0

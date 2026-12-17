@@ -181,15 +181,15 @@ def build_probe(target: Target) -> Optional[Probe]:
     """
     ats, slug = target.ats, _param(target, "slug")
     if ats == "greenhouse" and slug:
-        return Probe("GET", f"https://boards-api.greenhouse.io/v1/boards/{quote(slug, safe='')}/jobs", "greenhouse.jobs")
+        return Probe("GET", f"https://boards-api.greenhouse.io/v1/boards/{quote(slug, safe='%')}/jobs", "greenhouse.jobs")
     if ats == "lever" and slug:
         base = "https://api.eu.lever.co" if str(target.params.get("region", "")).lower() == "eu" else "https://api.lever.co"
-        return Probe("GET", f"{base}/v0/postings/{quote(slug, safe='')}", "lever.postings",
+        return Probe("GET", f"{base}/v0/postings/{quote(slug, safe='%')}", "lever.postings",
                      params={"mode": "json", "limit": 100})
     if ats == "ashby" and slug:
-        return Probe("GET", f"https://api.ashbyhq.com/posting-api/job-board/{quote(slug, safe='')}", "ashby.board")
+        return Probe("GET", f"https://api.ashbyhq.com/posting-api/job-board/{quote(slug, safe='%')}", "ashby.board")
     if ats == "smartrecruiters" and slug:
-        return Probe("GET", f"https://api.smartrecruiters.com/v1/companies/{quote(slug, safe='')}/postings",
+        return Probe("GET", f"https://api.smartrecruiters.com/v1/companies/{quote(slug, safe='%')}/postings",
                      "smartrecruiters.postings", params={"limit": 1})
     if ats == "bamboohr" and slug and re.fullmatch(r"[A-Za-z0-9-]+", slug):
         return Probe("GET", f"https://{slug.lower()}.bamboohr.com/careers/list", "bamboohr.list",
@@ -197,7 +197,7 @@ def build_probe(target: Target) -> Optional[Probe]:
     if ats == "workday":
         host, board = _param(target, "host"), _param(target, "wd_board")
         if host and slug and board:
-            return Probe("POST", f"https://{host.lower()}/wday/cxs/{quote(slug, safe='')}/{quote(board, safe='')}/jobs",
+            return Probe("POST", f"https://{host.lower()}/wday/cxs/{quote(slug, safe='%')}/{quote(board, safe='')}/jobs",
                          "workday.cxs", json={"appliedFacets": {}, "limit": 1, "offset": 0, "searchText": ""})
     if ats == "eightfold":
         host, domain = _param(target, "host"), _param(target, "domain")
@@ -349,6 +349,7 @@ VERIFIED_SCHEMA: dict = {
                             "detected_on": _DATE,
                             "disallowed_paths": {"type": "array", "items": {"type": "string"}},
                             "companies": {"type": "array", "items": {"type": "string"}},
+                            "current_sha256": {"type": ["string", "null"], "pattern": r"^[0-9a-f]{64}$"},
                         },
                     },
                 },
@@ -544,3 +545,177 @@ def plan_order(targets: Iterable[Target]) -> list[Target]:
     """Verification order: non-Workday first (Workday answers 429 from shared IPs),
     then by tier (dream companies first), then name."""
     return sorted(targets, key=lambda t: (t.ats == "workday", t.tier, t.company.casefold()))
+
+
+# --------------------------------------------------------------------------- #
+# Slice 4: compliance drift (robots.txt hash) and the ToS review clock
+# --------------------------------------------------------------------------- #
+
+
+def normalize_robots(text: str) -> str:
+    """Robots text reduced to its directives: no BOM, comments, blank lines, trailing
+    spaces or CRLF, so a re-formatted or re-commented file keeps the same digest."""
+    lines = []
+    for raw in (text or "").lstrip("\ufeff").splitlines():
+        line = raw.split("#", 1)[0].strip()
+        if line:
+            lines.append(line)
+    return "\n".join(lines)
+
+
+def robots_digest(text: str) -> str:
+    return hashlib.sha256(normalize_robots(text).encode("utf-8")).hexdigest()
+
+
+class RobotsRecorder:
+    """Transport wrapper that remembers the last ``/robots.txt`` answer per host.
+
+    The polite client fetches robots.txt itself and keeps only the parsed rules; wrapping
+    its transport lets verification hash the very bytes the client acted on without a
+    second request.  Everything else passes through untouched.
+    """
+
+    def __init__(self, inner) -> None:
+        self.inner = inner
+        self.seen: dict[str, tuple[int, str]] = {}
+
+    def request(self, method, url, headers, body, timeout):
+        parts = urlsplit(url)
+        try:
+            resp = self.inner.request(method, url, headers, body, timeout)
+        except Exception:
+            if parts.path == "/robots.txt":
+                self.seen[parts.netloc.lower()] = (0, "")
+            raise
+        if parts.path == "/robots.txt":
+            text = resp.body.decode("utf-8", errors="replace") if resp.status == 200 else ""
+            self.seen[parts.netloc.lower()] = (resp.status, text)
+        return resp
+
+
+def _disallowed(text: str, paths_by_company: Mapping[str, Sequence[str]]) -> tuple[list[str], list[str]]:
+    """``(paths, companies)`` among the collected paths that robots ``text`` disallows."""
+    from direct.http import RobotsRules
+
+    rules = RobotsRules.parse(text)
+    paths: list[str] = []
+    companies: list[str] = []
+    for company, plist in paths_by_company.items():
+        blocked = [p for p in plist if not rules.allows(p)]
+        if blocked:
+            companies.append(company)
+            paths.extend(p for p in blocked if p not in paths)
+    return sorted(paths), sorted(companies)
+
+
+def record_host_robots(doc: dict, host: str, status: int, text: str, paths_by_company: Mapping[str, Sequence[str]],
+                       today: date) -> dict:
+    """Update ``doc['hosts'][host]`` from one robots.txt answer (decision-time hash + drift).
+
+    * ``robots_sha256`` / ``decided_on`` are the hash accepted at decision time: set on the first
+      record and moved only when a changed file still allows every collected path.
+    * A change that makes a previously allowed collected path disallowed sets ``drift`` (the alarm
+      source) and leaves the decision hash alone; the drift clears when the paths are allowed again.
+    * 5xx / no answer / 429 (``unreachable``) never changes the decision, a missing file (4xx) means
+      "no rules" (RFC 9309, as the client treats it).
+    """
+    hosts = doc.setdefault("hosts", {})
+    prior = hosts.get(host)
+    day = today.isoformat()
+    if status == 200:
+        kind, digest = "fetched", robots_digest(text)
+    elif 400 <= status < 500 and status != 429:
+        kind, digest = "absent", None
+    else:
+        rec = dict(prior) if prior else {"decided_on": None}
+        rec.update(robots_status="unreachable", checked_on=day)
+        rec.setdefault("disallowed_paths", [])
+        hosts[host] = rec
+        return rec
+    blocked, companies = _disallowed(text, paths_by_company) if kind == "fetched" else ([], [])
+    if prior is None or prior.get("robots_status") == "unreachable" and not prior.get("decided_on"):
+        rec = {"robots_status": kind, "robots_sha256": digest, "decided_on": day, "checked_on": day,
+               "changed_on": None, "disallowed_paths": blocked, "drift": None}
+        hosts[host] = rec
+        return rec
+    rec = dict(prior)
+    rec["checked_on"] = day
+    rec["robots_status"] = kind
+    was_blocked = list(prior.get("disallowed_paths") or [])
+    changed = digest != prior.get("robots_sha256")
+    if blocked and not was_blocked and changed:
+        rec["drift"] = {"detected_on": day, "disallowed_paths": blocked, "companies": companies, "current_sha256": digest}
+        rec["changed_on"] = day
+        rec["disallowed_paths"] = blocked
+    elif blocked:
+        rec["disallowed_paths"] = blocked                       # unchanged problem: keep any drift as raised
+        if rec.get("drift"):
+            rec["drift"] = {**rec["drift"], "disallowed_paths": blocked, "companies": companies}
+    else:
+        if changed:
+            rec["robots_sha256"], rec["decided_on"], rec["changed_on"] = digest, day, day
+        rec["disallowed_paths"] = []
+        rec["drift"] = None
+    hosts[host] = rec
+    return rec
+
+
+def paths_by_host(targets: Iterable[Target]) -> dict[str, dict[str, list[str]]]:
+    """``{host: {company: [collected path, ...]}}`` for enabled, unrestricted, probeable targets."""
+    out: dict[str, dict[str, list[str]]] = {}
+    for t in targets:
+        if not t.enabled or t.restricted or t.ats in NO_PROBE_ATS:
+            continue
+        host, paths = collected_paths(t)
+        if host:
+            out.setdefault(host, {})[t.company] = paths
+    return out
+
+
+def compliance_flags(targets: Iterable[Target], now: Any, doc: Optional[Mapping] = None) -> dict:
+    """The ``flags.compliance`` block of a sweep's coverage document ({} when there is nothing to say).
+
+    Only targets that appear in verified.json are considered, so an unrelated (synthetic or
+    local-only) target never adds noise.  Keys, present only when non-empty:
+
+    * ``robots_drift``        ``[{host, companies, paths}]``: robots.txt now disallows a collected path
+    * ``tos_review_stale``    ``{count, companies}``: ``tos_reviewed_on`` older than 180 days
+    * ``tos_unreviewed``      count of those with no ``tos_reviewed_on``
+    * ``verification_stale``  ``{count, oldest_checked_on}``: probe result older than 30 days or missing
+    """
+    doc = load_verified() if doc is None else doc
+    if not doc:
+        return {}
+    today = parse_date(now)
+    if today is None:
+        return {}
+    in_doc = {t["company"]: t for t in doc.get("targets", [])}
+    scope = [t for t in targets if t.company in in_doc and t.enabled and not t.restricted]
+    out: dict[str, Any] = {}
+    active = {t.company for t in scope if t.ats not in NO_PROBE_ATS}
+    drift = []
+    for host, rec in sorted((doc.get("hosts") or {}).items()):
+        d = rec.get("drift")
+        if d:
+            companies = [c for c in d.get("companies", []) if c in active]
+            if companies:
+                drift.append({"host": host, "companies": companies[:10], "paths": list(d.get("disallowed_paths", []))[:5]})
+    if drift:
+        out["robots_drift"] = drift
+    stale, unreviewed = [], 0
+    for t in scope:
+        reviewed = parse_date((in_doc[t.company].get("_compliance") or {}).get("tos_reviewed_on"))
+        if reviewed is None:
+            unreviewed += 1
+        elif (today - reviewed).days > TOS_STALE_AFTER_DAYS:
+            stale.append(t.company)
+    if stale:
+        out["tos_review_stale"] = {"count": len(stale), "companies": sorted(stale)[:20]}
+    if unreviewed:
+        out["tos_unreviewed"] = unreviewed
+    old = [(in_doc[t.company].get("_verified") or {}) for t in scope if t.ats not in NO_PROBE_ATS]
+    stale_v = [r for r in old if is_stale(r, today)]
+    if stale_v:
+        dates = sorted(str(r.get("checked_on")) for r in stale_v if r.get("checked_on"))
+        out["verification_stale"] = {"count": len(stale_v), "oldest_checked_on": dates[0] if dates else None}
+    return {"compliance": out} if out else {}

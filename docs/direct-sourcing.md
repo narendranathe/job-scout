@@ -358,3 +358,27 @@ search found none, not that none exists. Rippling runs its own ATS (no collector
 collector is a follow-up). New targets carry `tos: unreviewed`: the owner reviews `access`
 and `tos` before relying on them.
 
+### Compliance drift and the ToS review clock
+
+* **robots.txt hash.** `verify-targets` hashes (sha256 of the directives, ignoring comments,
+  blank lines and line endings) the robots.txt each collected host answered, from the very
+  response the polite client acted on (no extra request), and stores it per host in
+  `verified.json` under `hosts` with `decided_on`. A changed file that still allows every
+  collected path moves the decision hash. A change that makes a previously allowed
+  collected path disallowed records `drift` (the decision hash stays) and raises the
+  **critical `robots_drift:<host>` alarm** until the path is allowed again or the targets
+  are disabled. The polite client already refuses disallowed paths live, so drift costs no
+  politeness; the alarm tells a human to re-review the host. `verify-targets --robots-only`
+  runs just this check for one request per host; an unreachable robots.txt (5xx, 429, no
+  answer) never changes a decision. The check only runs when someone runs the command
+  (a CI job can run it with a small budget): a sweep never writes the tracked file.
+* **ToS review clock.** `verified.json` carries `_compliance.tos_reviewed_on` per target
+  (`verify-targets --only FILTER --mark-tos-reviewed` stamps today, no request). Every
+  sweep copies the findings into its coverage document as `flags.compliance`
+  (`robots_drift`, `tos_review_stale` after **180 days**, `tos_unreviewed` count,
+  `verification_stale` after 30 days) and the scheduler turns them into alarms
+  (`robots_drift` critical, `tos_review_stale` warning, `verification_stale` info;
+  the unreviewed count is informational). Targets that already carried a reviewed `access.tos`
+  from the 2026-12-16 decisions start with that date. The block is omitted when nothing
+  applies and a missing or invalid `verified.json` never fails a sweep.
+

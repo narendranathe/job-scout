@@ -93,3 +93,4 @@ def test_triaged_unsupported_targets_are_never_marked_collectable_by_accident(ta
         t = targets.get(name)
         if t.ats == "portal_unsupported":
             assert t.params["status"] in ("unsupported", "restricted")
+

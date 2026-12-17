@@ -344,7 +344,9 @@ Coverage JSON (stored in `runs.coverage`):
 {schema_version: 1, started_at, mode,
  targets: [CoverageEntry...],
  flags: {candidate_is_example, degraded: ["component: reason", ...],
-         run: {flag: scalar}},   # scalar ctx.run_flags, e.g. rerank=skipped, semantic_mode=lane_only
+         run: {flag: scalar},    # scalar ctx.run_flags, e.g. rerank=skipped, semantic_mode=lane_only
+         compliance?: {robots_drift, tos_review_stale, tos_unreviewed, verification_stale}},
+                                 # PRD #160, only when targets/verified.json has something to say
  request_counts: {host: n}, stages_run: [...],
  errors: [{kind: collector|stage|import|coverage_status|role, ...}],
  summary: {targets, status_counts, roles_seen, new_roles, new_pass, verdict_counts, duration_ms}}

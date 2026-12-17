@@ -238,6 +238,7 @@ def run_sweep(
             "candidate_is_example": bool(getattr(candidate, "is_example", False)),
             "degraded": list(ctx.degraded),
             "run": _exportable_run_flags(ctx.run_flags),
+            **coverage_rules.compliance_flags(targets, now_dt),  # PRD #160: robots drift / ToS review clock
         },
         "request_counts": dict(client.request_counts) if hasattr(client, "request_counts") else {},
         "stages_run": stages_run,

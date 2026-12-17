@@ -1,0 +1,2721 @@
+{
+  "_comment": "PRD #160 verification results (python -m direct verify-targets). Per target: _verified = last live probe (status, date, http, count, requests) or a by-design skip; _compliance.tos_reviewed_on = date of the last human ToS review (stale after 180 days). hosts = decision-time robots.txt hash per collected host (drift = robots.txt now disallows a collected path). Entries carry only 'company' plus underscore keys so the target loader ignores them. No candidate facts (R5).",
+  "generated_on": "2026-12-17",
+  "hosts": {
+    "aexp.wd5.myworkdayjobs.com": {
+      "checked_on": "2026-12-17",
+      "decided_on": null,
+      "disallowed_paths": [],
+      "robots_status": "unreachable"
+    },
+    "api.ashbyhq.com": {
+      "changed_on": null,
+      "checked_on": "2026-12-17",
+      "decided_on": "2026-12-17",
+      "disallowed_paths": [],
+      "drift": null,
+      "robots_sha256": null,
+      "robots_status": "absent"
+    },
+    "api.lever.co": {
+      "changed_on": null,
+      "checked_on": "2026-12-17",
+      "decided_on": "2026-12-17",
+      "disallowed_paths": [],
+      "drift": null,
+      "robots_sha256": "5f781ecf2087cdc16a4b6d183a21c4c486d0b627bdc7df8ecf78ea69b9dbbc5b",
+      "robots_status": "fetched"
+    },
+    "apply.careers.microsoft.com": {
+      "changed_on": null,
+      "checked_on": "2026-12-17",
+      "decided_on": "2026-12-17",
+      "disallowed_paths": [],
+      "drift": null,
+      "robots_sha256": "5afcaf9730532a084fcb92d3bb51a16291e00a8c1c37d078f895aac9e8034e0f",
+      "robots_status": "fetched"
+    },
+    "bnymellon.wd1.myworkdayjobs.com": {
+      "checked_on": "2026-12-17",
+      "decided_on": null,
+      "disallowed_paths": [],
+      "robots_status": "unreachable"
+    },
+    "boards-api.greenhouse.io": {
+      "changed_on": null,
+      "checked_on": "2026-12-17",
+      "decided_on": "2026-12-17",
+      "disallowed_paths": [],
+      "drift": null,
+      "robots_sha256": "0fc542fd8b57ee57cd7516dc26a360a28311de10215310929f820bf535010bba",
+      "robots_status": "fetched"
+    },
+    "capitalone.wd12.myworkdayjobs.com": {
+      "changed_on": null,
+      "checked_on": "2026-12-17",
+      "decided_on": "2026-12-17",
+      "disallowed_paths": [],
+      "drift": null,
+      "robots_sha256": "6fb0b5cd41e61b558aab35774cf7f1964dcaf0c0ed5e87521e7c05c4779a9439",
+      "robots_status": "fetched"
+    },
+    "cisco.wd1.myworkdayjobs.com": {
+      "checked_on": "2026-12-17",
+      "decided_on": null,
+      "disallowed_paths": [],
+      "robots_status": "unreachable"
+    },
+    "crowdstrike.wd5.myworkdayjobs.com": {
+      "changed_on": null,
+      "checked_on": "2026-12-17",
+      "decided_on": "2026-12-17",
+      "disallowed_paths": [],
+      "drift": null,
+      "robots_sha256": "fbb6cad4f29501fafa4636b8e4ac2c00ee332992f53e36216d7506f9d86578f4",
+      "robots_status": "fetched"
+    },
+    "deloitte.wd5.myworkdayjobs.com": {
+      "checked_on": "2026-12-17",
+      "decided_on": null,
+      "disallowed_paths": [],
+      "robots_status": "unreachable"
+    },
+    "explore.jobs.netflix.net": {
+      "changed_on": null,
+      "checked_on": "2026-12-17",
+      "decided_on": "2026-12-17",
+      "disallowed_paths": [],
+      "drift": null,
+      "robots_sha256": "12b964080957930f7b0872fe45d7872de9300369a63c484d8d499b02dda2a2f7",
+      "robots_status": "fetched"
+    },
+    "mastercard.wd1.myworkdayjobs.com": {
+      "checked_on": "2026-12-17",
+      "decided_on": null,
+      "disallowed_paths": [],
+      "robots_status": "unreachable"
+    },
+    "morganstanley.eightfold.ai": {
+      "changed_on": null,
+      "checked_on": "2026-12-17",
+      "decided_on": "2026-12-17",
+      "disallowed_paths": [],
+      "drift": null,
+      "robots_sha256": "5afcaf9730532a084fcb92d3bb51a16291e00a8c1c37d078f895aac9e8034e0f",
+      "robots_status": "fetched"
+    },
+    "nvidia.wd5.myworkdayjobs.com": {
+      "checked_on": "2026-12-17",
+      "decided_on": null,
+      "disallowed_paths": [],
+      "robots_status": "unreachable"
+    },
+    "paloaltonetworks.wd5.myworkdayjobs.com": {
+      "checked_on": "2026-12-17",
+      "decided_on": null,
+      "disallowed_paths": [],
+      "robots_status": "unreachable"
+    },
+    "paypal.wd1.myworkdayjobs.com": {
+      "checked_on": "2026-12-17",
+      "decided_on": null,
+      "disallowed_paths": [],
+      "robots_status": "unreachable"
+    },
+    "salesforce.wd12.myworkdayjobs.com": {
+      "changed_on": null,
+      "checked_on": "2026-12-17",
+      "decided_on": "2026-12-17",
+      "disallowed_paths": [],
+      "drift": null,
+      "robots_sha256": "6eceb0d82ea1bd2327c4c626fe0c59823a0f1ddd628bae7804793d7b8c57bda3",
+      "robots_status": "fetched"
+    },
+    "snapchat.wd1.myworkdayjobs.com": {
+      "checked_on": "2026-12-17",
+      "decided_on": null,
+      "disallowed_paths": [],
+      "robots_status": "unreachable"
+    },
+    "statestreet.wd5.myworkdayjobs.com": {
+      "checked_on": "2026-12-17",
+      "decided_on": null,
+      "disallowed_paths": [],
+      "robots_status": "unreachable"
+    },
+    "target.wd1.myworkdayjobs.com": {
+      "checked_on": "2026-12-17",
+      "decided_on": null,
+      "disallowed_paths": [],
+      "robots_status": "unreachable"
+    },
+    "walmart.wd504.myworkdayjobs.com": {
+      "changed_on": null,
+      "checked_on": "2026-12-17",
+      "decided_on": "2026-12-17",
+      "disallowed_paths": [],
+      "drift": null,
+      "robots_sha256": "862ba0ee70693cab925088cb4583abf9ed31952dd41343ecf4d01de33510dba1",
+      "robots_status": "fetched"
+    },
+    "www.wellsfargojobs.com": {
+      "changed_on": null,
+      "checked_on": "2026-12-17",
+      "decided_on": "2026-12-17",
+      "disallowed_paths": [],
+      "drift": null,
+      "robots_sha256": "850604fcc5a34b22ceade4af13339df5bbc36ee4313d77edf09def0008637de4",
+      "robots_status": "fetched"
+    }
+  },
+  "schema_version": 1,
+  "targets": [
+    {
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": null,
+        "detail": "access.enabled is false: never contacted",
+        "http_status": null,
+        "probe": null,
+        "requests": 0,
+        "skip_reason": "disabled",
+        "status": "skipped"
+      },
+      "company": "Adobe"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 228,
+        "detail": "",
+        "http_status": 200,
+        "probe": "greenhouse.jobs",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "Adyen"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 216,
+        "detail": "",
+        "http_status": 200,
+        "probe": "greenhouse.jobs",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "Affirm"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 177,
+        "detail": "",
+        "http_status": 200,
+        "probe": "greenhouse.jobs",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "Airbnb"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 11,
+        "detail": "",
+        "http_status": 200,
+        "probe": "greenhouse.jobs",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "Airtable"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=manual-only recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": null,
+        "detail": "ats 'portal_unsupported': no request by design (see portals.md / the target's reason)",
+        "http_status": null,
+        "probe": null,
+        "requests": 0,
+        "skip_reason": "no_probe",
+        "status": "skipped"
+      },
+      "company": "Amazon"
+    },
+    {
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": null,
+        "detail": "challenge page / bot wall detected",
+        "http_status": 429,
+        "probe": "workday.cxs",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "rate_limited"
+      },
+      "company": "Amex"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 51,
+        "detail": "",
+        "http_status": 200,
+        "probe": "ashby.board",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "Amplitude"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 2629,
+        "detail": "",
+        "http_status": 200,
+        "probe": "greenhouse.jobs",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "Anduril"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 719,
+        "detail": "",
+        "http_status": 200,
+        "probe": "greenhouse.jobs",
+        "requests": 2,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "Anthropic"
+    },
+    {
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": null,
+        "detail": "ats 'portal_unsupported': no request by design (see portals.md / the target's reason)",
+        "http_status": null,
+        "probe": null,
+        "requests": 0,
+        "skip_reason": "no_probe",
+        "status": "skipped"
+      },
+      "company": "Apple"
+    },
+    {
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 48,
+        "detail": "",
+        "http_status": 200,
+        "probe": "greenhouse.jobs",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "AQR Capital"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 119,
+        "detail": "",
+        "http_status": 200,
+        "probe": "greenhouse.jobs",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "Asana"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": null,
+        "detail": "access.enabled is false: never contacted",
+        "http_status": null,
+        "probe": null,
+        "requests": 0,
+        "skip_reason": "disabled",
+        "status": "skipped"
+      },
+      "company": "Atlassian"
+    },
+    {
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": null,
+        "detail": "access.enabled is false: never contacted",
+        "http_status": null,
+        "probe": null,
+        "requests": 0,
+        "skip_reason": "disabled",
+        "status": "skipped"
+      },
+      "company": "Bank of America"
+    },
+    {
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": null,
+        "detail": "ats 'portal_unsupported': no request by design (see portals.md / the target's reason)",
+        "http_status": null,
+        "probe": null,
+        "requests": 0,
+        "skip_reason": "no_probe",
+        "status": "skipped"
+      },
+      "company": "BlackRock"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 174,
+        "detail": "",
+        "http_status": 200,
+        "probe": "greenhouse.jobs",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "Block (Square)"
+    },
+    {
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": null,
+        "detail": "ats 'portal_unsupported': no request by design (see portals.md / the target's reason)",
+        "http_status": null,
+        "probe": null,
+        "requests": 0,
+        "skip_reason": "no_probe",
+        "status": "skipped"
+      },
+      "company": "Bloomberg"
+    },
+    {
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": null,
+        "detail": "challenge page / bot wall detected",
+        "http_status": 429,
+        "probe": "workday.cxs",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "rate_limited"
+      },
+      "company": "BNY Mellon"
+    },
+    {
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": null,
+        "detail": "access.enabled is false: never contacted",
+        "http_status": null,
+        "probe": null,
+        "requests": 0,
+        "skip_reason": "disabled",
+        "status": "skipped"
+      },
+      "company": "Bosch"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 274,
+        "detail": "",
+        "http_status": 200,
+        "probe": "greenhouse.jobs",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "Brex"
+    },
+    {
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 14,
+        "detail": "",
+        "http_status": 200,
+        "probe": "greenhouse.jobs",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "Bridgewater Associates"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 2,
+        "detail": "",
+        "http_status": 200,
+        "probe": "greenhouse.jobs",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "Calendly"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": null,
+        "detail": "access.enabled is false: never contacted",
+        "http_status": null,
+        "probe": null,
+        "requests": 0,
+        "skip_reason": "disabled",
+        "status": "skipped"
+      },
+      "company": "Calm"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": null,
+        "detail": "access.enabled is false: never contacted",
+        "http_status": null,
+        "probe": null,
+        "requests": 0,
+        "skip_reason": "disabled",
+        "status": "skipped"
+      },
+      "company": "Canva"
+    },
+    {
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 2080,
+        "detail": "",
+        "http_status": 200,
+        "probe": "workday.cxs",
+        "requests": 2,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "Capital One"
+    },
+    {
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": null,
+        "detail": "access.enabled is false: never contacted",
+        "http_status": null,
+        "probe": null,
+        "requests": 0,
+        "skip_reason": "disabled",
+        "status": "skipped"
+      },
+      "company": "Charles Schwab"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 155,
+        "detail": "",
+        "http_status": 200,
+        "probe": "ashby.board",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "Checkout.com"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 77,
+        "detail": "",
+        "http_status": 200,
+        "probe": "greenhouse.jobs",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "Chime"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 19,
+        "detail": "",
+        "http_status": 200,
+        "probe": "greenhouse.jobs",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "CircleCI"
+    },
+    {
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": null,
+        "detail": "challenge page / bot wall detected",
+        "http_status": 429,
+        "probe": "workday.cxs",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "rate_limited"
+      },
+      "company": "Cisco"
+    },
+    {
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": null,
+        "detail": "ats 'portal_unsupported': no request by design (see portals.md / the target's reason)",
+        "http_status": null,
+        "probe": null,
+        "requests": 0,
+        "skip_reason": "no_probe",
+        "status": "skipped"
+      },
+      "company": "Citadel"
+    },
+    {
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": null,
+        "detail": "ats 'portal_unsupported': no request by design (see portals.md / the target's reason)",
+        "http_status": null,
+        "probe": null,
+        "requests": 0,
+        "skip_reason": "no_probe",
+        "status": "skipped"
+      },
+      "company": "Citadel Securities"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=manual-only recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": null,
+        "detail": "ats 'portal_unsupported': no request by design (see portals.md / the target's reason)",
+        "http_status": null,
+        "probe": null,
+        "requests": 0,
+        "skip_reason": "no_probe",
+        "status": "skipped"
+      },
+      "company": "Citi"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 207,
+        "detail": "",
+        "http_status": 200,
+        "probe": "ashby.board",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "ClickHouse"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": null,
+        "detail": "access.enabled is false: never contacted",
+        "http_status": null,
+        "probe": null,
+        "requests": 0,
+        "skip_reason": "disabled",
+        "status": "skipped"
+      },
+      "company": "ClickUp"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 555,
+        "detail": "",
+        "http_status": 200,
+        "probe": "greenhouse.jobs",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "Cloudflare"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 7,
+        "detail": "",
+        "http_status": 200,
+        "probe": "greenhouse.jobs",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "Cockroach Labs"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 127,
+        "detail": "",
+        "http_status": 200,
+        "probe": "ashby.board",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "Cohere"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 225,
+        "detail": "",
+        "http_status": 200,
+        "probe": "greenhouse.jobs",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "Coinbase"
+    },
+    {
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": null,
+        "detail": "ats 'portal_unsupported': no request by design (see portals.md / the target's reason)",
+        "http_status": null,
+        "probe": null,
+        "requests": 0,
+        "skip_reason": "no_probe",
+        "status": "skipped"
+      },
+      "company": "Confluent"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 329,
+        "detail": "",
+        "http_status": 200,
+        "probe": "greenhouse.jobs",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "CoreWeave"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 67,
+        "detail": "",
+        "http_status": 200,
+        "probe": "ashby.board",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "Cribl"
+    },
+    {
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 474,
+        "detail": "",
+        "http_status": 200,
+        "probe": "workday.cxs",
+        "requests": 2,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "CrowdStrike"
+    },
+    {
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": null,
+        "detail": "ats 'portal_unsupported': no request by design (see portals.md / the target's reason)",
+        "http_status": null,
+        "probe": null,
+        "requests": 0,
+        "skip_reason": "no_probe",
+        "status": "skipped"
+      },
+      "company": "D.E. Shaw"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 0,
+        "detail": "",
+        "http_status": 200,
+        "probe": "greenhouse.jobs",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "empty"
+      },
+      "company": "Dagster"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 775,
+        "detail": "",
+        "http_status": 200,
+        "probe": "greenhouse.jobs",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "Databricks"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 403,
+        "detail": "",
+        "http_status": 200,
+        "probe": "greenhouse.jobs",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "Datadog"
+    },
+    {
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": null,
+        "detail": "triage probe 2026-12-17: Greenhouse API HTTP 404; recorded as a gap",
+        "http_status": null,
+        "probe": null,
+        "requests": 0,
+        "skip_reason": "no_probe",
+        "status": "skipped"
+      },
+      "company": "dbt Labs"
+    },
+    {
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": null,
+        "detail": "challenge page / bot wall detected",
+        "http_status": 429,
+        "probe": "workday.cxs",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "rate_limited"
+      },
+      "company": "Deloitte"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 25,
+        "detail": "",
+        "http_status": 200,
+        "probe": "greenhouse.jobs",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "Discord"
+    },
+    {
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": null,
+        "detail": "access.enabled is false: never contacted",
+        "http_status": null,
+        "probe": null,
+        "requests": 0,
+        "skip_reason": "disabled",
+        "status": "skipped"
+      },
+      "company": "Disney"
+    },
+    {
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 402,
+        "detail": "",
+        "http_status": 200,
+        "probe": "greenhouse.jobs",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "DoorDash"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 83,
+        "detail": "",
+        "http_status": 200,
+        "probe": "greenhouse.jobs",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "Dropbox"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 309,
+        "detail": "",
+        "http_status": 200,
+        "probe": "greenhouse.jobs",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "Elastic"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 70,
+        "detail": "",
+        "http_status": 200,
+        "probe": "greenhouse.jobs",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "Faire"
+    },
+    {
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": null,
+        "detail": "ats 'portal_unsupported': no request by design (see portals.md / the target's reason)",
+        "http_status": null,
+        "probe": null,
+        "requests": 0,
+        "skip_reason": "no_probe",
+        "status": "skipped"
+      },
+      "company": "Fidelity"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 155,
+        "detail": "",
+        "http_status": 200,
+        "probe": "greenhouse.jobs",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "Figma"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 172,
+        "detail": "",
+        "http_status": 200,
+        "probe": "greenhouse.jobs",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "Fivetran"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 229,
+        "detail": "",
+        "http_status": 200,
+        "probe": "greenhouse.jobs",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "Flexport"
+    },
+    {
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 39,
+        "detail": "",
+        "http_status": 200,
+        "probe": "greenhouse.jobs",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "Flow Traders"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 240,
+        "detail": "",
+        "http_status": 200,
+        "probe": "greenhouse.jobs",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "GitLab"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=manual-only recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": null,
+        "detail": "ats 'portal_unsupported': no request by design (see portals.md / the target's reason)",
+        "http_status": null,
+        "probe": null,
+        "requests": 0,
+        "skip_reason": "no_probe",
+        "status": "skipped"
+      },
+      "company": "Goldman Sachs"
+    },
+    {
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": null,
+        "detail": "ats 'portal_unsupported': no request by design (see portals.md / the target's reason)",
+        "http_status": null,
+        "probe": null,
+        "requests": 0,
+        "skip_reason": "no_probe",
+        "status": "skipped"
+      },
+      "company": "Google"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 119,
+        "detail": "",
+        "http_status": 200,
+        "probe": "greenhouse.jobs",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "Grafana Labs"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 68,
+        "detail": "",
+        "http_status": 200,
+        "probe": "ashby.board",
+        "requests": 2,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "Grammarly"
+    },
+    {
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": null,
+        "detail": "access.enabled is false: never contacted",
+        "http_status": null,
+        "probe": null,
+        "requests": 0,
+        "skip_reason": "disabled",
+        "status": "skipped"
+      },
+      "company": "Great Expectations"
+    },
+    {
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": null,
+        "detail": "ats 'portal_unsupported': no request by design (see portals.md / the target's reason)",
+        "http_status": null,
+        "probe": null,
+        "requests": 0,
+        "skip_reason": "no_probe",
+        "status": "skipped"
+      },
+      "company": "Grubhub"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 89,
+        "detail": "",
+        "http_status": 200,
+        "probe": "greenhouse.jobs",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "Gusto"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 74,
+        "detail": "",
+        "http_status": 200,
+        "probe": "ashby.board",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "Handshake"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": null,
+        "detail": "access.enabled is false: never contacted",
+        "http_status": null,
+        "probe": null,
+        "requests": 0,
+        "skip_reason": "disabled",
+        "status": "skipped"
+      },
+      "company": "HashiCorp"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 41,
+        "detail": "",
+        "http_status": 200,
+        "probe": "ashby.board",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "Hex"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 35,
+        "detail": "",
+        "http_status": 200,
+        "probe": "greenhouse.jobs",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "HubSpot"
+    },
+    {
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 81,
+        "detail": "",
+        "http_status": 200,
+        "probe": "greenhouse.jobs",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "Hudson River Trading"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": null,
+        "detail": "access.enabled is false: never contacted",
+        "http_status": null,
+        "probe": null,
+        "requests": 0,
+        "skip_reason": "disabled",
+        "status": "skipped"
+      },
+      "company": "Hugging Face"
+    },
+    {
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 137,
+        "detail": "",
+        "http_status": 200,
+        "probe": "greenhouse.jobs",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "IMC Trading"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 101,
+        "detail": "",
+        "http_status": 200,
+        "probe": "greenhouse.jobs",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "Instacart"
+    },
+    {
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 217,
+        "detail": "",
+        "http_status": 200,
+        "probe": "greenhouse.jobs",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "Jane Street"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=manual-only recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": null,
+        "detail": "ats 'portal_unsupported': no request by design (see portals.md / the target's reason)",
+        "http_status": null,
+        "probe": null,
+        "requests": 0,
+        "skip_reason": "no_probe",
+        "status": "skipped"
+      },
+      "company": "JP Morgan Chase"
+    },
+    {
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 58,
+        "detail": "",
+        "http_status": 200,
+        "probe": "greenhouse.jobs",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "Jump Trading"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": null,
+        "detail": "access.enabled is false: never contacted",
+        "http_status": null,
+        "probe": null,
+        "requests": 0,
+        "skip_reason": "disabled",
+        "status": "skipped"
+      },
+      "company": "Klarna"
+    },
+    {
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": null,
+        "detail": "access.enabled is false: never contacted",
+        "http_status": null,
+        "probe": null,
+        "requests": 0,
+        "skip_reason": "disabled",
+        "status": "skipped"
+      },
+      "company": "KPMG"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 31,
+        "detail": "",
+        "http_status": 200,
+        "probe": "greenhouse.jobs",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "LaunchDarkly"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 32,
+        "detail": "",
+        "http_status": 200,
+        "probe": "ashby.board",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "Linear"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": null,
+        "detail": "access.enabled is false: never contacted",
+        "http_status": null,
+        "probe": null,
+        "requests": 0,
+        "skip_reason": "disabled",
+        "status": "skipped"
+      },
+      "company": "Loom"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 144,
+        "detail": "",
+        "http_status": 200,
+        "probe": "greenhouse.jobs",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "Lyft"
+    },
+    {
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": null,
+        "detail": "challenge page / bot wall detected",
+        "http_status": 429,
+        "probe": "workday.cxs",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "rate_limited"
+      },
+      "company": "Mastercard"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 5,
+        "detail": "",
+        "http_status": 200,
+        "probe": "ashby.board",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "Materialize"
+    },
+    {
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": null,
+        "detail": "access.enabled is false: never contacted",
+        "http_status": null,
+        "probe": null,
+        "requests": 0,
+        "skip_reason": "disabled",
+        "status": "skipped"
+      },
+      "company": "McDonald's"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=manual-only recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": null,
+        "detail": "ats 'portal_unsupported': no request by design (see portals.md / the target's reason)",
+        "http_status": null,
+        "probe": null,
+        "requests": 0,
+        "skip_reason": "no_probe",
+        "status": "skipped"
+      },
+      "company": "Meta"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=no_prohibition_found recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": null,
+        "detail": "HTTP 429",
+        "http_status": 429,
+        "probe": "eightfold.pcsx",
+        "requests": 2,
+        "skip_reason": null,
+        "status": "rate_limited"
+      },
+      "company": "Microsoft"
+    },
+    {
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": null,
+        "detail": "ats 'portal_unsupported': no request by design (see portals.md / the target's reason)",
+        "http_status": null,
+        "probe": null,
+        "requests": 0,
+        "skip_reason": "no_probe",
+        "status": "skipped"
+      },
+      "company": "Millennium Management"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 10,
+        "detail": "",
+        "http_status": 200,
+        "probe": "greenhouse.jobs",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "Miro"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 295,
+        "detail": "",
+        "http_status": 200,
+        "probe": "ashby.board",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "Mistral AI"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 450,
+        "detail": "",
+        "http_status": 200,
+        "probe": "greenhouse.jobs",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "MongoDB"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=no_prohibition_found recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 110,
+        "detail": "",
+        "http_status": 200,
+        "probe": "eightfold.pcsx",
+        "requests": 2,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "Morgan Stanley"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 7,
+        "detail": "",
+        "http_status": 200,
+        "probe": "ashby.board",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "MotherDuck"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": null,
+        "detail": "access.enabled is false: never contacted",
+        "http_status": null,
+        "probe": null,
+        "requests": 0,
+        "skip_reason": "disabled",
+        "status": "skipped"
+      },
+      "company": "Navan"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": null,
+        "detail": "access.enabled is false: never contacted",
+        "http_status": null,
+        "probe": null,
+        "requests": 0,
+        "skip_reason": "disabled",
+        "status": "skipped"
+      },
+      "company": "Neon"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=no_prohibition_found recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": null,
+        "detail": "HTTP 429",
+        "http_status": 429,
+        "probe": "eightfold.apply_v2",
+        "requests": 2,
+        "skip_reason": null,
+        "status": "rate_limited"
+      },
+      "company": "Netflix"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 171,
+        "detail": "",
+        "http_status": 200,
+        "probe": "ashby.board",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "Notion"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": null,
+        "detail": "access.enabled is false: never contacted",
+        "http_status": null,
+        "probe": null,
+        "requests": 0,
+        "skip_reason": "disabled",
+        "status": "skipped"
+      },
+      "company": "Nutanix"
+    },
+    {
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": null,
+        "detail": "challenge page / bot wall detected",
+        "http_status": 429,
+        "probe": "workday.cxs",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "rate_limited"
+      },
+      "company": "NVIDIA"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 336,
+        "detail": "",
+        "http_status": 200,
+        "probe": "greenhouse.jobs",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "Okta"
+    },
+    {
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 895,
+        "detail": "",
+        "http_status": 200,
+        "probe": "ashby.board",
+        "requests": 2,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "OpenAI"
+    },
+    {
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": null,
+        "detail": "triage probe 2026-12-17: Greenhouse API 200 with 0 postings; recorded as a gap",
+        "http_status": null,
+        "probe": null,
+        "requests": 0,
+        "skip_reason": "no_probe",
+        "status": "skipped"
+      },
+      "company": "Optiver"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 52,
+        "detail": "",
+        "http_status": 200,
+        "probe": "greenhouse.jobs",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "Pagerduty"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 100,
+        "detail": "count capped at 100",
+        "http_status": 200,
+        "probe": "lever.postings",
+        "requests": 2,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "Palantir"
+    },
+    {
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": null,
+        "detail": "challenge page / bot wall detected",
+        "http_status": 429,
+        "probe": "workday.cxs",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "rate_limited"
+      },
+      "company": "Palo Alto Networks"
+    },
+    {
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": null,
+        "detail": "challenge page / bot wall detected",
+        "http_status": 429,
+        "probe": "workday.cxs",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "rate_limited"
+      },
+      "company": "PayPal"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 146,
+        "detail": "",
+        "http_status": 200,
+        "probe": "ashby.board",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "Perplexity"
+    },
+    {
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": null,
+        "detail": "access.enabled is false: never contacted",
+        "http_status": null,
+        "probe": null,
+        "requests": 0,
+        "skip_reason": "disabled",
+        "status": "skipped"
+      },
+      "company": "PIMCO"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 132,
+        "detail": "",
+        "http_status": 200,
+        "probe": "greenhouse.jobs",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "Pinterest"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 133,
+        "detail": "",
+        "http_status": 200,
+        "probe": "ashby.board",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "Plaid"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 4,
+        "detail": "",
+        "http_status": 200,
+        "probe": "greenhouse.jobs",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "PlanetScale"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 199,
+        "detail": "",
+        "http_status": 200,
+        "probe": "greenhouse.jobs",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "Point72"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 10,
+        "detail": "",
+        "http_status": 200,
+        "probe": "ashby.board",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "PostHog"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 4,
+        "detail": "",
+        "http_status": 200,
+        "probe": "ashby.board",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "Prefect"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 470,
+        "detail": "",
+        "http_status": 200,
+        "probe": "greenhouse.jobs",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "Pure Storage"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 7,
+        "detail": "",
+        "http_status": 200,
+        "probe": "ashby.board",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "Railway"
+    },
+    {
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 185,
+        "detail": "",
+        "http_status": 200,
+        "probe": "ashby.board",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "Ramp"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 180,
+        "detail": "",
+        "http_status": 200,
+        "probe": "greenhouse.jobs",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "Reddit"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 7,
+        "detail": "",
+        "http_status": 200,
+        "probe": "ashby.board",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "Resend"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": null,
+        "detail": "access.enabled is false: never contacted",
+        "http_status": null,
+        "probe": null,
+        "requests": 0,
+        "skip_reason": "disabled",
+        "status": "skipped"
+      },
+      "company": "Retool"
+    },
+    {
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": null,
+        "detail": "ats 'portal_unsupported': no request by design (see portals.md / the target's reason)",
+        "http_status": null,
+        "probe": null,
+        "requests": 0,
+        "skip_reason": "no_probe",
+        "status": "skipped"
+      },
+      "company": "Rippling"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 212,
+        "detail": "",
+        "http_status": 200,
+        "probe": "greenhouse.jobs",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "Robinhood"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 236,
+        "detail": "",
+        "http_status": 200,
+        "probe": "greenhouse.jobs",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "Rubrik"
+    },
+    {
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 1434,
+        "detail": "",
+        "http_status": 200,
+        "probe": "workday.cxs",
+        "requests": 2,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "Salesforce"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 303,
+        "detail": "",
+        "http_status": 200,
+        "probe": "greenhouse.jobs",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "Samsara"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 161,
+        "detail": "",
+        "http_status": 200,
+        "probe": "greenhouse.jobs",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "Scale AI"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 169,
+        "detail": "",
+        "http_status": 200,
+        "probe": "greenhouse.jobs",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "SentinelOne"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=manual-only recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": null,
+        "detail": "ats 'portal_unsupported': no request by design (see portals.md / the target's reason)",
+        "http_status": null,
+        "probe": null,
+        "requests": 0,
+        "skip_reason": "no_probe",
+        "status": "skipped"
+      },
+      "company": "SIG"
+    },
+    {
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": null,
+        "detail": "challenge page / bot wall detected",
+        "http_status": 429,
+        "probe": "workday.cxs",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "rate_limited"
+      },
+      "company": "Snap"
+    },
+    {
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": null,
+        "detail": "ats 'portal_unsupported': no request by design (see portals.md / the target's reason)",
+        "http_status": null,
+        "probe": null,
+        "requests": 0,
+        "skip_reason": "no_probe",
+        "status": "skipped"
+      },
+      "company": "Snowflake"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 0,
+        "detail": "",
+        "http_status": 200,
+        "probe": "lever.postings",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "empty"
+      },
+      "company": "Spotify"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 31,
+        "detail": "",
+        "http_status": 200,
+        "probe": "greenhouse.jobs",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "Starburst"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 3,
+        "detail": "",
+        "http_status": 200,
+        "probe": "greenhouse.jobs",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "StarTree"
+    },
+    {
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": null,
+        "detail": "challenge page / bot wall detected",
+        "http_status": 429,
+        "probe": "workday.cxs",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "rate_limited"
+      },
+      "company": "State Street"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 740,
+        "detail": "",
+        "http_status": 200,
+        "probe": "greenhouse.jobs",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "Stripe"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 81,
+        "detail": "",
+        "http_status": 200,
+        "probe": "ashby.board",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "Supabase"
+    },
+    {
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": null,
+        "detail": "challenge page / bot wall detected",
+        "http_status": 429,
+        "probe": "workday.cxs",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "rate_limited"
+      },
+      "company": "Target"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 101,
+        "detail": "",
+        "http_status": 200,
+        "probe": "ashby.board",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "Temporal"
+    },
+    {
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": null,
+        "detail": "ats 'portal_unsupported': no request by design (see portals.md / the target's reason)",
+        "http_status": null,
+        "probe": null,
+        "requests": 0,
+        "skip_reason": "no_probe",
+        "status": "skipped"
+      },
+      "company": "Tesla"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 1,
+        "detail": "",
+        "http_status": 200,
+        "probe": "lever.postings",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "Tinybird"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 302,
+        "detail": "",
+        "http_status": 200,
+        "probe": "greenhouse.jobs",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "Toast"
+    },
+    {
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": null,
+        "detail": "ats 'portal_unsupported': no request by design (see portals.md / the target's reason)",
+        "http_status": null,
+        "probe": null,
+        "requests": 0,
+        "skip_reason": "no_probe",
+        "status": "skipped"
+      },
+      "company": "Tower Research Capital"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 105,
+        "detail": "",
+        "http_status": 200,
+        "probe": "greenhouse.jobs",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "Twilio"
+    },
+    {
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": null,
+        "detail": "ats 'portal_unsupported': no request by design (see portals.md / the target's reason)",
+        "http_status": null,
+        "probe": null,
+        "requests": 0,
+        "skip_reason": "no_probe",
+        "status": "skipped"
+      },
+      "company": "Two Sigma"
+    },
+    {
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": null,
+        "detail": "ats 'portal_unsupported': no request by design (see portals.md / the target's reason)",
+        "http_status": null,
+        "probe": null,
+        "requests": 0,
+        "skip_reason": "no_probe",
+        "status": "skipped"
+      },
+      "company": "Uber"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 39,
+        "detail": "",
+        "http_status": 200,
+        "probe": "ashby.board",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "Vanta"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 78,
+        "detail": "",
+        "http_status": 200,
+        "probe": "greenhouse.jobs",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "Vercel"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 360,
+        "detail": "",
+        "http_status": 200,
+        "probe": "greenhouse.jobs",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "Verkada"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 39,
+        "detail": "",
+        "http_status": 200,
+        "probe": "greenhouse.jobs",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "Virtu Financial"
+    },
+    {
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": null,
+        "detail": "access.enabled is false: never contacted",
+        "http_status": null,
+        "probe": null,
+        "requests": 0,
+        "skip_reason": "disabled",
+        "status": "skipped"
+      },
+      "company": "Visa"
+    },
+    {
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 2000,
+        "detail": "",
+        "http_status": 200,
+        "probe": "workday.cxs",
+        "requests": 2,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "Walmart"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 0,
+        "detail": "",
+        "http_status": 200,
+        "probe": "greenhouse.jobs",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "empty"
+      },
+      "company": "Webflow"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": null,
+        "detail": "access.enabled is false: never contacted",
+        "http_status": null,
+        "probe": null,
+        "requests": 0,
+        "skip_reason": "disabled",
+        "status": "skipped"
+      },
+      "company": "Weights & Biases"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=no_prohibition_found recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 1474,
+        "detail": "",
+        "http_status": 200,
+        "probe": "sitemap.xml",
+        "requests": 2,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "Wells Fargo"
+    },
+    {
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 84,
+        "detail": "",
+        "http_status": 200,
+        "probe": "greenhouse.jobs",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "Wiz"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 3,
+        "detail": "",
+        "http_status": 200,
+        "probe": "ashby.board",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "Zapier"
+    },
+    {
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": null,
+        "detail": "access.enabled is false: never contacted",
+        "http_status": null,
+        "probe": null,
+        "requests": 0,
+        "skip_reason": "disabled",
+        "status": "skipped"
+      },
+      "company": "Zendesk"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": null,
+        "detail": "access.enabled is false: never contacted",
+        "http_status": null,
+        "probe": null,
+        "requests": 0,
+        "skip_reason": "disabled",
+        "status": "skipped"
+      },
+      "company": "Zoom"
+    },
+    {
+      "_compliance": {
+        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
+        "tos_reviewed_on": "2026-12-16"
+      },
+      "_verified": {
+        "checked_on": "2026-12-17",
+        "count": 343,
+        "detail": "",
+        "http_status": 200,
+        "probe": "greenhouse.jobs",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
+      },
+      "company": "Zscaler"
+    }
+  ]
+}

@@ -132,9 +132,12 @@ def test_no_probe_for_playwright_and_missing_params():
     assert rules.build_probe(Target("A", "workday", params={"slug": "x"})) is None
 
 
-def test_slug_is_url_quoted():
+def test_slug_is_url_quoted_but_an_already_encoded_slug_is_not_double_encoded():
     p = rules.build_probe(gh("A", "a/b?c"))
     assert p.url == "https://boards-api.greenhouse.io/v1/boards/a%2Fb%3Fc/jobs"
+    # a real target config stores 'Superhuman%20Platform%20Inc' already encoded (the collector uses it as is)
+    q = rules.build_probe(Target("A", "ashby", params={"slug": "Superhuman%20Platform%20Inc"}))
+    assert q.url.endswith("/job-board/Superhuman%20Platform%20Inc")
 
 
 # --------------------------------------------------------------------------- verify(): budget, politeness

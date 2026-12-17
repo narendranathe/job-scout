@@ -199,6 +199,7 @@ def global_alarms(latest: Optional[Mapping], now: datetime, env: Mapping[str, st
             out.append(Alarm(f"import_error:{mod}", "import_error", "critical",
                              f"collector/stage module failed to import: {mod}", _clip(e.get("error"))))
     flags = cov.get("flags", {}) or {}
+    out.extend(compliance_alarms(flags.get("compliance")))
     if flags.get("candidate_is_example"):
         out.append(Alarm("candidate_is_example", "candidate_is_example", "warning",
                          "sweep ran with the placeholder candidate profile: scores and knockouts are not meaningful",
@@ -209,6 +210,33 @@ def global_alarms(latest: Optional[Mapping], now: datetime, env: Mapping[str, st
             continue
         out.append(Alarm(f"degraded:{component}", "degraded", "warning",
                          f"degraded component: {component}", _clip(entry)))
+    return out
+
+
+def compliance_alarms(block: Optional[Mapping]) -> list[Alarm]:
+    """Alarms from ``flags.compliance`` of the latest run (PRD #160); level alarms, recomputed every run."""
+    out: list[Alarm] = []
+    block = block or {}
+    for d in block.get("robots_drift") or []:
+        host = d.get("host")
+        names = ", ".join(d.get("companies") or [])
+        out.append(Alarm(
+            f"robots_drift:{host}", "robots_drift", "critical",
+            f"robots.txt on {host} now disallows a collected path ({len(d.get('companies') or [])} target(s))",
+            _clip(f"paths: {', '.join(d.get('paths') or [])}; targets: {names}. The polite client already refuses "
+                  "these paths; re-review the host's terms, then disable the targets or accept the new robots.txt"),
+            context={"host": host}))
+    stale = block.get("tos_review_stale")
+    if stale:
+        out.append(Alarm("tos_review_stale", "tos_review_stale", "warning",
+                         f"{stale.get('count')} target(s) have a ToS review older than "
+                         f"{coverage_rules.TOS_STALE_AFTER_DAYS} days",
+                         _clip(", ".join(stale.get("companies") or []))))
+    vs = block.get("verification_stale")
+    if vs:
+        out.append(Alarm("verification_stale", "verification_stale", "info",
+                         f"{vs.get('count')} target(s) not verified live in the last {coverage_rules.STALE_AFTER_DAYS} days",
+                         f"oldest result {vs.get('oldest_checked_on')}; run 'python -m direct verify-targets --budget N'"))
     return out
 
 
