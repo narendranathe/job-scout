@@ -252,10 +252,18 @@ def candidate_from_dict(data: dict, source: str = "<dict>", is_example: bool = F
 def load_candidate(path: Union[str, os.PathLike, None] = None) -> Candidate:
     """Load the candidate profile.
 
-    Resolution: explicit ``path`` (must exist) -> ``$DIRECT_CANDIDATE_PATH`` ->
-    ``backend/direct/candidate.local.json`` -> tracked ``candidate.example.json``
-    (``is_example=True``).  An env/local path that does not exist falls through
-    to the example file; ``is_example`` then shows up in run coverage flags.
+    Resolution order (first hit wins):
+
+    1. an explicit ``path`` (must exist);
+    2. ``$DIRECT_CANDIDATE_PATH``, when that file exists;
+    3. ``$DIRECT_CANDIDATE_JSON_B64``, the profile as base64 JSON from a CI secret
+       (blank counts as unset; a value that does not decode or validate raises
+       ``ConfigError`` instead of silently falling back; see ``direct.safe.secret_profile``);
+    4. ``backend/direct/candidate.local.json``;
+    5. the tracked ``candidate.example.json`` (``is_example=True``).
+
+    An env/local path that does not exist falls through to the next entry;
+    ``is_example`` then shows up in run coverage flags.
     """
     if path is not None:
         chosen = Path(path)
@@ -263,9 +271,15 @@ def load_candidate(path: Union[str, os.PathLike, None] = None) -> Candidate:
             raise ConfigError(f"candidate file not found: {chosen}")
         return _load_file(chosen, is_example=False)
     env = os.environ.get(CANDIDATE_ENV_VAR)
-    for candidate_path in (Path(env) if env else None, LOCAL_CANDIDATE_PATH):
-        if candidate_path is not None and candidate_path.is_file():
-            return _load_file(candidate_path, is_example=False)
+    if env and Path(env).is_file():
+        return _load_file(Path(env), is_example=False)
+    from direct.safe.secret_profile import candidate_from_secret
+
+    from_secret = candidate_from_secret()
+    if from_secret is not None:
+        return from_secret
+    if LOCAL_CANDIDATE_PATH.is_file():
+        return _load_file(LOCAL_CANDIDATE_PATH, is_example=False)
     if env:
         log.warning("%s points to a missing file; falling back to the example profile", CANDIDATE_ENV_VAR)
     return _load_file(EXAMPLE_CANDIDATE_PATH, is_example=True)
