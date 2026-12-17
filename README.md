@@ -1,5 +1,9 @@
 # JobScout
 
+[![CI status](https://github.com/narendranathe/job-scout/actions/workflows/scrape-and-deploy.yml/badge.svg)](https://github.com/narendranathe/job-scout/actions/workflows/scrape-and-deploy.yml)
+
+**[View the live dashboard](https://narendranathe.github.io/job-scout/)**
+
 I built JobScout to bring job listings from six different applicant tracking systems into one searchable view. The hard part is keeping the data meaningful when each source can change its format or fail on its own.
 
 [Case study](https://narendranathe.github.io/jobscout.html) · [Ingestion loop](backend/core/scrape_orchestrator.py) · [Parser tests](backend/tests/test_utils.py) · [Run locally](#run-it)
