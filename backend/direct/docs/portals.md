@@ -223,3 +223,72 @@ not retried by another route.
    after a verified request.
 3. Not collectable: `ats = "portal_unsupported"`, `params.status` `restricted`
    or `unsupported`, a reason and the careers search URL.
+
+## 5. ATS vendors, second pass (2026-12-17, PRD #160 slice 5)
+
+Decision first, code second: each vendor below got a dated robots.txt and terms check
+*before* any collector would have been written. **Outcome: five documented decisions, zero
+new collectors.** No vendor offers a compliant public endpoint that a generic, tenant-neutral
+collector could use; the one generic route that exists (`sitemap_jsonld`, section 1.5) stays
+available per tenant after a human reviews that employer's terms. Robots.txt files were read
+through `PoliteClient` (honest user agent, no cookies); terms pages were read with the page
+reader or taken from search snippets and are labelled as such. "Not verified" means exactly that.
+
+| Date | ATS type | Status | Collector | Robots.txt evidence (fetched 2026-12-17) | Terms evidence |
+|------|----------|--------|-----------|-------------------------------------------|----------------|
+| 2026-12-17 | Taleo | unsupported | none | `tbe.taleo.net/robots.txt` HTTP 404 (no rules). A customer tenant (`usf.taleo.net`) could not be reached through the container's network proxy (HTTP 502 at the proxy), so no tenant robots.txt was read | Oracle website terms, https://www.oracle.com/legal/terms/ (403 to the page reader today; wording from the 2026-12-16 search-snippet record in 1.2): robots, spiders and scrapers barred without written permission |
+| 2026-12-17 | iCIMS | manual-only | none | `careers-sig.icims.com/robots.txt` HTTP 200: `User-agent: *` / `Disallow: /` | iCIMS Terms of Use, https://www.icims.com/legal/terms-of-use/ (read; modified 2024-04-01; covers icims.com and subdomains): prohibits using "any robot, spider or other automatic device, process, or means to access the Website for any purpose" |
+| 2026-12-17 | SuccessFactors | unsupported (no tenant-neutral feed) | none | `jobs.sap.com/robots.txt` HTTP 200: `User-Agent: *` / `Allow: /` and `Disallow:` for the `search`, `keyword`, `query`, `q` and `mylocation` query parameters; `Sitemap: https://jobs.sap.com/sitemap.xml`. `career5.successfactors.com` not reachable (proxy 502) | SAP website terms, https://www.sap.com/about/legal/terms-of-use.html (403 to the page reader; from search snippets only): the version dated 2026-02-26 limits crawling to authorised search engines that follow robots.txt, and some versions bar automated data extraction. Not verified against the full text |
+| 2026-12-17 | Phenom | unsupported | none | `careers.snowflake.com/robots.txt` HTTP 200: `User-agent: *` with `Disallow` for `*/apply`, `*/jobcart`, `*/chatbot`, `*/px-widgets` and similar widget paths; `Sitemap: https://careers.snowflake.com/us/en/sitemap.xml` | Phenom terms, https://www.phenom.com/terms--conditions (the page reader got 404 for the older URL and search returned only a truncated snippet): the prohibited-use clause could not be read. Not verified |
+| 2026-12-17 | Radancy / TalentBrew | manual-only for the vendor search endpoint | none | `careers.blackrock.com/robots.txt` HTTP 200: `User-agent: *` / `Disallow:/search-jobs/` (the same rule as Citi, section 1.5) | No Radancy website terms found: searching radancy.com (https://www.radancy.com/) surfaced only its B2B software terms, with no scraping clause seen; the old `/terms-of-use/` URL is 404. Tenant terms differ: Citigroup's (https://www.citigroup.com/global/terms, section 2.2) prohibit data scraping; BlackRock's were not read |
+
+### 5.1 Taleo
+
+Career sections are per-tenant (`<client>.taleo.net/careersection/<code>/jobsearch.ftl`,
+Oracle's documented URL form); the search is a script-driven call that depends on state
+created by the landing page, and the client keeps no cookies (R2). The only robots.txt
+that could be read was the vendor's `tbe.taleo.net` (404). Decision: **unsupported**, no
+collector. A tenant that publishes a sitemap with JSON-LD can use `sitemap_jsonld` after
+review.
+
+### 5.2 iCIMS
+
+Tenant `careers-sig.icims.com` (SIG, a former Playwright target) forbids every path for
+every agent, and iCIMS' own terms bar robots and spiders on its website (they do not
+mention customer career sites explicitly). Decision: **manual-only**; SIG is a
+`portal_unsupported` target with status `restricted`. No other iCIMS tenant is in the
+employer list.
+
+### 5.3 SuccessFactors
+
+`jobs.sap.com` (SAP's own SuccessFactors career site) allows `/` except search-parameter
+URLs and publishes a sitemap, so a sitemap route is technically readable there; but it is
+SAP-the-employer whose website terms limit crawling, and SuccessFactors tenants differ in
+host, template and robots. Decision: **unsupported** for a vendor collector; no SAP target
+is defined.
+
+### 5.4 Phenom
+
+Phenom tenants (`careers.snowflake.com`) allow job pages and the sitemap but disallow
+application and widget paths; the search itself runs through a widget API whose
+parameters come from the page (not verified, no request made), which is the kind of value
+R2 does not let us scrape out of a page session. Decision: **unsupported**, no collector;
+Snowflake is a `portal_unsupported` gap. Its sitemap route needs a human review of
+Snowflake's own terms first.
+
+### 5.5 Radancy / TalentBrew
+
+The vendor search path `/search-jobs/` is disallowed by robots.txt on the two tenants
+checked (Citi 2026-12-16, BlackRock 2026-12-17). Decision: **manual-only** for the vendor
+endpoint, no collector. BlackRock is a `portal_unsupported` gap; the sitemap route needs a
+human review of BlackRock's terms first.
+
+### 5.6 Live-request log (PRD #160, budget 150)
+
+137 transport calls were made through `PoliteClient` in total (robots.txt fetches and the
+two proxy-refused attempts included): 9 for this section and the first probe (two
+greenhouse requests, then robots.txt of seven vendor hosts), 107 for the first
+verification pass over every non-Workday target, 2 to re-check one target after a probe bug
+(an already percent-encoded slug was encoded twice), and 19 for Workday tenants. Details
+and findings: "Coverage breadth and rot-proofing" in `docs/direct-sourcing.md`.
+

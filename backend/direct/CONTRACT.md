@@ -153,10 +153,12 @@ the holder is the same `agent`; or the holder's `claimed_at` is **older than
 
 * `VERDICTS = PASS, MAYBE, LOW, KNOCKOUT, UNSCORED`
 * `STATUSES = new, digested, claimed, awaiting_approval, applied, skipped, closed`
-* `COVERAGE_STATUSES = ok, empty, not_found, blocked, rate_limited,
+* `COVERAGE_STATUSES = ok, empty, partial, not_found, blocked, rate_limited,
   robots_disallowed, restricted, unsupported, tenant_migrated, timeout, error`
   (`ok`/`empty` = collector did its job; `restricted`/`unsupported` = neutral
-  policy states, not alarms).
+  policy states, not alarms; `partial` = a truncated listing that still
+  returned roles, set by `coverage_rules.refine_status` when a collector
+  reports `error` with roles; only `ok` ever closes roles).
 * `Target(company, ats, tier, params, access{robots,tos,enabled,note}, careers_url)`
 * `NormalizedRole(url, company, title, location, ats, posted_at, description,
   comp_min, comp_max, external_id, remote, content_hash, extra)` - `posted_at`
@@ -343,7 +345,9 @@ Coverage JSON (stored in `runs.coverage`):
 {schema_version: 1, started_at, mode,
  targets: [CoverageEntry...],
  flags: {candidate_is_example, degraded: ["component: reason", ...],
-         run: {flag: scalar}},   # scalar ctx.run_flags, e.g. rerank=skipped, semantic_mode=lane_only
+         run: {flag: scalar},    # scalar ctx.run_flags, e.g. rerank=skipped, semantic_mode=lane_only
+         compliance?: {robots_drift, tos_review_stale, tos_unreviewed, verification_stale}},
+                                 # PRD #160, only when targets/verified.json has something to say
  request_counts: {host: n}, stages_run: [...],
  errors: [{kind: collector|stage|import|coverage_status|role, ...}],
  summary: {targets, status_counts, roles_seen, new_roles, new_pass, verdict_counts, duration_ms}}

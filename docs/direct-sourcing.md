@@ -316,6 +316,117 @@ title-scored until detail fetch has run; nine hard portals are unsupported by
 design; the real apply `registry.json` was not available, so its loader is
 tolerant and unverified against the real file; Ollama rerank was never run live.
 
+## Coverage breadth and rot-proofing (PRD #160)
+
+Code: `backend/direct/coverage_rules.py` (all rule logic), hooks of one line each in
+`pipeline.py` and `scheduler/alarms.py`. Tests: `backend/tests/direct/test_breadth_*.py`.
+
+### Coverage statuses: `partial` and the empty-board rule
+
+* **`partial`** is a coverage status for a truncated listing. The ATS collectors report
+  a pagination / role cap hit or a mid-way failure as `error` and still return the
+  roles they read; the pipeline now records that as `partial` (an `error` that returned
+  no roles stays `error`). Only `ok` closes roles, so a partial listing never closes
+  anything. For alarms `partial` is a failure status: ok -> partial raises the usual
+  `new_failure` warning, and it stays open while the target keeps being partial.
+* **Empty boards.** `empty` already never closed roles. The new alarm
+  `suspicious_empty:<company>` (warning) opens when a target reports `empty` for 3
+  consecutive observations after a non-zero count (`ok` or `partial` with roles; the
+  `previous_count` of the oldest empty entry is the baseline when the history window is
+  short). Runs that did not visit the target (fast sweeps) and failed runs are skipped;
+  they neither extend nor break the streak. A board that never had roles never alarms.
+  The alarm resolves when the board has roles again; closing the stale roles is left to
+  a human. The threshold is `scheduler.alarms.DEFAULT_EMPTY_RUNS`.
+
+### `verify-targets`: a dated live check of every target
+
+```
+cd backend
+python -m direct verify-targets --budget 100 [--only FILTER] [--force] [--dry-run] [--out PATH] [--json]
+```
+
+One probe per target (the listing request or the API's own total, see
+`coverage_rules.build_probe`), through the polite client: robots.txt first, 1 request per
+second per host, the generic user agent, no cookies. `--budget` is a hard cap on
+transport calls, robots.txt fetches included; the client runs with one attempt per
+request, so **a 429 stops that host for the rest of the run** (its remaining targets are
+recorded as `skipped: host_rate_limited`) and nothing is retried harder. Non-Workday
+employers go first, then by tier. `--only` takes a comma list of an ats name, `tier:N`
+or a company glob. Disabled and restricted targets and ats types without a probe
+(`playwright`, `portal_unsupported`, `oracle_hcm`) make no request and are recorded as
+`skipped` with the reason.
+
+Results go to `backend/direct/targets/verified.json`: per target a `_verified` object
+(`status`, `checked_on`, `http_status`, `count`, `requests`, `probe`, `skip_reason`,
+`detail`), validated by `coverage_rules.VERIFIED_SCHEMA` (`validate_verified`). The file
+sits in the targets directory, so the loader accepts it: entries carry only `company`
+plus underscore keys, which the loader ignores. A result older than **30 days is stale**
+and is re-checked on the next run, as is any result that said nothing durable
+(`rate_limited`, `blocked`, `timeout`, `error`); fresh results are skipped unless
+`--force`. Workday often answers 429 from shared IPs, so verifying those tenants may
+take several runs.
+
+### The 28 former Playwright targets
+
+Every target is now either collectable or an explicit gap (`test_breadth_targets.py`):
+the 28 targets that carried `ats = "playwright"` (no collector ever existed) were triaged
+on 2026-12-17 from public-web search results, with no request to the employers except the
+verification probes below. Candidates with a public ATS board became ordinary targets in
+`targets/ats.json` (Greenhouse, Ashby, one Workday guess); the rest are
+`portal_unsupported` entries in `targets/portals.json` with `params.status`
+(`unsupported` | `restricted`), a reason, the careers URL and the decision date, so the
+coverage dashboard shows them as gaps. "No public ATS endpoint found" means public-web
+search found none, not that none exists. Rippling runs its own ATS (no collector here; a
+collector is a follow-up). New targets carry `tos: unreviewed`: the owner reviews `access`
+and `tos` before relying on them.
+
+### Compliance drift and the ToS review clock
+
+* **robots.txt hash.** `verify-targets` hashes (sha256 of the directives, ignoring comments,
+  blank lines and line endings) the robots.txt each collected host answered, from the very
+  response the polite client acted on (no extra request), and stores it per host in
+  `verified.json` under `hosts` with `decided_on`. A changed file that still allows every
+  collected path moves the decision hash. A change that makes a previously allowed
+  collected path disallowed records `drift` (the decision hash stays) and raises the
+  **critical `robots_drift:<host>` alarm** until the path is allowed again or the targets
+  are disabled. The polite client already refuses disallowed paths live, so drift costs no
+  politeness; the alarm tells a human to re-review the host. `verify-targets --robots-only`
+  runs just this check for one request per host; an unreachable robots.txt (5xx, 429, no
+  answer) never changes a decision. The check only runs when someone runs the command
+  (a CI job can run it with a small budget): a sweep never writes the tracked file.
+* **ToS review clock.** `verified.json` carries `_compliance.tos_reviewed_on` per target
+  (`verify-targets --only FILTER --mark-tos-reviewed` stamps today, no request). Every
+  sweep copies the findings into its coverage document as `flags.compliance`
+  (`robots_drift`, `tos_review_stale` after **180 days**, `tos_unreviewed` count,
+  `verification_stale` after 30 days) and the scheduler turns them into alarms
+  (`robots_drift` critical, `tos_review_stale` warning, `verification_stale` info;
+  the unreviewed count is informational). Targets that already carried a reviewed `access.tos`
+  from the 2026-12-16 decisions start with that date. The block is omitted when nothing
+  applies and a missing or invalid `verified.json` never fails a sweep.
+
+### Vendors without a collector, and the first verification pass
+
+* **Taleo, iCIMS, SuccessFactors, Phenom, Radancy:** dated robots.txt and terms decisions
+  are in `backend/direct/docs/portals.md` section 5. Result: five documented decisions,
+  zero collectors (iCIMS tenant robots.txt is `Disallow: /`; Radancy's search path is
+  disallowed; the others have no tenant-neutral public feed). `test_breadth_vendors.py`
+  pins the rule: a collector for one of these may only appear with a `collect` decision
+  and its own tests (success, empty, 403, 429, malformed).
+* **First live pass (2026-12-17, 137 of the 150-request budget).** The 137 is the builder's
+  count of every transport call, robots.txt fetches and two proxy-refused attempts included
+  (see `backend/direct/docs/portals.md` section 5.6). The per-target request counts stored in
+  `verified.json` add up to 125; the other 12 calls are not itemised per target. Every enabled target
+  with a probe was checked once, non-Workday first: 97 ok, 3 empty (Dagster, Webflow,
+  Spotify: the board answered 200 with 0 postings, so those targets deserve a look),
+  13 rate limited (Microsoft and Netflix Eightfold answered 429 on the data request, and 11
+  Workday tenants answered 429 with a bot-wall page, 8 of them already on the robots.txt
+  request; each host was stopped at its first 429 and not retried), 25 disabled and 25
+  without a probe (`portal_unsupported`) recorded as skipped. Salesforce (a Workday guess
+  from triage), Capital One, Walmart and CrowdStrike answered. The seven carried-over Workday tenants
+  (Amex, Target, Deloitte, Cisco, Mastercard, BNY Mellon, State Street) all answered 429,
+  so they are still unverified; re-run `verify-targets --only workday` from another
+  network or on another day. Rate-limited results are re-checked on the next run.
+
 ## Honest scoring (PRD #158)
 
 Scores are only as good as what they were computed from. This section covers how a

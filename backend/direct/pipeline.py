@@ -14,7 +14,7 @@ from collections import Counter
 from datetime import datetime, timezone
 from typing import Any, Iterable, Mapping, Optional, Sequence
 
-from direct import COVERAGE_SCHEMA_VERSION, store
+from direct import COVERAGE_SCHEMA_VERSION, coverage_rules, store
 from direct.collectors.base import (
     FALLBACK_STATUSES,
     CollectContext,
@@ -253,6 +253,7 @@ def run_sweep(
             "candidate_is_example": bool(getattr(candidate, "is_example", False)),
             "degraded": list(ctx.degraded),
             "run": _exportable_run_flags(ctx.run_flags),
+            **coverage_rules.compliance_flags(targets, now_dt),  # PRD #160: robots drift / ToS review clock
         },
         "request_counts": dict(client.request_counts) if hasattr(client, "request_counts") else {},
         "stages_run": stages_run,
@@ -461,6 +462,7 @@ def _sweep_target(
                        "detail": f"{rewritten} role(s) carried a company different from the target; "
                                  "rewritten to target.company"})
     entry.count = len(roles)
+    coverage_rules.refine_status(entry, len(roles))  # PRD #160: a truncated listing is `partial`, never closes roles
     if entry.status == "ok" and not roles:
         if invalid:
             entry.status = "error"
