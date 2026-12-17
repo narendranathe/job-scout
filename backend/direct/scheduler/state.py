@@ -220,7 +220,19 @@ def save_state(db_path: Any, staging_dir: Any, *, real_profile: bool, env: Optio
 
 
 def restore_state(staging_dir: Any, db_path: Any, *, real_profile: bool, env: Optional[Mapping[str, str]] = None) -> RestoreResult:
-    """Turn what the cache or artifact restored into the working database file."""
+    """Turn what the cache or artifact restored into the working database file.
+
+    With a real profile a plain ``direct.db`` found in staging (left by an earlier placeholder-profile
+    run) is used if nothing better exists and then removed, so the publication guard never sees a
+    plain state next to a real profile.
+    """
+    result = _restore(staging_dir, db_path, env)
+    if real_profile:
+        _remove(Path(staging_dir) / STATE_PLAIN_NAME)
+    return result
+
+
+def _restore(staging_dir: Any, db_path: Any, env: Optional[Mapping[str, str]]) -> RestoreResult:
     from direct.safe import statecrypt
 
     stage = Path(staging_dir)

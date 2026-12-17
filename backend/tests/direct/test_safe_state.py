@@ -219,6 +219,20 @@ def test_restore_of_a_plain_state_and_of_nothing(plain_db, tmp_path):
     assert res.status == "restored_plain" and target.read_bytes() == plain_db.read_bytes()
 
 
+def test_restoring_plain_placeholder_state_for_a_real_profile_leaves_staging_clean(plain_db, tmp_path):
+    """A cache from a placeholder run, then the owner adds a real profile: the guard must not trip."""
+    from direct.safe import guard
+
+    staging, target = tmp_path / "stage", tmp_path / "work" / "direct.db"
+    state.save_state(plain_db, staging, real_profile=False, env={})
+    assert (staging / state.STATE_PLAIN_NAME).is_file()
+    res = state.restore_state(staging, target, real_profile=True, env={})
+    assert res.status == "restored_plain" and target.read_bytes() == plain_db.read_bytes()
+    assert not (staging / state.STATE_PLAIN_NAME).exists()
+    env = {"DIRECT_STAGING_DIR": str(staging)}
+    assert guard.scan_public_paths([staging], env=env, real_profile=True) == []
+
+
 # ---- the state_unprotected alarm --------------------------------------------------------------
 
 
@@ -279,3 +293,14 @@ def test_cli_real_profile_round_trip_leaves_no_candidate_data_in_staging(plain_d
     assert res.returncode == 0, res.stderr
     assert restored.read_bytes() == plain_db.read_bytes()
     assert not any(s in res.stdout + res.stderr for s in PRIVATE_SENTINELS + (PASS,))
+
+
+def test_cli_restore_of_placeholder_state_with_a_real_profile_passes_the_guard(plain_db, tmp_path):
+    staging, work = tmp_path / "s", tmp_path / "w" / "direct.db"
+    assert run_cli(["save", "--db", str(plain_db), "--staging", str(staging)], {}, tmp_path).returncode == 0
+    extra = {"DIRECT_CANDIDATE_JSON_B64": candidate_b64(), "DIRECT_STAGING_DIR": str(staging)}
+    res = run_cli(["restore", "--db", str(work), "--staging", str(staging)], extra, tmp_path)
+    assert res.returncode == 0, res.stderr
+    assert work.read_bytes() == plain_db.read_bytes()
+    from direct.safe import guard
+    assert guard.scan_public_paths([staging], env=extra, real_profile=True) == []
