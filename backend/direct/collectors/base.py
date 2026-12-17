@@ -18,7 +18,7 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Optional, Type
+from typing import Any, Optional, Type
 
 from direct._discovery import import_package_modules, instantiate_all
 from direct.models import CoverageEntry, NormalizedRole, Target
@@ -35,6 +35,9 @@ class CollectContext:
     mode: str = "full"  # "full" | "fast"
     previous_count: Optional[int] = None  # roles seen for this target in the last run
     flags: dict = field(default_factory=dict)
+    #: The run's :class:`direct.config.Candidate` (``None`` when a caller builds a
+    #: context by hand).  Read-only for collectors; use it for lane titles etc.
+    candidate: Any = None
 
 
 @dataclass

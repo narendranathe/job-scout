@@ -3,7 +3,8 @@
 Search
     One search per lane title (``candidate.lane_titles``; precedence: the
     constructor's ``lane_titles``, ``ctx.flags['lane_titles']``,
-    ``target.params['search_terms']``, then ``direct.config.load_candidate()``),
+    ``target.params['search_terms']``, then ``ctx.candidate.lane_titles``;
+    without any of them the single fallback term ``data engineer``),
     paged 20 at a time.  Workday returns ``total`` only on the first page, so
     paging ends on an empty/short page or when ``offset >= total``.  Results
     are de-duplicated by ``externalPath`` across terms.
@@ -200,14 +201,9 @@ class WorkdayCollector(Collector):
         elif (target.params or {}).get("search_terms"):
             source, raw = "target.params", list(target.params["search_terms"])
         else:
-            try:
-                from direct.config import load_candidate
-
-                titles = list(load_candidate().lane_titles)
-                if titles:
-                    source, raw = "candidate", titles
-            except Exception as exc:  # noqa: BLE001 - message may name config keys; log only the type
-                log.warning("workday: lane titles unavailable (%s); using fallback term", type(exc).__name__)
+            titles = list(getattr(getattr(ctx, "candidate", None), "lane_titles", None) or [])
+            if titles:
+                source, raw = "candidate", titles
         terms: list[str] = []
         for term in raw:
             if isinstance(term, str) and term.strip() and term.strip().lower() not in [t.lower() for t in terms]:

@@ -87,7 +87,7 @@ backend/.env
 frontend/.env.local
 
 # ── JobScout Direct Sourcing (private / generated) ────────────────────────────
-backend/direct/candidate.local.json
+backend/direct/*.local.*
 backend/direct/direct.db*
 backend/direct/.cache/
 backend/direct/targets/local.json

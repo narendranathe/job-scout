@@ -287,6 +287,28 @@ wiring that artifact into the Pages build is a maintainer follow-up (see
   without them.
 * **R7** Tests are offline (recorded, trimmed fixtures plus `FakeTransport`).
 
+## Foundation and MCP hardening (PRD #161)
+
+Closes the known foundation gaps of the first release without changing existing
+behaviour; the contract details are in `backend/direct/CONTRACT.md`, section 12.
+
+* Collectors can read the candidate from `CollectContext.candidate` (Workday uses it
+  for its lane-title searches).
+* `PoliteClient` takes a per-call `max_attempts` (it can only lower the policy) and
+  has a public `robots_allows(url)`.
+* The store has `delete_kv`, and a claim carries its lease length in the additive
+  column `roles.claim_ttl_minutes` (schema version 2; existing databases upgrade on
+  open, nothing is lost).
+* The pipeline stores the reasons of roles that stay `UNSCORED`, and runs every stage
+  in a savepoint: a crashing stage leaves no partial writes, is recorded in coverage
+  `errors` and does not stop the sweep.
+* The MCP read tools use a connection that SQLite itself keeps read-only
+  (`store.open_db_readonly`). To make the approval gate hold even against a process
+  that can edit files, run the agent-facing server on a read-only copy or under another
+  OS user and keep `python -m direct approve` where the human runs it:
+  `backend/direct/mcp_server/README.md`, "Split deployment". A read-only WAL database
+  needs a readable directory; a `snapshot_readonly_copy` file does not.
+
 ## Known gaps
 
 See "Open Issues and Next Work" in `specs/README.md`. In short: Workday roles are
@@ -402,3 +424,122 @@ and `tos` before relying on them.
   so they are still unverified; re-run `verify-targets --only workday` from another
   network or on another day. Rate-limited results are re-checked on the next run.
 
+## Honest scoring (PRD #158)
+
+Scores are only as good as what they were computed from. This section covers how a
+stored score says how it was produced, and the tools that check and calibrate the
+model paths. All of it is additive and local; nothing here publishes candidate data.
+
+### Title-only marker
+
+When the semantic stage scores a role whose description is empty or shorter than 120
+plain-text characters (a Workday role the detail-fetch cap left unfetched, for
+example), it records the reason `semantic.SEM_TITLE_ONLY` (extra keys `embedder`,
+`description_chars`). It never changes the verdict or the score; it states how
+trustworthy they are. Everything else derives from that stored reason:
+
+| Where | What shows |
+|-------|------------|
+| digest | a `title-only` entry in the role's facts (PASS) or age bracket (MAYBE); the payload entry carries `title_only: true` |
+| MCP `list_new_pass`, `search_roles`, `get_role` | `scored_with: {description: "present"\|"title_only", title_only, embedder, reranked}`; when title-only it also carries a `warning` telling a tailoring agent not to invent posting details |
+| exports | the reason code travels with the role (the public shards already carry `stage`/`rule` for every non-private reason); a boolean is `direct.scoring.provenance.has_title_only_reason(reasons)` |
+
+### Detail-fetch priority
+
+The per-run detail-fetch cap (`DIRECT_DETAIL_FETCH_CAP`, default 150) is spent in this
+order: lane-title roles, then company tier (0 first, an unknown company last), then
+age (employer `posted_at`, else first-seen time, newest first). When the cap hits, the
+coverage `degraded` entry and `detail_fetch.skipped_cap_lane` say how many lane-title
+roles were left without a description.
+
+### `python -m direct check-models`
+
+```
+cd backend
+python -m direct check-models                 # embedder + Ollama rerank probe
+python -m direct check-models --skip-rerank   # embedder only
+python -m direct check-models --json          # machine readable
+python -m direct check-models --offline       # never download (HF_HUB_OFFLINE=1)
+```
+
+It loads the configured embedder (`models.embedder`, fastembed `BAAI/bge-small-en-v1.5`
+by default), embeds a fixed sanity set (3 related and 3 unrelated generic job-text
+pairs), and reports the vector dimension, first-call and warm-batch latency, the
+cosines, whether every related pair beats every unrelated pair, and the degraded flags
+a sweep would record. The rerank model is probed with `POST /api/show` on the Ollama
+host (no chat request). `embedder: none` and an empty `rerank_model` are "not
+configured", not failures. Exit codes: `0` every configured model usable, `1` a
+configured model is unusable or fails the ordering check, `2` the candidate file could
+not be read. Optional dependencies stay out of `requirements.txt`:
+`pip install -r backend/requirements-direct.txt`.
+
+The tests use fakes and run offline. An opt-in test runs the real model:
+`cd backend && python -m pytest -q -p no:cacheprovider tests/direct -m real_models`
+(skipped by default, never required in CI).
+
+**When model downloads are blocked.** fastembed downloads the ONNX model files on first
+use. On a machine that can download, run `check-models` once; the files land in the
+fastembed cache (`$FASTEMBED_CACHE_PATH`, default `<tmp>/fastembed_cache`; about 65 MB
+in a `models--Qdrant--bge-small-en-v1.5-onnx-Q` folder plus `blobs`). Copy that whole
+directory to the blocked machine, point `FASTEMBED_CACHE_PATH` at it and run
+`python -m direct check-models --offline`: with the files present it reports OK;
+with them missing it fails fast with `UNUSABLE` and the sweep falls back to the hash
+embedder with the visible flag `semantic: embedder=hash (...)`. Alternatives: set
+`models.embedder` to `ollama` and `ollama pull nomic-embed-text` (a separate registry),
+or `sentence-transformers` with a pre-populated `HF_HOME` and `HF_HUB_OFFLINE=1`.
+
+### Labelling and calibration
+
+The defaults `thresholds.pass` and `thresholds.lane_floor` are placeholders. Two commands
+turn your own judgement on stored roles into better values. Both are local: the labels
+live in `backend/direct/labels.local.jsonl` (override with `$DIRECT_LABELS_PATH`), which
+is gitignored together with `candidate.local.json` and its backups by the single pattern
+`backend/direct/*.local.*`. Labels are created with mode 0600, never logged and never
+exported.
+
+```
+cd backend
+python -m direct label                      # unlabelled open roles, one at a time
+python -m direct label --verdict PASS --verdict MAYBE --company ExampleCo --limit 20
+python -m direct label --all                # include roles that already have a label
+python -m direct calibrate                  # report only
+python -m direct calibrate --write          # also update candidate.local.json (backup first)
+```
+
+`label` reads answers from stdin, so it works interactively or piped. It shows the
+title, company, location, first-seen age and reason codes of each role, but not the
+description (`d` shows it) and not the score or verdict, so the judgement stays blind.
+Roles come in a stable pseudo-random order (a hash of the url), so a stopped session
+resumes where it left off and the sample is not biased toward top scores. Keys: `k`
+keep, `m` maybe, `s` skip, `d` description, `u` undo (restores the previous label),
+`q` quit. The file is append-only; the last record per role wins.
+
+`calibrate` joins the labels with the semantic scores stored in each role's reasons.
+Positive is `keep`, negative is `skip`; `maybe` is ignored unless `--maybe-as keep|skip`.
+Roles scored from the title alone (see the marker above), scored by a different embedder
+than the most common one, or never semantically scored are left out and counted
+(`--include-title-only` keeps the first kind). It refuses with fewer than 30 labels, and
+with fewer than 5 usable keep or skip roles. It prints:
+
+* the proposed `thresholds.pass` (the F-score-optimal score threshold; ties take the median)
+  and `thresholds.lane_floor` (the highest threshold at or below `pass` that still keeps
+  95% of the roles you labelled keep or maybe), next to the current values;
+* precision, recall and F-score (F1) per threshold on a grid, with the current and proposed
+  thresholds marked, and the PASS / MAYBE / LOW counts both settings would give over all
+  stored scored roles;
+* a hold-out check, always: the thresholds are fitted on a deterministic 70% of the
+  labels and scored on the other 30%;
+* an 80% interval for the pass threshold over 200 resamples, plus warnings instead of
+  overstated confidence: fewer than 50 labels, a wide interval, hold-out F-score far below
+  fit F-score, a poor keep / skip separation, a hash stand-in embedder.
+
+Thresholds are on the stored 0-1 score scale, so a proposal takes effect as fitted. The
+embedder's cosine-to-score range is a fixed per-embedder property; the cosine range that
+would spread your labels over 0-1 is printed for information only. `--write` changes only
+`thresholds.pass` and `thresholds.lane_floor` in the candidate file (the file named by
+`--candidate`, `$DIRECT_CANDIDATE_PATH` or `candidate.local.json`; the tracked example is
+never modified), after copying it to `candidate.local.json.bak-<UTC stamp>`, and validates
+the result with the loader's own rules first. Exit codes: `0` report printed (and written
+when asked), `1` refused, `2` the candidate file could not be read or written. Re-run
+`calibrate` after every embedder change: thresholds fitted on the hash stand-in do not
+transfer to a real model.

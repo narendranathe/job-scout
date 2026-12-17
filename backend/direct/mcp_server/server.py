@@ -10,7 +10,8 @@ No tool here (or anywhere in this package) can mint an approval code; see
 """
 
 import logging
-from typing import Any, Optional
+import os
+from typing import Any, Mapping, Optional
 
 from direct.mcp_server import tools as _tools
 
@@ -21,6 +22,11 @@ INSTRUCTIONS = (
     "JobScout Direct Sourcing: roles pulled straight from employer ATS endpoints. "
     "Typical flow: list_new_pass -> get_role -> claim_role -> (prepare your work) -> request_approval "
     "-> wait for the human -> record_outcome. Keep a claim alive with heartbeat_claim. "
+    + _tools.APPROVAL_RULE
+)
+READ_ONLY_INSTRUCTIONS = (
+    "JobScout Direct Sourcing (read-only): browse the new-PASS queue with list_new_pass, search_roles and "
+    "get_role, and check coverage_report. This server cannot claim roles or record outcomes. "
     + _tools.APPROVAL_RULE
 )
 
@@ -53,10 +59,27 @@ def _annotations(read_only: bool):
         return None
 
 
-def build_server(db_path: Any = None, clock: Any = None, *, toolbox: Optional[_tools.Toolbox] = None):
-    """Create the MCP server object (not started).  Raises :class:`SdkMissing`."""
-    server = _server_class()(SERVER_NAME, instructions=INSTRUCTIONS)
-    box = toolbox or _tools.Toolbox(db_path, clock=clock)
+READ_ONLY_ENV_VAR = "DIRECT_MCP_READ_ONLY"
+_TRUE_WORDS = frozenset({"1", "true", "yes", "on"})
+
+
+def read_only_from_env(environ: Optional[Mapping[str, str]] = None) -> bool:
+    """True when ``DIRECT_MCP_READ_ONLY`` is 1/true/yes/on (read-only deployment)."""
+    env = os.environ if environ is None else environ
+    return str(env.get(READ_ONLY_ENV_VAR, "")).strip().lower() in _TRUE_WORDS
+
+
+def build_server(
+    db_path: Any = None, clock: Any = None, *, toolbox: Optional[_tools.Toolbox] = None, read_only: bool = False
+):
+    """Create the MCP server object (not started).  Raises :class:`SdkMissing`.
+
+    ``read_only=True`` registers only the read tools and opens the database
+    strictly read-only (split deployment, see README); a supplied ``toolbox``
+    is used as it is and ``read_only`` then only limits which tools are listed.
+    """
+    server = _server_class()(SERVER_NAME, instructions=READ_ONLY_INSTRUCTIONS if read_only else INSTRUCTIONS)
+    box = toolbox or _tools.Toolbox(db_path, clock=clock, read_only=read_only)
 
     def list_new_pass(
         limit: int = _tools.DEFAULT_LIMIT,
@@ -114,9 +137,11 @@ def build_server(db_path: Any = None, clock: Any = None, *, toolbox: Optional[_t
             record_outcome,
         )
     }
-    for name, (read_only, description) in _tools.TOOL_SPECS.items():
+    for name, (is_read, description) in _tools.TOOL_SPECS.items():
+        if read_only and not is_read:
+            continue  # the agent never even sees tools that could change state
         kwargs = {"name": name, "description": f"{description} {_tools.APPROVAL_RULE}"}
-        notes = _annotations(read_only)
+        notes = _annotations(is_read)
         if notes is not None:
             kwargs["annotations"] = notes
         try:
@@ -127,8 +152,11 @@ def build_server(db_path: Any = None, clock: Any = None, *, toolbox: Optional[_t
     return server
 
 
-def main(db_path: Any = None) -> int:
-    """Run the server over stdio (blocks).  Nothing is printed to stdout."""
-    server = build_server(db_path)
+def main(db_path: Any = None, read_only: Optional[bool] = None) -> int:
+    """Run the server over stdio (blocks).  Nothing is printed to stdout.
+
+    ``read_only`` defaults to ``$DIRECT_MCP_READ_ONLY`` (see :func:`read_only_from_env`).
+    """
+    server = build_server(db_path, read_only=read_only_from_env() if read_only is None else read_only)
     server.run("stdio")
     return 0

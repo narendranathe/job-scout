@@ -6,7 +6,9 @@ stages, client, candidate, clock value) so tests run it fully offline.
 
 from __future__ import annotations
 
+import copy
 import logging
+import sqlite3
 import time
 from collections import Counter
 from datetime import datetime, timezone
@@ -162,7 +164,8 @@ def run_sweep(
         if mode == "fast" and target.tier not in FAST_MODE_TIERS:
             continue
         entry, roles = _sweep_target(
-            conn, target, by_ats.get(target.ats, []), client, now_dt, mode, prev_counts, errors, cut_counts
+            conn, target, by_ats.get(target.ats, []), client, now_dt, mode, prev_counts, errors, cut_counts,
+            candidate,
         )
         entries.append(entry)
         for pr in roles:
@@ -180,18 +183,30 @@ def run_sweep(
     snapshots = {pr.url: _snapshot(pr) for pr in seen}
     stages_run: list[str] = []
     current = list(seen)
-    for stage in sorted(stages, key=lambda s: (s.order, s.name)):
+    for index, stage in enumerate(sorted(stages, key=lambda s: (s.order, s.name))):
+        savepoint: Optional[str] = None
+        before: Optional[dict] = None
         try:
             if not stage.should_run(ctx):
                 continue
+            # every stage is atomic: its database writes and its in-memory changes
+            # are undone together if it crashes (see CONTRACT.md, "Atomic stages")
+            savepoint = _open_savepoint(conn, index)
+            before = _stage_state(ctx, current)
             out = stage.apply(ctx, current)
+            _release_savepoint(conn, savepoint)
         except BudgetExceeded:
+            _rollback_savepoint(conn, savepoint)
             raise
         except Exception as exc:  # noqa: BLE001
             log.exception("stage %s crashed", stage.name)
+            rolled_back = _rollback_savepoint(conn, savepoint)
+            if before is not None:
+                _restore_stage_state(ctx, current, before)
             errors.append({"kind": "stage", "stage": stage.name, "error": type(exc).__name__,
-                           "detail": str(exc)[:300]})
-            ctx.degrade(stage.name, f"crashed with {type(exc).__name__}")
+                           "detail": str(exc)[:300], "rolled_back": rolled_back})
+            ctx.degrade(stage.name, f"crashed with {type(exc).__name__}"
+                        + ("; changes rolled back" if rolled_back else ""))
             stages_run.append(stage.name)
             continue
         stages_run.append(stage.name)
@@ -260,6 +275,70 @@ def run_sweep(
     return SweepResult(run_id, coverage, pass_count, cut_dict, current)
 
 
+# --------------------------------------------------------------------------- #
+# Atomic stages: a savepoint per stage plus an in-memory snapshot
+# --------------------------------------------------------------------------- #
+
+
+def _open_savepoint(conn, index: int) -> str:
+    name = f"direct_stage_{index}"
+    conn.execute(f"SAVEPOINT {name}")
+    return name
+
+
+def _release_savepoint(conn, name: Optional[str]) -> None:
+    if name is not None:
+        conn.execute(f"RELEASE {name}")
+
+
+def _rollback_savepoint(conn, name: Optional[str]) -> bool:
+    """Undo everything since the savepoint.  False when there was none or it is
+    gone (a stage that committed or rolled back on its own cannot be undone)."""
+    if name is None:
+        return False
+    try:
+        conn.execute(f"ROLLBACK TO {name}")
+        conn.execute(f"RELEASE {name}")
+    except sqlite3.Error:
+        log.warning("could not roll back savepoint %s", name)
+        return False
+    return True
+
+
+def _stage_state(ctx: StageContext, roles: Sequence[PipelineRole]) -> dict:
+    """What a stage may mutate in memory, copied so a crash can restore it."""
+    per_role = {}
+    for pr in roles:
+        role_state = dict(vars(pr.role))
+        role_state["extra"] = copy.deepcopy(role_state.get("extra"))
+        per_role[id(pr)] = (
+            pr.verdict, pr.score, [dict(r) if isinstance(r, dict) else r for r in pr.reasons], pr.status,
+            pr.embedding, pr.embedding_model, dict(pr.flags), pr.is_new, pr.content_changed, role_state,
+        )
+    return {
+        "roles": per_role,
+        "cuts": Counter(ctx.cut_counts),
+        "run_flags": dict(ctx.run_flags),
+        "degraded": list(ctx.degraded),
+    }
+
+
+def _restore_stage_state(ctx: StageContext, roles: Sequence[PipelineRole], saved: dict) -> None:
+    for pr in roles:
+        state = saved["roles"].get(id(pr))
+        if state is None:
+            continue
+        (pr.verdict, pr.score, pr.reasons, pr.status, pr.embedding, pr.embedding_model, pr.flags,
+         pr.is_new, pr.content_changed, role_state) = state
+        vars(pr.role).clear()
+        vars(pr.role).update(role_state)
+    ctx.cut_counts.clear()
+    ctx.cut_counts.update(saved["cuts"])
+    ctx.run_flags.clear()
+    ctx.run_flags.update(saved["run_flags"])
+    ctx.degraded[:] = saved["degraded"]
+
+
 def _exportable_run_flags(run_flags: Mapping) -> dict:
     """The scalar run flags stages set (rerank=skipped, semantic_mode=lane_only, ...).
 
@@ -283,6 +362,9 @@ def _persist(conn, pr: PipelineRole, snap: Optional[tuple], now_dt: datetime) ->
     explicit: dict[str, Any] = {}
     if pr.verdict != "UNSCORED":
         explicit.update(verdict=pr.verdict, score=pr.score, reasons=pr.reasons)
+    elif pr.reasons:
+        # still UNSCORED: verdict and score stay as stored, but what the stages said is kept
+        explicit["reasons"] = _unscored_reasons(pr)
     if pr.status:
         explicit["status"] = pr.status
     if pr.embedding is not None:
@@ -290,6 +372,21 @@ def _persist(conn, pr: PipelineRole, snap: Optional[tuple], now_dt: datetime) ->
     changed = snap is not None and snap != _snapshot(pr)
     if explicit or changed:  # raw collector data was already upserted at collection time
         store.upsert_role(conn, pr.role, now_dt, **explicit)
+
+
+def _unscored_reasons(pr: PipelineRole) -> list:
+    """Reasons to store for a role that stays UNSCORED.
+
+    When an earlier run stored a real verdict, its reasons explain that verdict,
+    so the new ones are appended (exact duplicates skipped, so repeated runs do
+    not grow the list).  Otherwise the new reasons replace the stored ones.
+    """
+    prior = pr.prior or {}
+    kept = list(prior.get("reasons") or []) if prior.get("verdict") not in (None, "UNSCORED") else []
+    for reason in pr.reasons:
+        if reason not in kept:
+            kept.append(reason)
+    return kept
 
 
 def _role_problem(role: Any) -> Optional[str]:
@@ -307,7 +404,7 @@ def _role_problem(role: Any) -> Optional[str]:
 
 def _sweep_target(
     conn, target: Target, chain: Sequence[Collector], client, now_dt: datetime, mode: str,
-    prev_counts: dict, errors: list, cut_counts: Counter,
+    prev_counts: dict, errors: list, cut_counts: Counter, candidate: Any = None,
 ) -> tuple[CoverageEntry, list[PipelineRole]]:
     started = time.monotonic()
     requests_before = client.total_requests if hasattr(client, "total_requests") else 0
@@ -324,7 +421,7 @@ def _sweep_target(
         entry.previous_count = previous
         return entry, []
 
-    ctx = CollectContext(now=now_dt, mode=mode, previous_count=previous)
+    ctx = CollectContext(now=now_dt, mode=mode, previous_count=previous, candidate=candidate)
     result = _collect_one(target, chain, client, ctx, errors)
     entry = result.coverage
     entry.company = entry.company or target.company
