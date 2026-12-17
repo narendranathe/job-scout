@@ -283,6 +283,9 @@ def _persist(conn, pr: PipelineRole, snap: Optional[tuple], now_dt: datetime) ->
     explicit: dict[str, Any] = {}
     if pr.verdict != "UNSCORED":
         explicit.update(verdict=pr.verdict, score=pr.score, reasons=pr.reasons)
+    elif pr.reasons:
+        # still UNSCORED: verdict and score stay as stored, but what the stages said is kept
+        explicit["reasons"] = _unscored_reasons(pr)
     if pr.status:
         explicit["status"] = pr.status
     if pr.embedding is not None:
@@ -290,6 +293,21 @@ def _persist(conn, pr: PipelineRole, snap: Optional[tuple], now_dt: datetime) ->
     changed = snap is not None and snap != _snapshot(pr)
     if explicit or changed:  # raw collector data was already upserted at collection time
         store.upsert_role(conn, pr.role, now_dt, **explicit)
+
+
+def _unscored_reasons(pr: PipelineRole) -> list:
+    """Reasons to store for a role that stays UNSCORED.
+
+    When an earlier run stored a real verdict, its reasons explain that verdict,
+    so the new ones are appended (exact duplicates skipped, so repeated runs do
+    not grow the list).  Otherwise the new reasons replace the stored ones.
+    """
+    prior = pr.prior or {}
+    kept = list(prior.get("reasons") or []) if prior.get("verdict") not in (None, "UNSCORED") else []
+    for reason in pr.reasons:
+        if reason not in kept:
+            kept.append(reason)
+    return kept
 
 
 def _role_problem(role: Any) -> Optional[str]:
