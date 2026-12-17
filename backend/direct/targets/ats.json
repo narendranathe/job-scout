@@ -2026,6 +2026,233 @@
         "note": "Greenhouse token zendesk answers 404 (2026-12-16); Workday board zendesk.wd1/zendesk from the public careers link; robots.txt request answered HTTP 429 + bot wall on 2026-12-16 (not retried, R2) so it is disabled until re-checked"
       },
       "_status": "blocked"
+    },
+    {
+      "company": "OpenAI",
+      "ats": "ashby",
+      "tier": 0,
+      "params": {
+        "slug": "openai"
+      },
+      "careers_url": "https://jobs.ashbyhq.com/openai",
+      "access": {
+        "robots": "unknown: see verified.json hosts (robots.txt hash recorded by verify-targets)",
+        "tos": "unreviewed",
+        "enabled": true,
+        "note": "triage 2026-12-17 (PRD #160): was a playwright target with no collector; candidate slug; openai.com/careers is the employer site, board token unconfirmed. Not live-verified by the triage itself: the dated probe result is in verified.json (verify-targets)"
+      },
+      "_status": "unverified"
+    },
+    {
+      "company": "Ramp",
+      "ats": "ashby",
+      "tier": 1,
+      "params": {
+        "slug": "ramp"
+      },
+      "careers_url": "https://jobs.ashbyhq.com/ramp",
+      "access": {
+        "robots": "unknown: see verified.json hosts (robots.txt hash recorded by verify-targets)",
+        "tos": "unreviewed",
+        "enabled": true,
+        "note": "triage 2026-12-17 (PRD #160): was a playwright target with no collector; candidate slug suggested by an aggregator listing; board token unconfirmed. Not live-verified by the triage itself: the dated probe result is in verified.json (verify-targets)"
+      },
+      "_status": "unverified"
+    },
+    {
+      "company": "dbt Labs",
+      "ats": "greenhouse",
+      "tier": 1,
+      "params": {
+        "slug": "dbtlabsinc"
+      },
+      "careers_url": "https://boards.greenhouse.io/dbtlabsinc",
+      "access": {
+        "robots": "unknown: see verified.json hosts (robots.txt hash recorded by verify-targets)",
+        "tos": "unreviewed",
+        "enabled": true,
+        "note": "triage 2026-12-17 (PRD #160): was a playwright target with no collector; public postings found at job-boards.greenhouse.io/dbtlabsinc. Not live-verified by the triage itself: the dated probe result is in verified.json (verify-targets)"
+      },
+      "_status": "unverified"
+    },
+    {
+      "company": "DoorDash",
+      "ats": "greenhouse",
+      "tier": 1,
+      "params": {
+        "slug": "doordashusa"
+      },
+      "careers_url": "https://boards.greenhouse.io/doordashusa",
+      "access": {
+        "robots": "unknown: see verified.json hosts (robots.txt hash recorded by verify-targets)",
+        "tos": "unreviewed",
+        "enabled": true,
+        "note": "triage 2026-12-17 (PRD #160): was a playwright target with no collector; public postings found at job-boards.greenhouse.io/doordashusa (a second board, doordashinternational, exists and is not covered). Not live-verified by the triage itself: the dated probe result is in verified.json (verify-targets)"
+      },
+      "_status": "unverified"
+    },
+    {
+      "company": "Hudson River Trading",
+      "ats": "greenhouse",
+      "tier": 0,
+      "params": {
+        "slug": "wehrtyou"
+      },
+      "careers_url": "https://boards.greenhouse.io/wehrtyou",
+      "access": {
+        "robots": "unknown: see verified.json hosts (robots.txt hash recorded by verify-targets)",
+        "tos": "unreviewed",
+        "enabled": true,
+        "note": "triage 2026-12-17 (PRD #160): was a playwright target with no collector; public postings found at boards.greenhouse.io/wehrtyou. Not live-verified by the triage itself: the dated probe result is in verified.json (verify-targets)"
+      },
+      "_status": "unverified"
+    },
+    {
+      "company": "Jump Trading",
+      "ats": "greenhouse",
+      "tier": 0,
+      "params": {
+        "slug": "jumptrading"
+      },
+      "careers_url": "https://boards.greenhouse.io/jumptrading",
+      "access": {
+        "robots": "unknown: see verified.json hosts (robots.txt hash recorded by verify-targets)",
+        "tos": "unreviewed",
+        "enabled": true,
+        "note": "triage 2026-12-17 (PRD #160): was a playwright target with no collector; an aggregator says roles are read from a Greenhouse board; token unconfirmed. Not live-verified by the triage itself: the dated probe result is in verified.json (verify-targets)"
+      },
+      "_status": "unverified"
+    },
+    {
+      "company": "Wiz",
+      "ats": "greenhouse",
+      "tier": 1,
+      "params": {
+        "slug": "wizinc"
+      },
+      "careers_url": "https://boards.greenhouse.io/wizinc",
+      "access": {
+        "robots": "unknown: see verified.json hosts (robots.txt hash recorded by verify-targets)",
+        "tos": "unreviewed",
+        "enabled": true,
+        "note": "triage 2026-12-17 (PRD #160): was a playwright target with no collector; public postings found at boards.greenhouse.io/wizinc (a wizprivate board also exists and is not covered). Not live-verified by the triage itself: the dated probe result is in verified.json (verify-targets)"
+      },
+      "_status": "unverified"
+    },
+    {
+      "company": "Bridgewater Associates",
+      "ats": "greenhouse",
+      "tier": 0,
+      "params": {
+        "slug": "bridgewater89"
+      },
+      "careers_url": "https://boards.greenhouse.io/bridgewater89",
+      "access": {
+        "robots": "unknown: see verified.json hosts (robots.txt hash recorded by verify-targets)",
+        "tos": "unreviewed",
+        "enabled": true,
+        "note": "triage 2026-12-17 (PRD #160): was a playwright target with no collector; public postings found at job-boards.greenhouse.io/bridgewater89 (a bwaltpostings board also exists and is not covered). Not live-verified by the triage itself: the dated probe result is in verified.json (verify-targets)"
+      },
+      "_status": "unverified"
+    },
+    {
+      "company": "Optiver",
+      "ats": "greenhouse",
+      "tier": 1,
+      "params": {
+        "slug": "optiver"
+      },
+      "careers_url": "https://boards.greenhouse.io/optiver",
+      "access": {
+        "robots": "unknown: see verified.json hosts (robots.txt hash recorded by verify-targets)",
+        "tos": "unreviewed",
+        "enabled": true,
+        "note": "triage 2026-12-17 (PRD #160): was a playwright target with no collector; optiver.com job ids have the Greenhouse numeric form; board token unconfirmed. Not live-verified by the triage itself: the dated probe result is in verified.json (verify-targets)"
+      },
+      "_status": "unverified"
+    },
+    {
+      "company": "IMC Trading",
+      "ats": "greenhouse",
+      "tier": 0,
+      "params": {
+        "slug": "imc"
+      },
+      "careers_url": "https://boards.greenhouse.io/imc",
+      "access": {
+        "robots": "unknown: see verified.json hosts (robots.txt hash recorded by verify-targets)",
+        "tos": "unreviewed",
+        "enabled": true,
+        "note": "triage 2026-12-17 (PRD #160): was a playwright target with no collector; public postings found at job-boards.greenhouse.io/imc (an EU board at job-boards.eu.greenhouse.io/imc exists and is not covered). Not live-verified by the triage itself: the dated probe result is in verified.json (verify-targets)"
+      },
+      "_status": "unverified"
+    },
+    {
+      "company": "AQR Capital",
+      "ats": "greenhouse",
+      "tier": 0,
+      "params": {
+        "slug": "aqr"
+      },
+      "careers_url": "https://boards.greenhouse.io/aqr",
+      "access": {
+        "robots": "unknown: see verified.json hosts (robots.txt hash recorded by verify-targets)",
+        "tos": "unreviewed",
+        "enabled": true,
+        "note": "triage 2026-12-17 (PRD #160): was a playwright target with no collector; public board embed found at boards.greenhouse.io/embed/job_board?for=aqr. Not live-verified by the triage itself: the dated probe result is in verified.json (verify-targets)"
+      },
+      "_status": "unverified"
+    },
+    {
+      "company": "Flow Traders",
+      "ats": "greenhouse",
+      "tier": 0,
+      "params": {
+        "slug": "flowtraders"
+      },
+      "careers_url": "https://boards.greenhouse.io/flowtraders",
+      "access": {
+        "robots": "unknown: see verified.json hosts (robots.txt hash recorded by verify-targets)",
+        "tos": "unreviewed",
+        "enabled": true,
+        "note": "triage 2026-12-17 (PRD #160): was a playwright target with no collector; public postings found at job-boards.greenhouse.io/flowtraders. Not live-verified by the triage itself: the dated probe result is in verified.json (verify-targets)"
+      },
+      "_status": "unverified"
+    },
+    {
+      "company": "Jane Street",
+      "ats": "greenhouse",
+      "tier": 0,
+      "params": {
+        "slug": "janestreet"
+      },
+      "careers_url": "https://boards.greenhouse.io/janestreet",
+      "access": {
+        "robots": "unknown: see verified.json hosts (robots.txt hash recorded by verify-targets)",
+        "tos": "unreviewed",
+        "enabled": true,
+        "note": "triage 2026-12-17 (PRD #160): was a playwright target with no collector; an aggregator says roles are read from a Greenhouse board; token unconfirmed. Not live-verified by the triage itself: the dated probe result is in verified.json (verify-targets)"
+      },
+      "_status": "unverified"
+    },
+    {
+      "company": "Salesforce",
+      "ats": "workday",
+      "tier": 1,
+      "params": {
+        "slug": "salesforce",
+        "wd_instance": "wd12",
+        "wd_board": "External_Career_Site",
+        "host": "salesforce.wd12.myworkdayjobs.com"
+      },
+      "careers_url": "https://salesforce.wd12.myworkdayjobs.com/External_Career_Site",
+      "access": {
+        "robots": "unknown: see verified.json hosts",
+        "tos": "unreviewed",
+        "enabled": true,
+        "note": "triage 2026-12-17 (PRD #160): was a playwright target with no collector; Workday tenant and board name are a guess from the common Salesforce pattern . Not live-verified by the triage itself: the dated probe result is in verified.json (Workday often answers 429 from shared IPs)"
+      },
+      "_status": "unverified"
     }
   ]
 }

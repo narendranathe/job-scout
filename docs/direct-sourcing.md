@@ -344,3 +344,17 @@ and is re-checked on the next run, as is any result that said nothing durable
 `--force`. Workday often answers 429 from shared IPs, so verifying those tenants may
 take several runs.
 
+### The 28 former Playwright targets
+
+Every target is now either collectable or an explicit gap (`test_breadth_targets.py`):
+the 28 targets that carried `ats = "playwright"` (no collector ever existed) were triaged
+on 2026-12-17 from public-web search results, with no request to the employers except the
+verification probes below. Candidates with a public ATS board became ordinary targets in
+`targets/ats.json` (Greenhouse, Ashby, one Workday guess); the rest are
+`portal_unsupported` entries in `targets/portals.json` with `params.status`
+(`unsupported` | `restricted`), a reason, the careers URL and the decision date, so the
+coverage dashboard shows them as gaps. "No public ATS endpoint found" means public-web
+search found none, not that none exists. Rippling runs its own ATS (no collector here; a
+collector is a follow-up). New targets carry `tos: unreviewed`: the owner reviews `access`
+and `tos` before relying on them.
+

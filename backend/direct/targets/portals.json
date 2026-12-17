@@ -250,6 +250,272 @@
         "note": "2026-12-16: jobs.citi.com/terms-of-use redirects to citigroup.com/global/terms: 'Unauthorized use of Citigroup's web sites and systems including but not limited to data scraping'. sitemap + JSON-LD were readable but are not used."
       },
       "_decision": "manual-only"
+    },
+    {
+      "company": "Two Sigma",
+      "ats": "portal_unsupported",
+      "tier": 0,
+      "params": {
+        "status": "unsupported",
+        "reason": "own-hosted careers portal (careers.twosigma.com); no public ATS endpoint found by public-web search; no request made",
+        "search_url": "https://www.twosigma.com/careers",
+        "decided": "2026-12-17"
+      },
+      "careers_url": "https://www.twosigma.com/careers",
+      "access": {
+        "robots": "not checked (no request made)",
+        "tos": "unreviewed",
+        "enabled": true,
+        "note": "triage 2026-12-17 (PRD #160): was a playwright target with no collector; reported as a gap with the careers URL, not collected"
+      },
+      "_decision": "unsupported"
+    },
+    {
+      "company": "D.E. Shaw",
+      "ats": "portal_unsupported",
+      "tier": 0,
+      "params": {
+        "status": "unsupported",
+        "reason": "own application portal (apply.deshaw.com); no public ATS endpoint found by public-web search; no request made",
+        "search_url": "https://apply.deshaw.com",
+        "decided": "2026-12-17"
+      },
+      "careers_url": "https://apply.deshaw.com",
+      "access": {
+        "robots": "not checked (no request made)",
+        "tos": "unreviewed",
+        "enabled": true,
+        "note": "triage 2026-12-17 (PRD #160): was a playwright target with no collector; reported as a gap with the careers URL, not collected"
+      },
+      "_decision": "unsupported"
+    },
+    {
+      "company": "Citadel Securities",
+      "ats": "portal_unsupported",
+      "tier": 0,
+      "params": {
+        "status": "unsupported",
+        "reason": "own careers site (citadelsecurities.com/careers/open-roles); no public ATS endpoint found by public-web search; no request made",
+        "search_url": "https://www.citadelsecurities.com/careers/open-roles/",
+        "decided": "2026-12-17"
+      },
+      "careers_url": "https://www.citadelsecurities.com/careers/open-roles/",
+      "access": {
+        "robots": "not checked (no request made)",
+        "tos": "unreviewed",
+        "enabled": true,
+        "note": "triage 2026-12-17 (PRD #160): was a playwright target with no collector; reported as a gap with the careers URL, not collected"
+      },
+      "_decision": "unsupported"
+    },
+    {
+      "company": "Citadel",
+      "ats": "portal_unsupported",
+      "tier": 0,
+      "params": {
+        "status": "unsupported",
+        "reason": "own careers site (citadel.com/careers/open-positions); no public ATS endpoint found by public-web search; no request made",
+        "search_url": "https://www.citadel.com/careers/open-positions/",
+        "decided": "2026-12-17"
+      },
+      "careers_url": "https://www.citadel.com/careers/open-positions/",
+      "access": {
+        "robots": "not checked (no request made)",
+        "tos": "unreviewed",
+        "enabled": true,
+        "note": "triage 2026-12-17 (PRD #160): was a playwright target with no collector; reported as a gap with the careers URL, not collected"
+      },
+      "_decision": "unsupported"
+    },
+    {
+      "company": "Tower Research Capital",
+      "ats": "portal_unsupported",
+      "tier": 0,
+      "params": {
+        "status": "unsupported",
+        "reason": "own careers site (tower-research.com/positions); no public ATS endpoint found by public-web search; no request made",
+        "search_url": "https://tower-research.com/positions",
+        "decided": "2026-12-17"
+      },
+      "careers_url": "https://tower-research.com/positions",
+      "access": {
+        "robots": "not checked (no request made)",
+        "tos": "unreviewed",
+        "enabled": true,
+        "note": "triage 2026-12-17 (PRD #160): was a playwright target with no collector; reported as a gap with the careers URL, not collected"
+      },
+      "_decision": "unsupported"
+    },
+    {
+      "company": "Millennium Management",
+      "ats": "portal_unsupported",
+      "tier": 0,
+      "params": {
+        "status": "unsupported",
+        "reason": "careers site on mlp.com; an aggregator reports an Eightfold tenant but its host and domain are unverified, so no eightfold target is defined; no request made",
+        "search_url": "https://www.mlp.com/careers/",
+        "decided": "2026-12-17"
+      },
+      "careers_url": "https://www.mlp.com/careers/",
+      "access": {
+        "robots": "not checked (no request made)",
+        "tos": "unreviewed",
+        "enabled": true,
+        "note": "triage 2026-12-17 (PRD #160): was a playwright target with no collector; reported as a gap with the careers URL, not collected"
+      },
+      "_decision": "unsupported"
+    },
+    {
+      "company": "Rippling",
+      "ats": "portal_unsupported",
+      "tier": 1,
+      "params": {
+        "status": "unsupported",
+        "reason": "Rippling's own ATS (ats.rippling.com) has no collector in this package; a collector is a follow-up; no request made",
+        "search_url": "https://www.rippling.com/careers",
+        "decided": "2026-12-17"
+      },
+      "careers_url": "https://www.rippling.com/careers",
+      "access": {
+        "robots": "not checked (no request made)",
+        "tos": "unreviewed",
+        "enabled": true,
+        "note": "triage 2026-12-17 (PRD #160): was a playwright target with no collector; reported as a gap with the careers URL, not collected"
+      },
+      "_decision": "unsupported"
+    },
+    {
+      "company": "Bloomberg",
+      "ats": "portal_unsupported",
+      "tier": 0,
+      "params": {
+        "status": "unsupported",
+        "reason": "own careers portal (account-based job alerts); no public ATS endpoint found by public-web search; no request made",
+        "search_url": "https://www.bloomberg.com/company/careers",
+        "decided": "2026-12-17"
+      },
+      "careers_url": "https://www.bloomberg.com/company/careers",
+      "access": {
+        "robots": "not checked (no request made)",
+        "tos": "unreviewed",
+        "enabled": true,
+        "note": "triage 2026-12-17 (PRD #160): was a playwright target with no collector; reported as a gap with the careers URL, not collected"
+      },
+      "_decision": "unsupported"
+    },
+    {
+      "company": "Fidelity",
+      "ats": "portal_unsupported",
+      "tier": 1,
+      "params": {
+        "status": "unsupported",
+        "reason": "own careers site (jobs.fidelity.com/en/jobs/); vendor not identified, no public feed found by public-web search; no request made",
+        "search_url": "https://jobs.fidelity.com/en/jobs/",
+        "decided": "2026-12-17"
+      },
+      "careers_url": "https://jobs.fidelity.com/en/jobs/",
+      "access": {
+        "robots": "not checked (no request made)",
+        "tos": "unreviewed",
+        "enabled": true,
+        "note": "triage 2026-12-17 (PRD #160): was a playwright target with no collector; reported as a gap with the careers URL, not collected"
+      },
+      "_decision": "unsupported"
+    },
+    {
+      "company": "Grubhub",
+      "ats": "portal_unsupported",
+      "tier": 2,
+      "params": {
+        "status": "unsupported",
+        "reason": "own careers site (careers.grubhub.com); vendor not identified, no public ATS endpoint found by public-web search; no request made",
+        "search_url": "https://careers.grubhub.com",
+        "decided": "2026-12-17"
+      },
+      "careers_url": "https://careers.grubhub.com",
+      "access": {
+        "robots": "not checked (no request made)",
+        "tos": "unreviewed",
+        "enabled": true,
+        "note": "triage 2026-12-17 (PRD #160): was a playwright target with no collector; reported as a gap with the careers URL, not collected"
+      },
+      "_decision": "unsupported"
+    },
+    {
+      "company": "Snowflake",
+      "ats": "portal_unsupported",
+      "tier": 1,
+      "params": {
+        "status": "unsupported",
+        "reason": "Phenom-style tenant (careers.snowflake.com); Phenom vendor decision 2026-12-17 in portals.md section 1.6: no vendor collector; the generic sitemap route needs a human terms review first",
+        "search_url": "https://careers.snowflake.com/",
+        "decided": "2026-12-17"
+      },
+      "careers_url": "https://careers.snowflake.com/",
+      "access": {
+        "robots": "fetched 2026-12-17: allows job pages, disallows */apply and widget paths; Sitemap line present",
+        "tos": "unreviewed",
+        "enabled": true,
+        "note": "triage 2026-12-17 (PRD #160): was a playwright target with no collector; reported as a gap with the careers URL, not collected"
+      },
+      "_decision": "unsupported"
+    },
+    {
+      "company": "BlackRock",
+      "ats": "portal_unsupported",
+      "tier": 1,
+      "params": {
+        "status": "unsupported",
+        "reason": "Radancy/TalentBrew-style tenant (careers.blackrock.com); Radancy vendor decision 2026-12-17 in portals.md section 1.7: the vendor search path is disallowed by robots.txt; the generic sitemap route needs a human terms review first",
+        "search_url": "https://careers.blackrock.com/",
+        "decided": "2026-12-17"
+      },
+      "careers_url": "https://careers.blackrock.com/",
+      "access": {
+        "robots": "fetched 2026-12-17: Disallow:/search-jobs/ only",
+        "tos": "unreviewed",
+        "enabled": true,
+        "note": "triage 2026-12-17 (PRD #160): was a playwright target with no collector; reported as a gap with the careers URL, not collected"
+      },
+      "_decision": "unsupported"
+    },
+    {
+      "company": "SIG",
+      "ats": "portal_unsupported",
+      "tier": 0,
+      "params": {
+        "status": "restricted",
+        "reason": "iCIMS tenant (careers-sig.icims.com) whose robots.txt is 'User-agent: * / Disallow: /' (fetched 2026-12-17); iCIMS vendor decision in portals.md section 1.4",
+        "search_url": "https://careers.sig.com/",
+        "decided": "2026-12-17"
+      },
+      "careers_url": "https://careers.sig.com/",
+      "access": {
+        "robots": "disallowed: careers-sig.icims.com robots.txt is Disallow: / for all agents (fetched 2026-12-17)",
+        "tos": "manual-only",
+        "enabled": true,
+        "note": "triage 2026-12-17 (PRD #160): was a playwright target with no collector; iCIMS terms (icims.com, modified 2024-04-01) bar robots and spiders on the iCIMS website; the tenant robots.txt forbids all paths"
+      },
+      "_decision": "manual-only"
+    },
+    {
+      "company": "Confluent",
+      "ats": "portal_unsupported",
+      "tier": 1,
+      "params": {
+        "status": "unsupported",
+        "reason": "own careers site (careers.confluent.io); the Greenhouse board token confluent answers 404 (stream 01, 2026-12-16); no public ATS endpoint found by public-web search",
+        "search_url": "https://careers.confluent.io/open-positions",
+        "decided": "2026-12-17"
+      },
+      "careers_url": "https://careers.confluent.io/open-positions",
+      "access": {
+        "robots": "not checked (no request made)",
+        "tos": "unreviewed",
+        "enabled": true,
+        "note": "triage 2026-12-17 (PRD #160): was a playwright target with no collector; reported as a gap with the careers URL, not collected"
+      },
+      "_decision": "unsupported"
     }
   ]
 }
