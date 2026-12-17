@@ -233,3 +233,25 @@ def test_real_profile_with_a_passphrase_leaves_only_ciphertext_in_every_uploadab
     assert leaked(everything) == []
     assert guard.scan_public_paths(real_profile=True) == []
     assert not any(s in res.stdout + res.stderr for s in PRIVATE_SENTINELS + (passphrase,))
+
+
+# --------------------------------------------------------------------------- docs
+
+
+def test_the_docs_have_one_section_for_this_prd_and_it_matches_the_commands():
+    text = (REPO / "docs" / "direct-sourcing.md").read_text(encoding="utf-8")
+    heading = "## Safe real-profile mode, publication stance and first-run doctor"
+    assert text.count(heading) == 1 and text.index(heading) > text.index("## Known gaps")    # at the end
+    section = text.split(heading, 1)[1]
+    assert "## " not in section                                                               # it is the last section
+    for needle in ("DIRECT_CANDIDATE_JSON_B64", "DIRECT_STATE_PASSPHRASE", "state_unprotected", "doctor --ci",
+                   "import-registry --dry-run", "python -m direct init", "exit codes", "private", "public"):
+        assert needle.lower() in section.lower(), needle
+    from direct import cli
+    from direct.safe.doctor_checks import GROUPS
+
+    names = set(cli.build_parser()._subparsers._group_actions[0].choices)
+    assert {"doctor", "init", "import-registry"} <= names
+    for group in GROUPS:
+        assert group in section
+    assert not any(s in text for s in PRIVATE_SENTINELS)

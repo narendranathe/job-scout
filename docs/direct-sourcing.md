@@ -293,3 +293,83 @@ See "Open Issues and Next Work" in `specs/README.md`. In short: Workday roles ar
 title-scored until detail fetch has run; nine hard portals are unsupported by
 design; the real apply `registry.json` was not available, so its loader is
 tolerant and unverified against the real file; Ollama rerank was never run live.
+
+## Safe real-profile mode, publication stance and first-run doctor
+
+The repository is public. This section is the stance and the tooling that keeps a real
+candidate profile usable without leaking it (PRD #159; code in `backend/direct/safe/`).
+The default is conservative: a scheduled run with no secrets scores a placeholder
+profile and publishes nothing candidate-derived.
+
+**Two export modes.** `private` (verdicts, scores, reasons, claim state) is local only.
+`public` is metadata only and the only mode allowed to write under `frontend/public` or
+into an uploaded artifact: per role `title`, `company`, `location`, `url`, `ats`,
+`remote` and a coarse first-seen age bucket (`<1d`, `1-3d`, `3-7d`, `7-30d`, `>30d`),
+built from explicit allow-lists (a field nobody named is dropped, so a new column is
+private by default). It lists every open role regardless of verdict, because the
+selection itself says what you look for. No description, snippet or evidence text is
+ever read (consistent with #133). `DIRECT_EXPORT_MODE=public|private` or the destination
+selects the mode (a public path means `public`); a `private` write to a public path
+raises `PublicationError`. Extra public roots for unusual layouts: `DIRECT_PUBLIC_DIRS`,
+`DIRECT_STAGING_DIR`.
+
+**Profile from a secret.** Scheduled runs have no gitignored `candidate.local.json`.
+Set the repository secret `DIRECT_CANDIDATE_JSON_B64` to `base64 -w0 candidate.local.json`.
+The doctor step decodes it in memory; `python -m direct.safe.secret_profile materialize`
+writes a runtime temp file (directory `0700`, file `0600`, never inside a public path)
+and exports only its path as `DIRECT_CANDIDATE_PATH`. Precedence of `load_candidate`:
+explicit path, then an existing `$DIRECT_CANDIDATE_PATH` file, then the secret, then
+`candidate.local.json`, then the placeholder. A secret that is set but does not decode
+or validate is an error, never a silent fallback. GitHub's masking does not cover
+derived values (verdicts, skills), so nothing in the workflow prints any.
+
+**Encrypted state or none.** `direct.db` carries `first_seen_at` and, with a real
+profile, verdicts and claim state. What the cache and the artifact save is the staging
+directory (`.direct-staging`), decided by `python -m direct.safe.state_cli`:
+
+| profile | `DIRECT_STATE_PASSPHRASE` | staged and saved |
+|---------|---------------------------|------------------|
+| placeholder | any | plain `direct.db` (nothing about you) |
+| real | 16+ characters, `openssl` present | `direct.db.enc` (ciphertext only) |
+| real | unset or no `openssl` | nothing; critical `state_unprotected` alarm; every run starts empty |
+
+Encryption is `openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt` with the passphrase
+read from the environment (`-pass env:DIRECT_STATE_PASSPHRASE`), never from an
+argument. A decrypt only counts when the result is a SQLite file. An encrypted artifact
+of a public repository is still downloadable; if the passphrase leaks, rotate it and
+start one run with the `bootstrap` input (the old ciphertext becomes unreadable).
+Whether a real profile should run on a hosted runner at all, or only locally, is the
+owner's call; both are safe, and `DIRECT_STATE_ARTIFACT=false` drops the artifact.
+
+**Workflow.** `direct-sweep.yml` runs `python -m direct doctor --ci` first, then
+materializes the profile, restores state through the staging directory, exports the
+coverage in public mode, re-scans it with `doctor --only public_leaks` (the upload
+needs that step to pass) and saves state through `state_cli save`.
+
+**`python -m direct doctor`** is offline and read-only (a missing database is reported,
+never created) and prints codes, counts and ages, never candidate values or paths.
+Groups (`--only`): `profile` (real or placeholder, file mode, tracked by git, inside a
+public path), `protection` (passphrase strength, openssl, persistence), `models`
+(embedder and sqlite-vec importable; Ollama is not probed), `dependencies` (versions
+against `requirements-direct.txt`), `registry` (configured, imported, stale or changed
+file), `state` (present, readable, age), `public_leaks` (structural scan of the export
+and staging directory against the allow-lists, plus a term scan of direct outputs).
+Exit codes: `0` fine, `1` at least one failure, `2` warnings only; `--ci` prints
+GitHub annotations, defers the state and registry checks, and maps warnings to `0`
+(the workflow's degraded modes are by design and alarmed at run time) while failures
+still stop the run.
+
+**`python -m direct init`** asks for the profile interactively. Hidden questions (visa
+need, compensation, every skill list) use `getpass`; nothing typed is printed back or
+logged; invalid answers name the question and the allowed set, never the value. The file
+is created `0600` (`O_EXCL`, or a `0600` temp file with `--force`), refused inside a
+public path, and written only after the whole profile validated.
+
+**`python -m direct import-registry --dry-run`** parses and reports without writing or
+creating the database: rows, entries, unusable rows by row reference, entries with a
+url, id only and title-only, how many hide a posting versus only bookmark it, how many
+match a stored role, and up to `--examples N` (default 3, `0` hides) truncated
+`company | title` examples of title-only entries. Those examples are the only registry
+content ever printed (dry run, stdout, local use); a real import still prints counts
+only. Run it before the first digest: title-only entries re-surface when a posting
+words the title differently.
