@@ -41,6 +41,7 @@ ADDITIVE_ROLE_COLUMNS = {
     "external_id": "TEXT",
     "embedding_model": "TEXT",
     "missing_runs": "INTEGER NOT NULL DEFAULT 0",
+    "comp_currency": "TEXT",  # ISO code of comp_min/comp_max when the collector knows it
 }
 ROLE_COLUMNS = PRD_ROLE_COLUMNS + tuple(ADDITIVE_ROLE_COLUMNS)
 
@@ -79,7 +80,8 @@ CREATE TABLE IF NOT EXISTS roles (
     claimed_at      TEXT,
     external_id     TEXT,
     embedding_model TEXT,
-    missing_runs    INTEGER NOT NULL DEFAULT 0
+    missing_runs    INTEGER NOT NULL DEFAULT 0,
+    comp_currency   TEXT
 )
 """
 

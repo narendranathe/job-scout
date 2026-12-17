@@ -33,6 +33,20 @@ Adapters cover Greenhouse, Ashby, Workday, Lever, SmartRecruiters and BambooHR. 
 
 For architecture decisions and open work, see the [engineering notes](specs/README.md).
 
+## Direct sourcing
+
+Alongside the aggregator-style scraper there is a second pipeline, `backend/direct/`, that reads roles straight from employer ATS endpoints so new postings show up before aggregators list them. It keeps every role in its own SQLite store, scores them against a private candidate profile (knockout rules first, then embeddings, then an optional local LLM rerank), sends a new-PASS digest four times a day and exposes an MCP server plus a human approval gate. It never submits an application: the human does. Candidate-specific facts live only in the gitignored `backend/direct/candidate.local.json`.
+
+```bash
+cd backend
+pip install -r requirements.txt -r requirements-direct.txt   # optional dependencies
+python -m direct --help
+python -m direct sweep --dry-run --mode fast
+python -m direct eval
+```
+
+Setup, the stage order, coverage statuses and the GitHub Actions workflow are in [docs/direct-sourcing.md](docs/direct-sourcing.md).
+
 ## Run it
 
 ```bash

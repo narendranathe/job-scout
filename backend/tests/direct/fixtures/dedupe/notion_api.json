@@ -1,0 +1,92 @@
+{
+ "object": "list",
+ "results": [
+  {
+   "object": "page",
+   "id": "p1",
+   "url": "https://www.notion.so/synthetic-page-1",
+   "properties": {
+    "Name": {
+     "id": "x",
+     "type": "title",
+     "title": [
+      {
+       "plain_text": "Notion Co"
+      }
+     ]
+    },
+    "Role": {
+     "id": "x",
+     "type": "rich_text",
+     "rich_text": [
+      {
+       "plain_text": "Senior Data Engineer"
+      }
+     ]
+    },
+    "Job URL": {
+     "id": "x",
+     "type": "url",
+     "url": "https://boards.greenhouse.io/notionco/jobs/9100001"
+    },
+    "Status": {
+     "id": "x",
+     "type": "select",
+     "select": {
+      "name": "Applied"
+     }
+    },
+    "Applied": {
+     "id": "x",
+     "type": "date",
+     "date": {
+      "start": "2026-11-02"
+     }
+    }
+   }
+  },
+  {
+   "object": "page",
+   "id": "p2",
+   "properties": {
+    "Name": {
+     "id": "x",
+     "type": "title",
+     "title": [
+      {
+       "plain_text": "Other Co"
+      }
+     ]
+    },
+    "Position": {
+     "id": "x",
+     "type": "rich_text",
+     "rich_text": [
+      {
+       "plain_text": "Staff Data Engineer"
+      }
+     ]
+    },
+    "Status": {
+     "id": "x",
+     "type": "status",
+     "status": {
+      "name": "Interview"
+     }
+    }
+   }
+  },
+  {
+   "object": "page",
+   "id": "p3",
+   "properties": {
+    "Name": {
+     "id": "x",
+     "type": "title",
+     "title": []
+    }
+   }
+  }
+ ],
+ "has_more": false
+}

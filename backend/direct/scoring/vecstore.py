@@ -39,9 +39,15 @@ class VectorStoreUnavailable(RuntimeError):
 
 
 def _unit(vec: Sequence[float]) -> list[float]:
-    values = [float(v) for v in vec]
+    """L2-normalise; a zero vector stays zero and non-finite components (NaN,
+    inf) are treated as 0 so every backend sees the same finite input."""
+    values = [float(v) if math.isfinite(float(v)) else 0.0 for v in vec]
     norm = math.sqrt(sum(v * v for v in values))
     return [v / norm for v in values] if norm > 0 else values
+
+
+def _is_zero(vec: Sequence[float]) -> bool:
+    return not any(vec)
 
 
 def _order(hits: list[tuple[str, float]], k: int) -> list[tuple[str, float]]:
@@ -133,14 +139,27 @@ class SqliteVecStore(VectorStore):
                 pass
         conn.execute(f"CREATE VIRTUAL TABLE vecs USING vec0(embedding float[{self.dim}] distance_metric=cosine)")
         self._conn = conn
-        self._rowid: dict[str, int] = {}
+        self._rowid: dict[str, int] = {}   # keys with a non-zero vector (indexed in vec0)
         self._key: dict[int, str] = {}
+        self._zeros: set[str] = set()      # keys with a zero vector: cosine is 0.0 by definition
+        self._next_rowid = 1
 
     def add(self, key: str, vector: Sequence[float]) -> None:
-        blob = _f32(self._check(vector))
+        unit = self._check(vector)
         rid = self._rowid.get(key)
+        if _is_zero(unit):
+            # vec0 answers a NULL distance for a zero vector; keep it out of the
+            # index and report similarity 0.0 (same as BruteForceStore)
+            if rid is not None:
+                self._conn.execute("DELETE FROM vecs WHERE rowid = ?", (rid,))
+                del self._rowid[key], self._key[rid]
+            self._zeros.add(key)
+            return
+        blob = _f32(unit)
+        self._zeros.discard(key)
         if rid is None:
-            rid = len(self._rowid) + 1
+            rid = self._next_rowid
+            self._next_rowid += 1
             self._rowid[key] = rid
             self._key[rid] = key
             self._conn.execute("INSERT INTO vecs(rowid, embedding) VALUES (?, ?)", (rid, blob))
@@ -149,16 +168,25 @@ class SqliteVecStore(VectorStore):
 
     def search(self, query: Sequence[float], k: int = 5) -> list[tuple[str, float]]:
         q = self._check(query)
-        if not self._rowid or k < 1:
+        if k < 1 or len(self) == 0:
             return []
-        rows = self._conn.execute(
-            "SELECT rowid, distance FROM vecs WHERE embedding MATCH ? AND k = ? ORDER BY distance",
-            (_f32(q), min(int(k), len(self._rowid))),
-        ).fetchall()
-        return _order([(self._key[r[0]], 1.0 - float(r[1])) for r in rows], k)
+        hits: list[tuple[str, float]] = [(key, 0.0) for key in self._zeros]
+        if self._rowid:
+            if _is_zero(q):
+                hits.extend((key, 0.0) for key in self._rowid)
+            else:
+                rows = self._conn.execute(
+                    "SELECT rowid, distance FROM vecs WHERE embedding MATCH ? AND k = ? ORDER BY distance",
+                    (_f32(q), min(int(k), len(self._rowid))),
+                ).fetchall()
+                for rid, dist in rows:
+                    # a NULL / non-finite distance carries no similarity information
+                    sim = 1.0 - float(dist) if dist is not None and math.isfinite(float(dist)) else 0.0
+                    hits.append((self._key[rid], sim))
+        return _order(hits, k)
 
     def __len__(self) -> int:
-        return len(self._rowid)
+        return len(self._rowid) + len(self._zeros)
 
     def close(self) -> None:
         self._conn.close()

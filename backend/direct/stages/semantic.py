@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
+import math
 from typing import Optional, Sequence
 
 from direct.models import PipelineRole, compute_content_hash, pack_embedding
@@ -65,6 +66,11 @@ def _pool(chunks: Sequence[T.Chunk], vectors: dict) -> Optional[list[float]]:
         for i, v in enumerate(vec):
             acc[i] += ch.weight * v
     return l2_normalize(acc) if acc is not None else None
+
+
+def _usable(vec: Sequence[float]) -> bool:
+    """True when ``vec`` is finite and not all-zero (cosine is meaningful)."""
+    return all(math.isfinite(v) for v in vec) and any(vec)
 
 
 class _Fallback(Exception):
@@ -159,15 +165,31 @@ class SemanticStage(Stage):
             results.append((pr, vec, reused is None))
         try:
             for pr, vec, fresh_vec in results:
-                hits = index.search(vec, TOP_K_PROFILE_CHUNKS)
-                cos = sum(s for _, s in hits) / len(hits) if hits else 0.0
+                cos = self._similarity(ctx, index, vec)
                 score = round(embedder.calibrate(cos), 4)
                 self._verdict(ctx, pr, score, cos, embedder)
-                if fresh_vec:
+                if fresh_vec and all(math.isfinite(v) for v in vec):
                     pr.embedding = pack_embedding(vec)
                     pr.embedding_model = embedder.model_id
         finally:
             index.close()
+
+    @staticmethod
+    def _similarity(ctx: StageContext, index, vec: Sequence[float]) -> float:
+        """Mean cosine to the best profile passages; 0.0 for an unusable
+        (zero / NaN) role vector or a failing index, so one bad role never
+        aborts the stage for the roles after it."""
+        if not _usable(vec):
+            ctx.run_flags["semantic_unscorable_roles"] = ctx.run_flags.get("semantic_unscorable_roles", 0) + 1
+            return 0.0
+        try:
+            hits = index.search(vec, TOP_K_PROFILE_CHUNKS)
+        except Exception as exc:  # noqa: BLE001 - backend-specific errors must not take the stage down
+            log.warning("vector search failed (%s); scoring this role 0.0", type(exc).__name__)
+            ctx.run_flags["semantic_search_errors"] = ctx.run_flags.get("semantic_search_errors", 0) + 1
+            return 0.0
+        scores = [s for _, s in hits if math.isfinite(s)]
+        return sum(scores) / len(scores) if scores else 0.0
 
     @staticmethod
     def _embed_texts(embedder: Embedder, texts: Sequence[str], memo: dict) -> None:

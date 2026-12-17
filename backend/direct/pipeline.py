@@ -237,6 +237,7 @@ def run_sweep(
         "flags": {
             "candidate_is_example": bool(getattr(candidate, "is_example", False)),
             "degraded": list(ctx.degraded),
+            "run": _exportable_run_flags(ctx.run_flags),
         },
         "request_counts": dict(client.request_counts) if hasattr(client, "request_counts") else {},
         "stages_run": stages_run,
@@ -256,6 +257,20 @@ def run_sweep(
         conn, started_at, coverage, pass_count, cut_dict, finished_at=now_dt, mode=mode
     )
     return SweepResult(run_id, coverage, pass_count, cut_dict, current)
+
+
+def _exportable_run_flags(run_flags: Mapping) -> dict:
+    """The scalar run flags stages set (rerank=skipped, semantic_mode=lane_only, ...).
+
+    Injected services (embedder, clients, clocks) are not JSON scalars and are left out.
+    """
+    out: dict = {}
+    for key, value in sorted(run_flags.items()):
+        if isinstance(value, (bool, int, float)) or value is None:
+            out[str(key)] = value
+        elif isinstance(value, str):
+            out[str(key)] = value[:120]
+    return out
 
 
 def _snapshot(pr: PipelineRole) -> tuple:
@@ -370,6 +385,11 @@ def _sweep_target(
                         role.comp_min = prior["comp_min"]
                     if role.comp_max is None and prior.get("comp_max") is not None:
                         role.comp_max = prior["comp_max"]
+                    if (role.comp_min is not None or role.comp_max is not None) and prior.get("comp_currency") \
+                            and not role.extra.get("comp_currency") \
+                            and (role.comp_min, role.comp_max) == (prior.get("comp_min"), prior.get("comp_max")):
+                        # the figures are the stored ones, so the stored currency still applies
+                        role.extra["comp_currency"] = prior["comp_currency"]
                     role.refresh_hash()
                 store.upsert_role(conn, role, now_dt)
                 pipeline_roles.append(

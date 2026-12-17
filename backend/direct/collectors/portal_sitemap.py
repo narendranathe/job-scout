@@ -171,6 +171,17 @@ def _comp(posting: dict) -> Optional[tuple[int, int, str]]:
     return min(lo, hi), max(lo, hi), currency.strip().upper()
 
 
+def _external_id(host: str, path: str) -> str:
+    """Stable, posting-unique id derived from the canonical URL path.
+
+    The last path segment alone is only a slug and is shared by distinct
+    postings (``/jobs/r-1/senior-data-engineer`` vs ``/jobs/r-2/senior-data-engineer``),
+    so the whole path (which carries the requisition segment) is used.  The
+    JSON-LD identifier is not used because unfetched roles must be unique too.
+    """
+    return f"sitemap_jsonld:{host}:{path.strip('/').lower()}"
+
+
 def _identifier(posting: dict) -> Optional[str]:
     ident = posting.get("identifier")
     if isinstance(ident, dict):
@@ -313,7 +324,7 @@ class SitemapJsonLdCollector(Collector):
                 continue
             role = NormalizedRole(
                 url=url, company=target.company, title=title, ats=target.ats,
-                external_id=f"sitemap_jsonld:{host}:{path.strip('/').rsplit('/', 1)[-1]}",
+                external_id=_external_id(host, path),
                 extra={"portal": "sitemap_jsonld", "title_from_slug": True, "sitemap_lastmod": lastmod},
             )
             roles.append(role)

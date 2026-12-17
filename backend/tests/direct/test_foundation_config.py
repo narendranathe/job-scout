@@ -157,7 +157,11 @@ def test_real_targets_dir_loads_and_covers_companies_py():
     assert len(non_pw) > 100
     assert set(non_pw) <= names
     pw = [c["name"] for c in COMPANIES if c["ats"] == "playwright"]
-    assert all(ts.get(n).ats == "playwright" for n in pw)
+    # a playwright entry in companies.py stays playwright unless the portals file
+    # deliberately overrides it with a direct (eightfold, sitemap) or documented
+    # unsupported-portal target
+    assert all(ts.get(n).ats == "playwright" or "portals" in ts.sources[n] for n in pw)
+    assert all(ts.get(n) is not None for n in pw)
     for name, wd in (("PayPal", "wd1"), ("Palo Alto Networks", "wd5"), ("Walmart", "wd504")):
         t = ts.get(name)
         assert t is not None and t.ats == "workday" and t.params["wd_instance"] == wd

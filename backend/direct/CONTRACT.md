@@ -48,7 +48,12 @@ claimed_by, status`.
 
 Additive (non-PRD) columns, all optional for readers: `content_hash`,
 `claimed_at`, `external_id`, `embedding_model`, `missing_runs` (consecutive ok
-runs the role was absent; drives `reconcile_closed`).
+runs the role was absent; drives `reconcile_closed`), `comp_currency` (ISO code
+of `comp_min`/`comp_max`, taken from `NormalizedRole.extra["comp_currency"]`; it
+is kept together with the figures: a thin re-collect without comp keeps both, new
+figures replace both, and the pipeline copies the stored currency back into
+`role.extra` when it hydrates stored comp, so knockouts never compare a foreign
+currency as if it were the candidate's).
 
 `runs`: `id, started_at, coverage (JSON), pass_count, cut_counts (JSON)`;
 additive `finished_at`, `mode`.  `kv(key, value, updated_at)` is a tiny
@@ -86,6 +91,13 @@ manager; `get_kv/set_kv`.
 omits them (list endpoints are often thin) and only touches
 `verdict/score/reasons/embedding/embedding_model/status/claimed_*` when you pass
 them explicitly.
+
+`kv` key namespaces (one owner each; others must not read-modify-write them):
+
+| key pattern | owner |
+|-------------|-------|
+| `approval:*`, `approval_fail:*`, `approval_req:*`, `claim_lease:*` | 04 mcp-server (approval gate and the holder's claim lease length) |
+| `scheduler.*` (`scheduler.last_digest_at`, `scheduler.last_heartbeat_date`, `scheduler.alarms_last_run_id`, ...; see `direct/scheduler/state.py`) | 05 scheduler-alerts |
 
 Need another additive column? Ask via `foundation_issues`; do not `ALTER` the
 shared tables yourself.
@@ -228,7 +240,9 @@ report. Current registry:
 | ats name | owner | notes |
 |----------|-------|-------|
 | `greenhouse`, `lever`, `ashby`, `smartrecruiters`, `bamboohr`, `workday` | 01 ats-collectors | `workday` is the CXS JSON API; params `slug`, `wd_instance`, `wd_board`, `host` |
-| `eightfold`, `oracle_hcm`, `taleo`, `icims`, `successfactors`, `phenom`, `radancy` and any `portal_<company>` style one-off | 02 hard-portals | name = the vendor in lowercase snake_case |
+| `eightfold`, `oracle_hcm`, `taleo`, `icims`, `successfactors`, `phenom`, `radancy` and any `portal_<company>` style one-off | 02 hard-portals | name = the vendor in lowercase snake_case. Registered today: `eightfold`, `oracle_hcm` |
+| `sitemap_jsonld` | 02 hard-portals | portals that publish a sitemap of posting pages carrying schema.org `JobPosting` JSON-LD (no private API) |
+| `portal_unsupported` | 02 hard-portals | a documented "will not collect" marker (robots/ToS/session token); reports `restricted` or `unsupported` with zero requests |
 | `playwright` | nobody (reserved) | marks targets that would need a headless browser; no collector exists, they are reported `unsupported` and R2 forbids evasion |
 
 If both 01 and 02 find the same vendor, the stream that created the
@@ -327,7 +341,8 @@ Coverage JSON (stored in `runs.coverage`):
 ```
 {schema_version: 1, started_at, mode,
  targets: [CoverageEntry...],
- flags: {candidate_is_example, degraded: ["component: reason", ...]},
+ flags: {candidate_is_example, degraded: ["component: reason", ...],
+         run: {flag: scalar}},   # scalar ctx.run_flags, e.g. rerank=skipped, semantic_mode=lane_only
  request_counts: {host: n}, stages_run: [...],
  errors: [{kind: collector|stage|import|coverage_status|role, ...}],
  summary: {targets, status_counts, roles_seen, new_roles, new_pass, verdict_counts, duration_ms}}
@@ -370,7 +385,9 @@ network) is treated as disallow. A host that answers 429 is left alone for
 its Retry-After; three consecutive 401/403/challenges stop requests to that host.
 
 `FakeTransport().add("GET", "https://x/*", reply(...), ...)` (exact URL, glob
-or regex; reply sequences, last one sticky; `Reply(status, json=|text=|body=|
+or regex; **pitfall:** a glob is `fnmatch`, so `?` is a single-character
+wildcard, not a literal query-string marker: `.../jobs?*` also matches
+`.../jobs/1001`. Write `[?]` or pass a compiled regex. reply sequences, last one sticky; `Reply(status, json=|text=|body=|
 headers=|exc=)`, `timeout_reply()`, `error_reply()`; auto-304 for matching
 ETag; unrouted `robots.txt` -> 404, any other unrouted request raises
 `UnroutedRequest`; `.calls`, `.data_calls()`). `FakeClock` never sleeps

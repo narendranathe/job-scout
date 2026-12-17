@@ -48,6 +48,7 @@ import { Chips } from "./components/Chips.jsx";
 import { MRow, Chk } from "./components/MRow.jsx";
 // Per-tab modules (PR 10/N onward).
 import { MonitorTab } from "./tabs/MonitorTab.jsx";
+import { CoverageTab } from "./tabs/CoverageTab.jsx";
 import { PipelineTab } from "./tabs/PipelineTab.jsx";
 import { TrendsTab } from "./tabs/TrendsTab.jsx";
 import { AnalyticsTab } from "./tabs/AnalyticsTab.jsx";
@@ -1878,7 +1879,7 @@ export default function App() {
   );
 
   const trackerCount = Object.keys(apps).length;
-  const TABS = ["jobs","rare","analytics","companies","trends","tracker","vault","pipeline","monitor"];
+  const TABS = ["jobs","rare","analytics","companies","trends","tracker","vault","pipeline","monitor","coverage"];
 
   // Slice 4 gate: returning user with a PIN but no session cookie →
   // full-page LoginScreen blocking everything else. We skip this when
@@ -2166,6 +2167,8 @@ export default function App() {
         {tab==='pipeline' && (
           <PipelineTab state={{ t, applications, appLoading, fetchApplications, setApplications }} />
         )}
+
+        {tab==='coverage' && <CoverageTab state={{ t, data }} />}
 
         {/* ════════════ MONITOR ════════════ */}
         {tab==='monitor' && (

@@ -196,3 +196,38 @@ def test_parse_sitemap_helpers():
     assert kind == "urlset" and rows[0] == (f"https://{HOST}/en/", "2026-12-01T00:00:00Z")
     assert jobposting_from_html("<script type='application/ld+json'>[{\"@type\": [\"Thing\", \"JobPosting\"], \"title\": \"X\"}]</script>")["title"] == "X"
     assert jobposting_from_html("<html></html>") is None
+
+
+# --- regression: slug-only external_id collided across distinct postings --------
+
+SAME_SLUG_SITEMAP = f"""<?xml version="1.0" encoding="utf-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://{HOST}/en/jobs/r-500/senior-data-engineer/</loc><lastmod>2026-12-16T00:00:00Z</lastmod></url>
+  <url><loc>https://{HOST}/en/jobs/r-501/senior-data-engineer/</loc><lastmod>2026-12-16T00:00:00Z</lastmod></url>
+</urlset>"""
+
+
+def _route_same_slug(tr, detail=False):
+    tr.add("GET", SITEMAP, Reply(status=200, text=SAME_SLUG_SITEMAP, headers={"Content-Type": "application/xml"}))
+    if not detail:
+        tr.add("GET", f"https://{HOST}/en/jobs/*", Reply(status=404, text="nope"))
+
+
+def test_same_slug_distinct_req_ids_get_distinct_external_ids(fake_client):
+    _route_same_slug(fake_client.transport)
+    res = run(fake_client, tgt(detail_limit=0))
+    assert len(res.roles) == 2
+    ids = {r.external_id for r in res.roles}
+    assert len(ids) == 2, ids
+
+
+def test_same_slug_postings_both_survive_dedupe_stage(tmp_db, fake_client, synthetic_candidate, fixed_now):
+    from direct.stages.dedupe import DedupeStage
+    _route_same_slug(fake_client.transport)
+    for _ in range(2):  # the stage indexes stored roles, so the collision shows from the second sweep
+        res = run_sweep(tmp_db, [tgt(detail_limit=0)], [SitemapJsonLdCollector()], [DedupeStage()],
+                        fake_client, synthetic_candidate, fixed_now)
+        assert res.coverage["summary"]["roles_seen"] == 2
+    rows = tmp_db.execute("SELECT url, status, reasons FROM roles ORDER BY url").fetchall()
+    assert len(rows) == 2
+    assert not any(r["status"] == "skipped" for r in rows), [dict(r) for r in rows]

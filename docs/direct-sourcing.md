@@ -1,0 +1,295 @@
+# JobScout Direct Sourcing
+
+Direct Sourcing pulls roles straight from employer applicant-tracking-system (ATS)
+endpoints, so a new posting is visible here before aggregators such as LinkedIn
+list it. It lives in `backend/direct/` and runs next to, not inside, the original
+JobScout scraper (the original dashboard feed is untouched, apart from one
+additive field described below).
+
+```
+direct ATS APIs -> normalize -> dedupe -> knockout rules -> semantic score
+   -> LLM rerank (top 30) -> new-PASS digest (4x/day) -> agent claim (MCP)
+   -> human approval -> the human submits
+```
+
+**The human submits. This system never does.** There is no code that submits,
+auto-fills or posts an application, and none that scrapes behind a login or
+works around a bot wall (see [Rules the code enforces](#rules-the-code-enforces)).
+
+Engineering contract for contributors: `backend/direct/CONTRACT.md`. Per-stream
+notes: `backend/direct/docs/portals.md`, `backend/direct/dedupe/README.md`,
+`backend/direct/mcp_server/README.md`, `backend/direct/scoring/REASONS.md`.
+
+## Why this exists (what it fixes)
+
+| Problem | What changed |
+|---------|--------------|
+| The dashboard feed is capped at 500 jobs (`export_data.py` `LIMIT 500`) | The cap is kept, and `api-data.json` now also carries a top-level `total_active` so the dashboard can say how many active jobs are outside the feed. Direct Sourcing keeps every role in its own SQLite store. |
+| About 40 companies collected | `backend/config/companies.py` plus `backend/direct/targets/*.json` (see below) |
+| Workday thin, Eightfold / Oracle HCM / sitemap portals absent | Collectors for Greenhouse, Lever, Ashby, BambooHR, SmartRecruiters (blocked by its robots.txt), Workday, Eightfold, Oracle HCM and sitemap + JSON-LD portals |
+| Tenant migration silently rots endpoints (Walmart Workday `wd1` -> `wd504`) | Coverage status `tenant_migrated` and an alarm; Workday tries the configured instance, then a bounded set of probes, and caches the instance it discovered |
+| Endpoint failures (403, 422, 404 tokens) | Every target reports a coverage status; failures alarm; nothing is retried around a refusal |
+| `posted_at` from aggregators lags the employer | `first_seen_at` is stored once and never overwritten (enforced by a SQLite trigger); the digest shows age from it |
+| Score thresholds tuned on aggregator text drop direct postings | Knockout rules run before any score threshold; a lane-title role is never dropped silently (an invariant in the eval) |
+
+## Stage order
+
+Collectors run per target, then the stages run over every collected role in
+`order` (lower first). A stage that crashes is isolated: it is reported in
+coverage and the sweep carries on.
+
+| Order | Stage | Purpose |
+|------:|-------|---------|
+| 5 | `dedupe` | Hide roles already applied to (registry, Notion snapshot, database) and the second URL of a posting. Hides, never deletes. |
+| 10 | `knockouts_title` | Title, location and seniority rules. Cheap, no description needed. |
+| 15 | `detail_fetch` | Fills the Workday description and compensation (list endpoints omit them). Capped per run. |
+| 20 | `knockouts_desc` | Work-authorization/sponsorship, clearance, citizenship, hard-gap skills, never-claim skills, compensation floor (only when comp is disclosed). |
+| 30 | `semantic` | PASS / MAYBE / LOW from embedding similarity (bge-small-en-v1.5). Skips knockouts. |
+| 40 | `rerank` | Top 30 PASS/MAYBE reranked by an Ollama model (Qwen2.5 or Llama3.1). Skips knockouts. |
+
+Verdicts: `PASS`, `MAYBE`, `LOW`, `KNOCKOUT`, `UNSCORED`. A knockout always
+carries a reason and is stored, never deleted, and re-evaluated every sweep.
+Reason codes are listed in `backend/direct/scoring/REASONS.md`.
+
+Ordering rule for consumers: within the reranked top group order by the
+`RERANK_FIT` reason's `fit`, then `score`. The digest does exactly this. `RERANK_*`
+reasons are marked `private: true` (they are derived from the candidate profile):
+never put them in a public artifact. The dashboard exporter drops them.
+
+## Coverage statuses
+
+Each target in each run gets one status, stored in `runs.coverage`:
+
+| Status | Meaning |
+|--------|---------|
+| `ok` | Collected. Roles absent for two consecutive `ok` runs are closed. |
+| `empty` | Answered with zero roles. Never closes anything. |
+| `not_found` | The board or token answered 404 (a dead slug; alarms as `token_404`). |
+| `blocked` | 401/403 or a challenge page. Recorded and left alone (no bypass). |
+| `rate_limited` | 429. `Retry-After` is honored; the target is left alone. |
+| `robots_disallowed` | `robots.txt` forbids the path (an unreadable robots.txt counts as disallow). |
+| `restricted` | A documented decision not to collect (terms or robots), with the careers URL for manual checking. |
+| `unsupported` | No public feed exists or no collector is registered (for example `playwright` targets). |
+| `tenant_migrated` | A Workday tenant moved; the old host answers 422 or redirects. |
+| `timeout` / `error` | Transport failure or a collector error. A truncated listing is reported as `error` so roles beyond the cap are not closed. |
+
+`python -m direct alarms` compares the latest sweep with the previous one:
+`new_failure`, `count_drop` (more than 50 percent), `tenant_migrated`,
+`token_404`, plus level alarms (`stale_sweep` after 14 h, `candidate_is_example`,
+degraded components, collector import errors, `state_not_restored`,
+`sweep_failed`). Each alarm sends one NEW notice, a reminder every 24 h while it
+holds, and one RESOLVED notice.
+
+Run coverage also records `flags.degraded` (a list of "component: reason") and
+`flags.run` (scalar run flags such as `rerank=skipped`, `semantic_mode=lane_only`),
+so a missing model or runtime is always visible, never silent.
+
+## Targets
+
+Targets are merged from `backend/direct/targets/` in this order (later wins):
+`seed.json` (generated from `config/companies.py`; regenerate with
+`python -m direct seed-targets`, never hand-edit), `ats.json`, `portals.json`,
+`local.json` (gitignored, your overrides).
+
+* `ats.json` is the live-verified ATS-API target list (Greenhouse, Lever, Ashby,
+  BambooHR, Workday). Enabled entries marked "not re-verified" are carried over
+  from `config/companies.py` (7 Workday tenants at the time of writing).
+* `portals.json` holds Eightfold, Oracle HCM, sitemap + JSON-LD portals and the
+  explicit `portal_unsupported` markers. See `backend/direct/docs/portals.md`.
+* SmartRecruiters is blocked by its `robots.txt` (`User-agent: * Disallow: /`), so
+  its four targets are disabled.
+
+Target parameters: `max_pages`, `max_requests` (Workday), `max_roles`,
+`detail_cap` (BambooHR), `region=eu` (Lever EU host) and `search_terms`
+(Workday; defaults to the candidate lane titles). The Workday collector tries the
+configured `wd_instance`, then at most four probes of other instances, and
+remembers a discovered instance in `<cache_dir>/workday_tenants.json`.
+`detail_fetch` is bounded by `DIRECT_DETAIL_FETCH_CAP` (default 150 requests per
+run; also the run flag `detail_fetch_cap`).
+
+Hard portals: 4 employers are collected (Microsoft, Morgan Stanley and Netflix via
+Eightfold, Wells Fargo via sitemap + JSON-LD) and 9 are manual-only or unsupported
+(Amazon, Google, Meta, Apple, Uber, Tesla, Goldman Sachs, JPMorgan Chase, Citi);
+the evidence for each decision is in `backend/direct/docs/portals.md`.
+
+Dead boards found while building (33 Greenhouse tokens answered 404) are fixed in
+`config/companies.py` or disabled with a comment; the corrected mapping (for
+example Notion, Zapier, Cohere moved to Ashby; Miro, SentinelOne, HubSpot renamed;
+CrowdStrike and Snap moved to Workday; Capital One on `wd12`; Walmart on `wd504`)
+is in `ats.json`.
+
+## Configure the candidate profile (privacy)
+
+The repository is public. Everything specific to you lives in one gitignored file,
+`backend/direct/candidate.local.json`, read through `direct.config.load_candidate()`:
+
+```
+cd backend/direct
+cp candidate.example.json candidate.local.json      # then edit candidate.local.json only
+cd .. && python -m direct show-config               # shows which file loaded; prints no values
+```
+
+`candidate.example.json` holds placeholders only. Sections: `lane_titles`,
+`title_reject_terms`, `seniority` (min/max band), `locations`,
+`work_authorization` (sponsorship knockouts), `comp` (floor applied only when comp
+is disclosed), `skills` (`claimed`, `in_progress`, `never_claim`, `hard_gaps`),
+`thresholds`, `models`, and optional `profile_text_path`, `registry_path`,
+`notion_snapshot_path` (paths to local files that are also gitignored).
+
+Never put visa status, compensation numbers, skill gaps, claimed skills or resume
+text in a tracked file, a log line or a test. Tests use synthetic profiles built
+in code (`direct.testing.make_candidate()`).
+
+Until `candidate.local.json` exists, sweeps score against the placeholder profile
+and say so (`flags.candidate_is_example`, an alarm, and the digest withholds the
+role listing).
+
+## Run it locally
+
+```
+cd backend
+pip install -r requirements.txt -r requirements-direct.txt   # optional deps; imported lazily
+python -m direct --help
+python -m direct sweep --dry-run --mode fast                 # in-memory copy, nothing persisted
+python -m direct sweep                                       # full sweep, polite (<= 1 req/s/host)
+python -m direct status
+python -m direct digest --dry-run                            # print the digest, send nothing
+python -m direct alarms --dry-run
+python -m direct eval                                        # offline golden set (exit 1 = threshold failed)
+```
+
+Offline demo with canned responses: `python -m direct sweep --fixtures-dir DIR`
+(reads `DIR/routes.json`, no network).
+
+Environment: `DIRECT_DB_PATH` (default `backend/direct/direct.db`), `DIRECT_CACHE_DIR`
+(HTTP response cache keyed by content hash, with ETag / If-Modified-Since),
+`DIRECT_CANDIDATE_PATH`, `DIRECT_DETAIL_FETCH_CAP`, `DISCORD_WEBHOOK_URL`,
+`TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`.
+
+### With Ollama (rerank)
+
+Ollama is a separate runtime and is not installed by pip:
+
+```
+ollama pull qwen2.5:7b          # or llama3.1; set models.rerank_model in candidate.local.json
+ollama serve                    # default http://localhost:11434 (models.ollama_host)
+```
+
+Embeddings default to `BAAI/bge-small-en-v1.5` through fastembed (ONNX, CPU) and a
+sqlite-vec index (pgvector is an optional adapter, `DIRECT_VECTOR_BACKEND`).
+Every model-dependent component degrades with a visible flag when its model or
+runtime is missing: no embedder -> `semantic_mode=lane_only` (title/lane match
+only), no Ollama -> `rerank=skipped` (semantic order kept). Tests pass without
+either installed.
+
+## GitHub Actions (degraded mode and state)
+
+`.github/workflows/direct-sweep.yml` runs four times a day (02:43, 13:43 FULL, 17:43,
+21:43 UTC; the others are `fast`, tier 0/1 only). Steps: restore state, offline
+eval gate, sweep, coverage export, digest, alarms, save state.
+
+* **Degraded mode.** GitHub-hosted runners have no Ollama, so rerank degrades by
+  itself; the workflow lists `rerank` in `DIRECT_EXPECTED_DEGRADED` so that known
+  degradation is not alarmed every run. Any other degraded component still alarms.
+  The runner has no `candidate.local.json`, so scheduled runs score the
+  placeholder profile and the digest withholds roles; run the sweep where your
+  real profile lives for meaningful verdicts.
+* **State persistence.** `direct.db` holds `first_seen_at`, the only trustworthy
+  freshness signal, and runner disks vanish. The file is saved and restored with
+  `actions/cache` (primary) and a 90-day artifact (fallback restored with
+  `gh run download`). Artifacts of a public repository are downloadable by anyone,
+  so with a real profile on the runner set the repository variable
+  `DIRECT_STATE_ARTIFACT=false`. If nothing restores, the step "Verify restored
+  state" exports `DIRECT_STATE_RESTORED=false` and the critical `state_not_restored`
+  alarm fires. The very first run ever is started with the `bootstrap` dispatch input.
+* **Alarm inputs.** `DIRECT_STATE_RESTORED`, `DIRECT_STATE_DETAIL`,
+  `DIRECT_SWEEP_OUTCOME`, `DIRECT_EXPECTED_DEGRADED`.
+* **Digest.** New PASS roles, grouped by company, with age from `first_seen_at`;
+  at most one empty-queue heartbeat per UTC day; a role is marked digested only
+  after a successful delivery. Set `DIRECT_ALLOW_EXAMPLE_DIGEST=1` to send
+  placeholder-scored digests anyway.
+* The existing `scrape-and-deploy.yml` "Restore state" step uses
+  `actions/download-artifact@v4` with only `name:`, which only sees artifacts of the
+  current run, so it never restores the previous run's `jobscout.db` (hidden by
+  `continue-on-error`). `direct-sweep.yml` avoids that with the cache plus
+  `gh run download`. Fixing the older workflow is a maintainer follow-up.
+
+## MCP server and the approval gate
+
+```
+cd backend
+pip install mcp                       # 1.x (FastMCP) and 2.x (MCPServer) are both supported
+python -m direct mcp                  # stdio MCP server for Claude Code / Claude Desktop
+python -m direct mcp --check          # list the tools and exit
+python -m direct approve --list       # roles awaiting your approval
+python -m direct approve <url>        # YOU mint a one-time code for that exact role
+```
+
+Agents can list the new-PASS queue, search, read a role, claim it with a lease,
+heartbeat, release, ask for approval and report an outcome. A claim moves the role
+to `claimed`; asking for approval moves it to `awaiting_approval`. Only the human
+CLI can mint an approval code (there is no mint function in the server, enforced
+by a test); the code is bound to one URL, one-time, expiring and locked after
+repeated failures. Nothing in the server fetches a third-party page or submits
+anything. Details: `backend/direct/mcp_server/README.md`. The `kv` keys
+`approval:*`, `approval_fail:*`, `approval_req:*`, `claim_lease:*` belong to the
+MCP stream.
+
+## Dedupe: registry and Notion snapshot
+
+The `dedupe` stage hides what you already applied to. Feed it with:
+
+```
+python -m direct import-registry --registry <registry.json> --notion <notion-export>
+```
+
+Each run replaces the rows of the sources it was given, so re-run it after every
+new export of the apply `registry.json` or the Notion applications database (CSV or
+JSON). Alternatively set `registry_path` / `notion_snapshot_path` in
+`candidate.local.json` and the stage re-imports a changed file itself. The command
+prints counts only, never a path, URL, company or title. Accepted formats and
+matching rules (URL, ATS id, fuzzy company + title): `backend/direct/dedupe/README.md`.
+
+## Dashboard Coverage tab
+
+```
+cd backend
+python -m direct export-coverage          # flags: --out-dir DIR --per-page N --no-shards --no-targets --json
+```
+
+Writes `frontend/public/direct-coverage.json` plus paginated role shards
+`frontend/public/direct-roles/page-N.json` and `index.json` (both gitignored build
+inputs, never committed). Exit code 2 means there is no database yet. The backend
+serves the same data at `GET /api/direct/coverage` and `GET /api/direct/roles`
+(404 with a hint when nothing was exported; `import server` never imports
+`direct`). The exporter drops private reasons and dedupe detail. The new tab needs
+the `VITE_SUPABASE_*` variables at build time like the rest of the app, and shows a
+feed-cap notice when `api-data.json` carries `total_active` above the 500 rows
+shown. `direct-sweep.yml` uploads the export as the `direct-coverage` artifact;
+wiring that artifact into the Pages build is a maintainer follow-up (see
+`specs/README.md`).
+
+## Rules the code enforces
+
+* **R1** No submission, auto-fill or posting code. Human approval first.
+* **R2** No login-walled data, no CAPTCHA / Cloudflare / Akamai / DataDome bypass,
+  no user-agent spoofing, no proxy rotation, no session cookies or tokens. On
+  401/403/429/challenge the status is recorded and the target is left alone.
+* **R3** Polite by default: robots.txt is checked per host before the first data
+  request, `Retry-After` is honored, at most 1 request per second per host, at most
+  3 attempts with exponential backoff, the honest generic user agent
+  `JobScoutDirect/1.0 (personal job-search tool)` and nothing else identifying,
+  an on-disk cache with conditional requests.
+* **R4** Open-source models only; every model-dependent component degrades visibly.
+* **R5** Candidate facts only in the gitignored `candidate.local.json`.
+* **R6** The Render runtime stays lean: optional dependencies live in
+  `backend/requirements-direct.txt` and are imported lazily; `import direct` works
+  without them.
+* **R7** Tests are offline (recorded, trimmed fixtures plus `FakeTransport`).
+
+## Known gaps
+
+See "Open Issues and Next Work" in `specs/README.md`. In short: Workday roles are
+title-scored until detail fetch has run; nine hard portals are unsupported by
+design; the real apply `registry.json` was not available, so its loader is
+tolerant and unverified against the real file; Ollama rerank was never run live.

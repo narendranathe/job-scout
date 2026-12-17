@@ -126,6 +126,15 @@ def _check_choice(value: str, allowed: frozenset, label: str) -> str:
     return value
 
 
+def _comp_currency(data: Mapping[str, Any]) -> Optional[str]:
+    """Currency of the disclosed comp: a ``comp_currency`` key, else ``extra['comp_currency']``."""
+    cur = data.get("comp_currency")
+    if not cur and isinstance(data.get("extra"), Mapping):
+        cur = data["extra"].get("comp_currency")
+    cur = str(cur).strip().upper() if cur else ""
+    return cur or None
+
+
 def _role_values(role: Union[NormalizedRole, Mapping[str, Any]]) -> dict:
     if isinstance(role, NormalizedRole):
         data = role.to_dict()
@@ -147,6 +156,7 @@ def _role_values(role: Union[NormalizedRole, Mapping[str, Any]]) -> dict:
         "description": data.get("description") or "",
         "comp_min": data.get("comp_min"),
         "comp_max": data.get("comp_max"),
+        "comp_currency": _comp_currency(data),
         "content_hash": data.get("content_hash") or None,
         "external_id": None if data.get("external_id") is None else str(data["external_id"]),
     }
@@ -206,6 +216,9 @@ def upsert_role(
         "THEN COALESCE(roles.content_hash, excluded.content_hash) ELSE excluded.content_hash END",
         "comp_min": "COALESCE(excluded.comp_min, roles.comp_min)",
         "comp_max": "COALESCE(excluded.comp_max, roles.comp_max)",
+        # the currency travels with the figures: keep the stored one only while the stored figures are kept
+        "comp_currency": "CASE WHEN excluded.comp_min IS NULL AND excluded.comp_max IS NULL "
+        "THEN roles.comp_currency ELSE excluded.comp_currency END",
         "external_id": "COALESCE(excluded.external_id, roles.external_id)",
         "last_seen_at": "excluded.last_seen_at",
         "closed_at": "NULL",

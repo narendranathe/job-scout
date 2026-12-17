@@ -84,7 +84,7 @@ def test_smoke_verdicts_persisted_counts_and_coverage_shape(tmp_db, fake_client,
     assert res.cut_counts == {"fake_title.intern": 1}
     cov = res.coverage
     assert cov["schema_version"] == 1
-    assert cov["flags"] == {"candidate_is_example": False, "degraded": []}
+    assert cov["flags"] == {"candidate_is_example": False, "degraded": [], "run": {}}
     assert cov["stages_run"] == ["fake_title", "fake_score"]
     assert cov["errors"] == [] and isinstance(cov["request_counts"], dict)
     by = {t["company"]: t for t in cov["targets"]}

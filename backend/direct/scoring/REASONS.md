@@ -124,5 +124,12 @@ Run flags: `rerank: rerank=skipped (...)`, `rerank: rerank=partial (...)`.
 `roles.embedding` holds the pooled role vector (`direct.models.pack_embedding`:
 float32, L2-normalised) and `roles.embedding_model` the embedder id
 (`BAAI/bge-small-en-v1.5`, `sentence-transformers:<name>`, `ollama:<tag>`,
-`hash:v1:d256`). A stored vector is reused only when the model id is identical
+`hash:v2:d256`). A stored vector is reused only when the model id is identical
 and the content hash is unchanged; a model change re-embeds.
+
+Unscorable vectors: a role whose pooled vector is all-zero or non-finite (e.g. an
+empty / symbol-only text) scores cosine 0.0 and is still given a verdict; the run
+flag `semantic_unscorable_roles` counts them (`semantic_search_errors` counts
+vector-store failures that were absorbed the same way). Both vector backends
+define the similarity of a zero vector as 0.0. The hash embedder turns non-ASCII
+words into character trigrams, so non-Latin postings do not collapse to zero.

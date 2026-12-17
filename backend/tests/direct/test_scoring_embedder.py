@@ -214,3 +214,20 @@ def test_import_direct_scoring_never_needs_optional_dependencies():
     backend = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
     out = subprocess.run([sys.executable, "-c", code], cwd=backend, capture_output=True, text=True, timeout=60)
     assert out.stdout.strip() == "ok", out.stderr
+
+
+# ---- non-ASCII text must not collapse to the zero vector (regression) ---------------------------
+def test_hash_embedder_non_ascii_text_is_not_a_zero_vector_and_is_deterministic():
+    emb = HashEmbedder()
+    a, b, c = emb.embed(["データエンジニア 東京", "データエンジニア 東京", "機械学習 大阪"])
+    assert any(a) and a == b
+    assert sum(x * x for x in a) == pytest.approx(1.0)
+    assert sum(x * y for x, y in zip(a, c)) < 0.9            # different text, different vector
+    mixed = emb.embed(["Senior データエンジニア"])[0]
+    assert sum(x * y for x, y in zip(mixed, a)) > 0           # shares the non-ASCII n-grams
+
+
+def test_hash_embedder_ascii_vectors_unchanged_and_symbol_only_is_zero():
+    emb = HashEmbedder()
+    assert emb.embed(["---"])[0] == [0.0] * emb.dim
+    assert any(emb.embed(["python spark"])[0])

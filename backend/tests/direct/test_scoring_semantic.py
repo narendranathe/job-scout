@@ -251,3 +251,70 @@ def test_score_survives_a_sweep_that_stores_everything(tmp_db, fake_client):
     row = store.get_role(tmp_db, "https://jobs.example.test/cache/1")
     assert row["verdict"] == res.roles[0].verdict and 0 <= row["score"] <= 1
     assert res.coverage["flags"]["degraded"] and "embedder=hash" in res.coverage["flags"]["degraded"][0]
+
+
+# ---- zero / unscorable vectors must not abort the stage (regression) ------------------------------
+@pytest.mark.parametrize("backend", ["sqlite-vec", "bruteforce"])
+def test_non_ascii_only_role_under_hash_fallback_is_scored_not_crashing(tmp_db, fake_client, monkeypatch, backend):
+    monkeypatch.setenv("DIRECT_VECTOR_BACKEND", backend)
+    c = make_candidate(profile_text_path=profile_path())
+    prs = [
+        make_pr("データエンジニア", location="東京", description="", url="https://jobs.example.test/zero/1"),
+        make_pr("Senior Data Engineer", description="Build data pipelines for warehouse tables.",
+                url="https://jobs.example.test/zero/2"),
+    ]
+    out, ctx = run_stage(tmp_db, fake_client, c, prs)
+    assert [pr.verdict for pr in out] != ["UNSCORED", "UNSCORED"]
+    assert all(pr.verdict != "UNSCORED" for pr in out)
+    assert all(pr.score is not None and 0 <= pr.score <= 1 for pr in out)
+
+
+class ZeroEmbedder(ScriptedEmbedder):
+    """Returns the zero vector for texts containing 'zero', NaN for 'nan'."""
+
+    def embed(self, texts):
+        out = []
+        for t in texts:
+            if "zero" in t.lower():
+                out.append([0.0, 0.0])
+            elif "nan" in t.lower():
+                out.append([float("nan"), 0.0])
+            else:
+                out.append(super().embed([t])[0])
+        return out
+
+
+def test_zero_and_nan_role_vectors_score_zero_and_later_roles_still_scored(tmp_db, fake_client, profile):
+    prs = [
+        pr_kw("Senior Data Engineer", "zero"),
+        pr_kw("Senior Data Engineer", "nan"),
+        pr_kw("Senior Data Engineer", "match"),
+    ]
+    out, ctx = run_stage(tmp_db, fake_client, cand(profile), prs, embedder=ZeroEmbedder())
+    # title chunk keeps a non-zero component only for the 'match' role; zero/NaN pooled vectors score 0.0
+    assert out[0].score == 0.0 and out[1].score == 0.0
+    assert out[2].verdict == "PASS"
+    assert out[0].verdict == "MAYBE" and out[1].verdict == "MAYBE"       # lane roles are never dropped
+    assert ctx.run_flags["semantic_unscorable_roles"] == 2
+    assert out[1].embedding is None                                        # non-finite vector is not persisted
+
+
+def test_a_failing_vector_search_is_absorbed_per_role(tmp_db, fake_client, profile, monkeypatch):
+    from direct.scoring import vecstore as V
+
+    real = V.BruteForceStore.search
+    calls = {"n": 0}
+
+    def flaky(self, query, k=5):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise TypeError("boom")
+        return real(self, query, k)
+
+    monkeypatch.setenv("DIRECT_VECTOR_BACKEND", "bruteforce")
+    monkeypatch.setattr(V.BruteForceStore, "search", flaky)
+    prs = [pr_kw("Senior Data Engineer", "match"), pr_kw("Senior Data Engineer", "match", url="https://jobs.example.test/x2")]
+    out, ctx = run_stage(tmp_db, fake_client, cand(profile), prs, embedder=ScriptedEmbedder())
+    assert out[0].score == 0.0 and out[0].verdict == "MAYBE"
+    assert out[1].verdict == "PASS"
+    assert ctx.run_flags["semantic_search_errors"] == 1

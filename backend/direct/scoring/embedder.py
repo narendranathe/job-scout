@@ -79,6 +79,11 @@ class Embedder(ABC):
 # --------------------------------------------------------------------------- #
 
 _TOKEN = re.compile(r"[a-z0-9][a-z0-9+#.\-]*[a-z0-9+#]|[a-z0-9]")
+#: a run of letters/digits containing at least one non-ASCII character (Japanese,
+#: Cyrillic, accented Latin ...): split into character n-grams, since such text
+#: has no ASCII tokens and CJK scripts have no word separators
+_WORD_UNI = re.compile(r"[^\W_]+", re.UNICODE)
+_NGRAM = 3
 _STOP = frozenset(
     "a an and are as at be by for from has have in is it of on or that the this to we with you your our will "
     "can their they them who what which about into more than also any all such not but if its etc".split()
@@ -88,6 +93,8 @@ _STOP = frozenset(
 class HashEmbedder(Embedder):
     """Signed feature hashing of unigrams + bigrams (sublinear tf), unit norm.
 
+    Non-ASCII words (e.g. a Japanese posting) contribute character trigrams, so
+    only an empty / symbol-only text yields the zero vector.
     Deterministic across processes and platforms (blake2b, no ``hash()``).
     Cosine of two texts approximates their lexical overlap, so the default
     calibration range is lower than for real embedding models.
@@ -99,7 +106,7 @@ class HashEmbedder(Embedder):
 
     def __init__(self, dim: int = HASH_DIM) -> None:
         self.dim = int(dim)
-        self.model_id = f"hash:v1:d{self.dim}"
+        self.model_id = f"hash:v2:d{self.dim}"
 
     def _features(self, text: str) -> dict:
         tokens = [t for t in _TOKEN.findall((text or "").lower()) if t not in _STOP]
@@ -109,6 +116,14 @@ class HashEmbedder(Embedder):
         for a, b in zip(tokens, tokens[1:]):
             key = f"{a} {b}"
             feats[key] = feats.get(key, 0) + 1
+        # non-ASCII words would otherwise vanish (a zero vector): character n-grams
+        for word in _WORD_UNI.findall((text or "").lower()):
+            if word.isascii():
+                continue
+            grams = [word[i:i + _NGRAM] for i in range(max(1, len(word) - _NGRAM + 1))]
+            for gram in grams:
+                key = f"\u2063{gram}"  # separator keeps n-grams apart from ASCII tokens
+                feats[key] = feats.get(key, 0) + 1
         return feats
 
     def embed(self, texts: Sequence[str]) -> list[list[float]]:

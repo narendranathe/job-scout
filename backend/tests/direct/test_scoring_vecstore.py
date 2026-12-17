@@ -257,3 +257,65 @@ def test_reusable_embedding_requires_same_model_hash_and_dimension():
     assert reusable_embedding({**row, "embedding": None}, "m", "h1") is None
     assert reusable_embedding({**row, "embedding": b"abc"}, "m", "h1") is None
     assert reusable_embedding(None, "m", "h1") is None
+
+
+# ---- zero / non-finite vectors (regression: sqlite-vec NULL distance crashed search) -----------
+ZERO_Q = [0.0] * 4
+
+
+def _zero_fixture(cls):
+    st = cls(4)
+    st.add("a", [1, 0, 0, 0])
+    st.add("b", [0, 1, 0, 0])
+    st.add("z", ZERO_Q)
+    return st
+
+
+@pytest.mark.parametrize("backend", ["bruteforce", "sqlite-vec"])
+def test_zero_stored_vector_and_zero_or_nan_query_score_zero_without_crashing(backend):
+    cls = BruteForceStore if backend == "bruteforce" else (lambda d: sqlite_vec_or_skip(d))
+    st = _zero_fixture(cls)
+    assert len(st) == 3
+    assert st.search([1, 0, 0, 0], 3) == [("a", pytest.approx(1.0)), ("b", 0.0), ("z", 0.0)]
+    assert st.search(ZERO_Q, 3) == [("a", 0.0), ("b", 0.0), ("z", 0.0)]
+    assert st.search([float("nan"), 0, 0, 0], 3) == [("a", 0.0), ("b", 0.0), ("z", 0.0)]
+    assert st.search([float("inf"), 0, 0, 0], 3) == [("a", 0.0), ("b", 0.0), ("z", 0.0)]   # non-finite -> zero query
+    assert st.search([float("inf"), 1, 0, 0], 3)[0] == ("b", pytest.approx(1.0))
+    assert st.search([1, 0, 0, 0], 1) == [("a", pytest.approx(1.0))]
+
+
+def test_zero_vector_backends_return_identical_ordering():
+    bf = _zero_fixture(BruteForceStore)
+    sv = _zero_fixture(lambda d: sqlite_vec_or_skip(d))
+    for q in ([1, 0, 0, 0], [0, 1, 0, 0], ZERO_Q, [-1, 0, 0, 0], [0.5, -0.5, 0, 0]):
+        for k in (1, 2, 3, 10):
+            got_bf, got_sv = bf.search(q, k), sv.search(q, k)
+            assert [h[0] for h in got_bf] == [h[0] for h in got_sv], (q, k)
+            assert [h[1] for h in got_bf] == pytest.approx([h[1] for h in got_sv], abs=1e-6)
+
+
+def test_sqlite_vec_replace_between_zero_and_nonzero_and_rowid_reuse():
+    st = sqlite_vec_or_skip(4)
+    st.add("a", [1, 0, 0, 0])
+    st.add("b", [0, 1, 0, 0])
+    st.add("a", ZERO_Q)                    # non-zero -> zero removes it from the index
+    st.add("c", [0, 0, 1, 0])              # must not collide with a freed rowid
+    assert len(st) == 3
+    assert [k for k, _ in st.search([0, 1, 0, 0], 3)] == ["b", "a", "c"]
+    st.add("a", [1, 0, 0, 0])              # zero -> non-zero re-enters the index
+    assert st.search([1, 0, 0, 0], 1)[0][0] == "a" and len(st) == 3
+
+
+def test_sqlite_vec_null_distance_is_similarity_zero(monkeypatch):
+    st = sqlite_vec_or_skip(4)
+    st.add("a", [1, 0, 0, 0])
+
+    class Conn:
+        def execute(self, *a, **k):
+            class R:
+                def fetchall(self_inner):
+                    return [(1, None)]
+            return R()
+
+    monkeypatch.setattr(st, "_conn", Conn())
+    assert st.search([1, 0, 0, 0], 1) == [("a", 0.0)]

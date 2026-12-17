@@ -14,6 +14,9 @@ claimed in the meantime is left alone).  Consequences:
   day (also counted as sent when a full digest went out that day);
 * freshness is ``first_seen_at`` (the moment WE first saw the role), never the
   aggregator ``posted_at``;
+* placeholder profile: when the latest sweep ran with ``candidate_is_example`` (CI has no
+  gitignored candidate.local.json) no role is listed or marked; only the heartbeat (with
+  the withheld counts) is sent, unless ``DIRECT_ALLOW_EXAMPLE_DIGEST=1`` is set;
 * cold start: when the DB holds a single run every role is "new" only because
   the history is empty (first ever run, or state was lost), so freshness is
   meaningless.  By default the roles are baselined (marked digested) with a
@@ -26,12 +29,13 @@ the overflow is counted in the text and marked digested (MAYBE is best effort).
 
 from __future__ import annotations
 
+import os
 import sqlite3
 import sys
 import time
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Any, Callable, Optional, Sequence, TextIO
+from typing import Any, Callable, Mapping, Optional, Sequence, TextIO
 
 from direct import store
 from direct.scheduler import delivery, state
@@ -63,6 +67,7 @@ class Digest:
     heartbeat: bool = False
     mark_urls: list[str] = field(default_factory=list)        # flipped to 'digested' after delivery
     cold_start_counts: dict = field(default_factory=dict)
+    withheld: dict = field(default_factory=dict)              # roles NOT listed because the profile is a placeholder
 
     @property
     def kind(self) -> str:
@@ -89,6 +94,7 @@ class Digest:
             "health": self.health,
             "cold_start": self.cold_start,
             "cold_start_counts": self.cold_start_counts,
+            "withheld": self.withheld,
         }
 
     def render(self, flavor: str = "discord") -> str:
@@ -132,6 +138,28 @@ def reason_codes(reasons: Any, limit: int = TOP_REASONS) -> list[str]:
     return codes[:limit]
 
 
+def rerank_fit(reasons: Any) -> Optional[float]:
+    """The ``fit`` of a ``rerank.RERANK_FIT`` reason (0-100), or None when the role was not reranked.
+
+    Used only to order the digest; the value itself (a private reason) is never printed.
+    """
+    if isinstance(reasons, list):
+        for r in reasons:
+            if isinstance(r, dict) and r.get("stage") == "rerank" and r.get("rule") == "RERANK_FIT":
+                try:
+                    return float(r["fit"])
+                except (KeyError, TypeError, ValueError):
+                    return None
+    return None
+
+
+def _order_key(row: dict) -> tuple:
+    """Reranked roles first (by fit, then score), then the rest by score; the url breaks ties."""
+    fit = rerank_fit(row.get("reasons"))
+    score = row.get("score") if row.get("score") is not None else -1.0
+    return (0 if fit is not None else 1, -(fit if fit is not None else 0.0), -score, row["url"])
+
+
 def _entry(row: dict, now_dt: datetime) -> dict:
     first = state.parse_ts(row.get("first_seen_at"))
     age = round(state.hours_between(now_dt, first), 1) if first else None
@@ -142,6 +170,7 @@ def _entry(row: dict, now_dt: datetime) -> dict:
         "location": row.get("location") or "",
         "ats": row.get("ats") or "",
         "score": row.get("score"),
+        "fit": rerank_fit(row.get("reasons")),  # ordering only; never rendered (private reason)
         "first_seen_at": row.get("first_seen_at"),
         "age_hours": age,
         "comp_min": row.get("comp_min"),
@@ -216,6 +245,20 @@ def _resolve_since(conn: sqlite3.Connection, since_last_digest: Any) -> Optional
     return None
 
 
+ENV_ALLOW_EXAMPLE_DIGEST = "DIRECT_ALLOW_EXAMPLE_DIGEST"
+
+
+def placeholder_profile(conn: sqlite3.Connection) -> bool:
+    """Did the latest sweep score against the tracked placeholder candidate profile?"""
+    runs = store.latest_runs(conn, 1)
+    return bool(runs and ((runs[0]["coverage"] or {}).get("flags", {}) or {}).get("candidate_is_example"))
+
+
+def example_digest_allowed(env: Mapping[str, str]) -> bool:
+    """Explicit override (``DIRECT_ALLOW_EXAMPLE_DIGEST=1``) to send role digests from a placeholder profile."""
+    return (env.get(ENV_ALLOW_EXAMPLE_DIGEST) or "").strip().lower() in ("1", "true", "yes")
+
+
 def heartbeat_due(conn: sqlite3.Connection, now: Any) -> bool:
     return store.get_kv(conn, state.KV_LAST_HEARTBEAT_DATE) != state.iso(state.to_dt(now))[:10]
 
@@ -229,13 +272,25 @@ def build_digest(
     maybe_cap: int = DEFAULT_MAYBE_CAP,
     cold_start: bool = False,
     include_heartbeat: bool = True,
+    suppress_roles: bool = False,
 ) -> Digest:
-    """Read-only: what would be sent now.  See the module docstring for the rules."""
+    """Read-only: what would be sent now.  See the module docstring for the rules.
+
+    ``suppress_roles`` (placeholder candidate profile): no role is listed and none is marked;
+    only the heartbeat (carrying the withheld counts) can come out.
+    """
     now_dt = state.to_dt(now if now is not None else time.time())
     now_iso = state.iso(now_dt)
     digest = Digest(now=now_iso, since=_resolve_since(conn, since_last_digest))
     new_pass = store.list_roles(conn, verdict="PASS", status="new", limit=100000, include_closed=False)
     new_maybe = store.list_roles(conn, verdict="MAYBE", status="new", limit=100000, include_closed=False)
+
+    if suppress_roles:
+        digest.withheld = {"pass": len(new_pass), "maybe": len(new_maybe)}
+        digest.health = coverage_health(conn, now_iso)
+        if include_heartbeat and heartbeat_due(conn, now_iso):
+            digest.heartbeat = True
+        return digest
 
     if cold_start and (new_pass or new_maybe):
         digest.cold_start = True
@@ -244,8 +299,8 @@ def build_digest(
         digest.health = coverage_health(conn, now_iso)
         return digest
 
-    new_pass.sort(key=lambda r: (-(r.get("score") if r.get("score") is not None else -1.0), r["url"]))
-    new_maybe.sort(key=lambda r: (-(r.get("score") if r.get("score") is not None else -1.0), r["url"]))
+    new_pass.sort(key=_order_key)
+    new_maybe.sort(key=_order_key)
     shown_pass, rest_pass = new_pass[:pass_cap], new_pass[pass_cap:]
     shown_maybe, rest_maybe = new_maybe[:maybe_cap], new_maybe[maybe_cap:]
     digest.pass_roles = [_entry(r, now_dt) for r in shown_pass]
@@ -272,8 +327,15 @@ def _group_by_company(entries: Sequence[dict]) -> list[tuple[str, list[dict]]]:
     groups: dict[str, list[dict]] = {}
     for e in entries:
         groups.setdefault(e["company"], []).append(e)
-    best = lambda items: max((i["score"] if i["score"] is not None else -1.0) for i in items)  # noqa: E731
-    return sorted(groups.items(), key=lambda kv: (-best(kv[1]), kv[0].casefold()))
+    def best(items):
+        # reranked roles lead (by fit, then score); then plain score
+        return min(
+            (0 if i.get("fit") is not None else 1, -(i.get("fit") or 0.0),
+             -(i["score"] if i["score"] is not None else -1.0))
+            for i in items
+        )
+
+    return sorted(groups.items(), key=lambda kv: (best(kv[1]), kv[0].casefold()))
 
 
 def _pass_block(e: dict, f: Fmt) -> str:
@@ -300,7 +362,13 @@ def render_digest(d: Digest, f: Fmt) -> str:
         return ""
     stamp = d.now.replace("T", " ").replace("Z", " UTC")
     if d.kind == "heartbeat":
-        return f"{f.b('JobScout Direct heartbeat')} {f.t(stamp)}\n" + f.t("No new PASS roles. ") + health_line(d.health, f)
+        if d.withheld:
+            note = (f"Role digest WITHHELD: the sweep used the placeholder candidate profile, so scores are not meaningful "
+                    f"({d.withheld.get('pass', 0)} PASS / {d.withheld.get('maybe', 0)} MAYBE roles not listed; "
+                    f"provide candidate.local.json). ")
+        else:
+            note = "No new PASS roles. "
+        return f"{f.b('JobScout Direct heartbeat')} {f.t(stamp)}\n" + f.t(note) + health_line(d.health, f)
     if d.kind == "cold_start":
         c = d.cold_start_counts
         return (
@@ -379,6 +447,7 @@ def run_digest(
     backoff: float = 2.0,
     sleep: Callable[[float], None] = time.sleep,
     out: Optional[TextIO] = None,
+    env: Optional[Mapping[str, str]] = None,
 ) -> DigestOutcome:
     """Build, deliver and (only after a successful delivery) mark.  Never raises on delivery problems.
 
@@ -389,8 +458,9 @@ def run_digest(
     if not dry_run:
         state.ensure_tables(conn)
     run_count = conn.execute("SELECT COUNT(*) FROM runs").fetchone()[0]
+    suppress = placeholder_profile(conn) and not example_digest_allowed(os.environ if env is None else env)
     digest = build_digest(conn, True, now_dt, pass_cap=pass_cap, maybe_cap=maybe_cap,
-                          cold_start=(run_count == 1 and not send_initial))
+                          cold_start=(run_count == 1 and not send_initial), suppress_roles=suppress)
     if digest.is_empty:
         return DigestOutcome("empty", False, 0, None, digest)
     texts = {fl: digest.render(fl) for fl in delivery.FORMATTERS}

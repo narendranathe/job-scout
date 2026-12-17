@@ -26,7 +26,9 @@ shrank must not nag forever).
 Environment inputs (set by the workflow): ``DIRECT_STATE_RESTORED`` (``false`` =>
 ``state_not_restored`` alarm, ``DIRECT_STATE_DETAIL`` optional text) and
 ``DIRECT_EXPECTED_DEGRADED`` (comma list of components, e.g. ``rerank``, whose
-degradation is expected and therefore not alarmed).
+degradation is expected and therefore not alarmed) and ``DIRECT_SWEEP_OUTCOME``
+(``failure`` / ``cancelled`` => ``sweep_failed`` alarm; the sweep step of the
+workflow is allowed to fail without skipping the digest and alarms steps).
 """
 
 from __future__ import annotations
@@ -58,6 +60,7 @@ _SEVERITY_ORDER = {"critical": 0, "warning": 1, "info": 2}
 
 ENV_STATE_RESTORED = "DIRECT_STATE_RESTORED"
 ENV_STATE_DETAIL = "DIRECT_STATE_DETAIL"
+ENV_SWEEP_OUTCOME = "DIRECT_SWEEP_OUTCOME"
 ENV_EXPECTED_DEGRADED = "DIRECT_EXPECTED_DEGRADED"
 
 
@@ -116,14 +119,23 @@ def _target(cov: Mapping, company: Optional[str]) -> Optional[Mapping]:
     return None
 
 
+def run_mode(run: Mapping) -> Optional[str]:
+    return run.get("mode") or (run.get("coverage") or {}).get("mode")
+
+
 def still_holds(alarm: Alarm, latest_cov: Mapping, first_raised: Optional[datetime], now: datetime,
-                count_drop_expire_hours: float) -> bool:
-    """Does the condition behind ``alarm`` still hold in the latest coverage?"""
+                count_drop_expire_hours: float, *, latest_is_full: bool = False) -> bool:
+    """Does the condition behind ``alarm`` still hold in the latest coverage?
+
+    A target absent from the latest coverage is UNKNOWN, not fixed: fast sweeps only visit the
+    tier 0/1 targets.  Only a full sweep that lacks the target (it was removed from the target
+    list) closes its alarm.
+    """
     kind = alarm.kind
     if kind in ("new_failure", "count_drop", "tenant_migrated", "token_404"):
         t = _target(latest_cov, alarm.company)
         if t is None:
-            return False
+            return not latest_is_full
         status = t.get("status")
         if kind == "new_failure":
             return status in FAILURE_STATUSES and status not in _OWN_KIND_STATUSES
@@ -152,6 +164,10 @@ def global_alarms(latest: Optional[Mapping], now: datetime, env: Mapping[str, st
         out.append(Alarm("state_not_restored", "state_not_restored", "critical",
                          "persisted state was NOT restored: first_seen_at history restarted, freshness is unreliable",
                          _clip(env.get(ENV_STATE_DETAIL) or "the previous direct.db could not be restored; a fresh database is in use")))
+    if (env.get(ENV_SWEEP_OUTCOME) or "").strip().lower() in ("failure", "cancelled", "timed_out"):
+        out.append(Alarm("sweep_failed", "sweep_failed", "critical",
+                         "the scheduled sweep step failed or did not finish",
+                         "see the workflow run log; the database holds the previous run's coverage only"))
     if latest is None:
         out.append(Alarm("stale_sweep", "stale_sweep", "critical", "no sweep has ever been recorded in this database"))
         return out
@@ -181,6 +197,26 @@ def global_alarms(latest: Optional[Mapping], now: datetime, env: Mapping[str, st
     return out
 
 
+def _previous_view(earlier: Sequence[Mapping], cur: Mapping) -> Optional[dict]:
+    """Per-target baseline for ``cur``: each target's entry from the latest EARLIER run that has it.
+
+    Fast sweeps omit the tier 2/3 targets, so comparing with the immediately previous run alone
+    would lose the ok -> failure edge of a target the previous (fast) run never visited.
+    """
+    if not earlier:
+        return None
+    want = {t.get("company") for t in cur.get("targets", [])}
+    found: dict[str, dict] = {}
+    for run in reversed(earlier):                              # newest first
+        for t in (run.get("coverage") or {}).get("targets", []):
+            c = t.get("company")
+            if c in want and c not in found:
+                found[c] = t
+        if len(found) == len(want):
+            break
+    return {"targets": list(found.values())}
+
+
 def _read_rows(conn: sqlite3.Connection) -> dict[str, sqlite3.Row]:
     if not state.table_exists(conn, "scheduler_alarms"):
         return {}
@@ -200,13 +236,13 @@ def evaluate(conn: sqlite3.Connection, now: Any, *, env: Optional[Mapping[str, s
     if latest is not None:
         cov = latest["coverage"] or {}
         asc = list(reversed(runs))
+        latest_is_full = run_mode(latest) == "full"
         last_eval = int(store.get_kv(conn, state.KV_ALARMS_LAST_RUN, "0") or 0)
         candidates: dict[str, Alarm] = {}
         for i, run in enumerate(asc):
             if run["id"] <= last_eval:
                 continue
-            prev = asc[i - 1]["coverage"] if i > 0 else None
-            for c in diff_coverage(prev, run["coverage"] or {}):
+            for c in diff_coverage(_previous_view(asc[:i], run["coverage"] or {}), run["coverage"] or {}):
                 a = _from_diff(c)
                 candidates[a.key] = a
         for row in rows.values():                              # sustain open alarms
@@ -216,7 +252,7 @@ def evaluate(conn: sqlite3.Connection, now: Any, *, env: Optional[Mapping[str, s
         for key, a in candidates.items():
             row = rows.get(key)
             first = state.parse_ts(row["first_raised_at"]) if row is not None and row["resolved_at"] is None else None
-            if still_holds(a, cov, first, now_dt, count_drop_expire_hours):
+            if still_holds(a, cov, first, now_dt, count_drop_expire_hours, latest_is_full=latest_is_full):
                 active[key] = a
     else:                                                       # no run evidence: leave open diff alarms alone
         for row in rows.values():
