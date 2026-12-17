@@ -293,3 +293,67 @@ See "Open Issues and Next Work" in `specs/README.md`. In short: Workday roles ar
 title-scored until detail fetch has run; nine hard portals are unsupported by
 design; the real apply `registry.json` was not available, so its loader is
 tolerant and unverified against the real file; Ollama rerank was never run live.
+
+## Honest scoring (PRD #158)
+
+Scores are only as good as what they were computed from. This section covers how a
+stored score says how it was produced, and the tools that check and calibrate the
+model paths. All of it is additive and local; nothing here publishes candidate data.
+
+### Title-only marker
+
+When the semantic stage scores a role whose description is empty or shorter than 120
+plain-text characters (a Workday role the detail-fetch cap left unfetched, for
+example), it records the reason `semantic.SEM_TITLE_ONLY` (extra keys `embedder`,
+`description_chars`). It never changes the verdict or the score; it states how
+trustworthy they are. Everything else derives from that stored reason:
+
+| Where | What shows |
+|-------|------------|
+| digest | a `title-only` entry in the role's facts (PASS) or age bracket (MAYBE); the payload entry carries `title_only: true` |
+| MCP `list_new_pass`, `search_roles`, `get_role` | `scored_with: {description: "present"\|"title_only", title_only, embedder, reranked}`; when title-only it also carries a `warning` telling a tailoring agent not to invent posting details |
+| exports | the reason code travels with the role (the public shards already carry `stage`/`rule` for every non-private reason); a boolean is `direct.scoring.provenance.has_title_only_reason(reasons)` |
+
+### Detail-fetch priority
+
+The per-run detail-fetch cap (`DIRECT_DETAIL_FETCH_CAP`, default 150) is spent in this
+order: lane-title roles, then company tier (0 first, an unknown company last), then
+age (employer `posted_at`, else first-seen time, newest first). When the cap hits, the
+coverage `degraded` entry and `detail_fetch.skipped_cap_lane` say how many lane-title
+roles were left without a description.
+
+### `python -m direct check-models`
+
+```
+cd backend
+python -m direct check-models                 # embedder + Ollama rerank probe
+python -m direct check-models --skip-rerank   # embedder only
+python -m direct check-models --json          # machine readable
+python -m direct check-models --offline       # never download (HF_HUB_OFFLINE=1)
+```
+
+It loads the configured embedder (`models.embedder`, fastembed `BAAI/bge-small-en-v1.5`
+by default), embeds a fixed sanity set (3 related and 3 unrelated generic job-text
+pairs), and reports the vector dimension, first-call and warm-batch latency, the
+cosines, whether every related pair beats every unrelated pair, and the degraded flags
+a sweep would record. The rerank model is probed with `POST /api/show` on the Ollama
+host (no chat request). `embedder: none` and an empty `rerank_model` are "not
+configured", not failures. Exit codes: `0` every configured model usable, `1` a
+configured model is unusable or fails the ordering check, `2` the candidate file could
+not be read. Optional dependencies stay out of `requirements.txt`:
+`pip install -r backend/requirements-direct.txt`.
+
+The tests use fakes and run offline. An opt-in test runs the real model:
+`cd backend && python -m pytest -q -p no:cacheprovider tests/direct -m real_models`
+(skipped by default, never required in CI).
+
+**When model downloads are blocked.** fastembed downloads the ONNX model files on first
+use. On a machine that can download, run `check-models` once; the files land in the
+fastembed cache (`$FASTEMBED_CACHE_PATH`, default `<tmp>/fastembed_cache`; about 65 MB
+in a `models--Qdrant--bge-small-en-v1.5-onnx-Q` folder plus `blobs`). Copy that whole
+directory to the blocked machine, point `FASTEMBED_CACHE_PATH` at it and run
+`python -m direct check-models --offline`: with the files present it reports OK;
+with them missing it fails fast with `UNUSABLE` and the sweep falls back to the hash
+embedder with the visible flag `semantic: embedder=hash (...)`. Alternatives: set
+`models.embedder` to `ollama` and `ollama pull nomic-embed-text` (a separate registry),
+or `sentence-transformers` with a pre-populated `HF_HOME` and `HF_HUB_OFFLINE=1`.
