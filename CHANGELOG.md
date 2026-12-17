@@ -24,6 +24,17 @@ A pipeline that pulls roles straight from employer ATS endpoints so new postings
 - Company registry (`backend/config/companies.py`): 33 dead Greenhouse board tokens (404) corrected, moved to the right ATS (Notion, Zapier, Cohere, Vanta, Amplitude and others to Ashby; CrowdStrike, Snap to Workday) or disabled with a comment; Capital One Workday instance `wd12`; Walmart Workday instance `wd504` (the old host answers 422); CoreWeave and Adyen added.
 - `roles.comp_currency` is now persisted with the compensation figures, so a list endpoint that omits comp can no longer make a foreign-currency role look like it is below the candidate's floor.
 
+### Added — Direct Sourcing follow-ups (2026-12-17)
+
+Four follow-up PRDs to the Direct Sourcing pipeline, each built test first and independently audited before merging (PRs #162 to #165). Overview and open items: `docs/direct-sourcing.md` and `specs/README.md`.
+
+- **Honest scoring (#158):** a role scored without a description carries `SEM_TITLE_ONLY` through the digest, MCP tools and export; detail fetch spends its per-run cap on lane-title roles first; `python -m direct check-models` exercises the real embedder and rerank paths; `label` and `calibrate` fit `pass` and `lane_floor` from the owner's labels (kept in the gitignored `labels.local.jsonl`). `backend/pytest.ini` registers the `real_models` marker.
+- **Safe real-profile mode (#159):** a public export mode and a publication guard; the candidate profile can come from the `DIRECT_CANDIDATE_JSON_B64` secret; persisted state is encrypted with `DIRECT_STATE_PASSPHRASE` or switched off with a `state_unprotected` alarm; `python -m direct doctor`, `init` and `import-registry --dry-run`; `direct-sweep.yml` wired to all of it. `.gitignore` ignores `backend/direct/*.local.*`, `.direct-staging/` and `.direct-state/`.
+- **Coverage breadth (#160):** a `partial` coverage status and an empty-board alarm; `python -m direct verify-targets --budget N` with dated results in `backend/direct/targets/verified.json`; the 28 Playwright targets triaged (12 now collectable, 16 listed as unsupported with reasons); robots.txt drift and terms-review alarms; dated decisions for five ATS vendors, no new collectors.
+- **Foundation and MCP hardening (#161):** the candidate in `CollectContext`; per-call `max_attempts` and a public `robots_allows`; `roles.claim_ttl_minutes` (schema version 2, migration tested); reasons stored for every verdict; each pipeline stage runs in a savepoint; a read-only database opener and a split MCP deployment (`DIRECT_MCP_READ_ONLY`).
+
+`direct-sweep.yml` is still disabled and has never run on GitHub. Run it once with the `bootstrap` input before enabling the schedule.
+
 ### Added — Multi-User Auth + Company Priority + Search Autocomplete (2026-06-24)
 
 **Multi-user Supabase auth:**
