@@ -151,6 +151,13 @@ def test_quit_resume_and_undo(tmp_db, path):
     assert third.labelled == 2 and third.remaining == 0 and len(labels.load_labels(path)) == 4
 
 
+def test_undo_while_relabelling_restores_the_previous_label(tmp_db, path):
+    url = add(tmp_db, 1)
+    session(tmp_db, path, "k\n")
+    session(tmp_db, path, "s\nu\nq\n", unlabelled=False)   # relabel keep -> skip, then undo
+    assert labels.load_labels(path)[url]["label"] == "keep"
+
+
 def test_invalid_input_reprompts_and_eof_ends_cleanly(tmp_db, path):
     add(tmp_db, 1)
     add(tmp_db, 2)

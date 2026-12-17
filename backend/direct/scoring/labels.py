@@ -151,9 +151,22 @@ def label_session(conn, path: Any, inp: TextIO, out: TextIO, *, verdicts: Option
         out.write("nothing to label (no open roles match, or all are labelled)\n")
         return SessionResult(0, 0, counts(load_labels(path)))
     labelled = 0
-    history: list[dict] = []  # rows labelled this session, for undo
+    history: list[tuple] = []  # (row, previous label or None) labelled this session, for undo
+    before = load_labels(path)
     i = 0
-    while i < len(queue):
+    while True:
+        if i >= len(queue):
+            # end of the selection: one last chance to undo before finishing
+            out.write("end of selection (u = undo last, anything else finishes)\n")
+            out.flush()
+            if history and inp.readline().strip().lower() in ("u", "undo"):
+                prev, was = history.pop()
+                append_label(path, prev["url"], was or UNSET, now_dt)
+                labelled -= 1
+                i = queue.index(prev)
+                out.write("undone\n")
+                continue
+            return _finish(path, labelled, 0, out)
         row = queue[i]
         _show(row, i + 1, total, now_dt, out)
         while True:
@@ -171,8 +184,8 @@ def label_session(conn, path: Any, inp: TextIO, out: TextIO, *, verdicts: Option
                 continue
             if answer in ("u", "undo"):
                 if history:
-                    prev = history.pop()
-                    append_label(path, prev["url"], UNSET, now_dt)
+                    prev, was = history.pop()
+                    append_label(path, prev["url"], was or UNSET, now_dt)
                     labelled -= 1
                     i = queue.index(prev)
                     row = queue[i]
@@ -186,11 +199,11 @@ def label_session(conn, path: Any, inp: TextIO, out: TextIO, *, verdicts: Option
                 out.write(f"{HELP}\n")
                 continue
             append_label(path, row["url"], label, now_dt)
-            history.append(row)
+            history.append((row, (before.get(row["url"]) or {}).get("label")))
+            before[row["url"]] = {"label": label}
             labelled += 1
             break
         i += 1
-    return _finish(path, labelled, 0, out)
 
 
 def _finish(path: Any, labelled: int, remaining: int, out: TextIO) -> SessionResult:
