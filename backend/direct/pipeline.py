@@ -162,7 +162,8 @@ def run_sweep(
         if mode == "fast" and target.tier not in FAST_MODE_TIERS:
             continue
         entry, roles = _sweep_target(
-            conn, target, by_ats.get(target.ats, []), client, now_dt, mode, prev_counts, errors, cut_counts
+            conn, target, by_ats.get(target.ats, []), client, now_dt, mode, prev_counts, errors, cut_counts,
+            candidate,
         )
         entries.append(entry)
         for pr in roles:
@@ -306,7 +307,7 @@ def _role_problem(role: Any) -> Optional[str]:
 
 def _sweep_target(
     conn, target: Target, chain: Sequence[Collector], client, now_dt: datetime, mode: str,
-    prev_counts: dict, errors: list, cut_counts: Counter,
+    prev_counts: dict, errors: list, cut_counts: Counter, candidate: Any = None,
 ) -> tuple[CoverageEntry, list[PipelineRole]]:
     started = time.monotonic()
     requests_before = client.total_requests if hasattr(client, "total_requests") else 0
@@ -323,7 +324,7 @@ def _sweep_target(
         entry.previous_count = previous
         return entry, []
 
-    ctx = CollectContext(now=now_dt, mode=mode, previous_count=previous)
+    ctx = CollectContext(now=now_dt, mode=mode, previous_count=previous, candidate=candidate)
     result = _collect_one(target, chain, client, ctx, errors)
     entry = result.coverage
     entry.company = entry.company or target.company
