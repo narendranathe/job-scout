@@ -382,3 +382,23 @@ and `tos` before relying on them.
   from the 2026-12-16 decisions start with that date. The block is omitted when nothing
   applies and a missing or invalid `verified.json` never fails a sweep.
 
+### Vendors without a collector, and the first verification pass
+
+* **Taleo, iCIMS, SuccessFactors, Phenom, Radancy:** dated robots.txt and terms decisions
+  are in `backend/direct/docs/portals.md` section 5. Result: five documented decisions,
+  zero collectors (iCIMS tenant robots.txt is `Disallow: /`; Radancy's search path is
+  disallowed; the others have no tenant-neutral public feed). `test_breadth_vendors.py`
+  pins the rule: a collector for one of these may only appear with a `collect` decision
+  and its own tests (success, empty, 403, 429, malformed).
+* **First live pass (2026-12-17, 137 of the 150-request budget).** Every enabled target
+  with a probe was checked once, non-Workday first: 97 ok, 3 empty (Dagster, Webflow,
+  Spotify: the board answered 200 with 0 postings, so those targets deserve a look),
+  13 rate limited (Microsoft and Netflix Eightfold answered 429 on the data request, and 11
+  Workday tenants answered 429 with a bot-wall page, 8 of them already on the robots.txt
+  request; each host was stopped at its first 429 and not retried), 25 disabled and 25
+  without a probe (`portal_unsupported`) recorded as skipped. Salesforce (a Workday guess
+  from triage), Capital One, Walmart and CrowdStrike answered. The seven carried-over Workday tenants
+  (Amex, Target, Deloitte, Cisco, Mastercard, BNY Mellon, State Street) all answered 429,
+  so they are still unverified; re-run `verify-targets --only workday` from another
+  network or on another day. Rate-limited results are re-checked on the next run.
+
