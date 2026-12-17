@@ -315,3 +315,32 @@ Code: `backend/direct/coverage_rules.py` (all rule logic), hooks of one line eac
   they neither extend nor break the streak. A board that never had roles never alarms.
   The alarm resolves when the board has roles again; closing the stale roles is left to
   a human. The threshold is `scheduler.alarms.DEFAULT_EMPTY_RUNS`.
+
+### `verify-targets`: a dated live check of every target
+
+```
+cd backend
+python -m direct verify-targets --budget 100 [--only FILTER] [--force] [--dry-run] [--out PATH] [--json]
+```
+
+One probe per target (the listing request or the API's own total, see
+`coverage_rules.build_probe`), through the polite client: robots.txt first, 1 request per
+second per host, the generic user agent, no cookies. `--budget` is a hard cap on
+transport calls, robots.txt fetches included; the client runs with one attempt per
+request, so **a 429 stops that host for the rest of the run** (its remaining targets are
+recorded as `skipped: host_rate_limited`) and nothing is retried harder. Non-Workday
+employers go first, then by tier. `--only` takes a comma list of an ats name, `tier:N`
+or a company glob. Disabled and restricted targets and ats types without a probe
+(`playwright`, `portal_unsupported`, `oracle_hcm`) make no request and are recorded as
+`skipped` with the reason.
+
+Results go to `backend/direct/targets/verified.json`: per target a `_verified` object
+(`status`, `checked_on`, `http_status`, `count`, `requests`, `probe`, `skip_reason`,
+`detail`), validated by `coverage_rules.VERIFIED_SCHEMA` (`validate_verified`). The file
+sits in the targets directory, so the loader accepts it: entries carry only `company`
+plus underscore keys, which the loader ignores. A result older than **30 days is stale**
+and is re-checked on the next run, as is any result that said nothing durable
+(`rate_limited`, `blocked`, `timeout`, `error`); fresh results are skipped unless
+`--force`. Workday often answers 429 from shared IPs, so verifying those tenants may
+take several runs.
+
