@@ -279,3 +279,38 @@ def test_label_loop_to_calibrate_round_trip(tmp_db, db_path, lab, cand, capsys):
     rep = json.loads(out[:out.index("\nwrote")].split("\n(dry run")[0])
     assert 0.25 + 0.005 * 35 < rep["proposed_pass"] <= 0.70
     assert load_candidate(cand).thresholds.pass_ == rep["proposed_pass"]
+
+
+# ------------------------------------------------------------------ lane floor rule
+
+
+def _samples(keeps, skips, maybes=()):
+    out, n = [], 0
+    for label, scores in (("keep", keeps), ("skip", skips), ("maybe", maybes)):
+        for s in scores:
+            out.append(calibration.Sample(f"u{n}", label, s, None, True, "e", False))
+            n += 1
+    return out
+
+
+def test_lane_floor_equals_pass_on_cleanly_separable_labels():
+    keeps = [round(0.70 + 0.005 * i, 3) for i in range(20)]
+    skips = [round(0.30 + 0.005 * i, 3) for i in range(20)]
+    rep = calibration.calibrate(_samples(keeps, skips), n_labels=40, current_pass=0.62, current_lane_floor=0.35)
+    assert 0.40 < rep.proposed_pass < 0.70
+    assert rep.proposed_lane_floor == rep.proposed_pass
+
+
+def test_lane_floor_drops_to_keep_maybe_roles_scoring_below_pass():
+    keeps = [round(0.70 + 0.005 * i, 3) for i in range(20)]
+    skips = [round(0.30 + 0.005 * i, 3) for i in range(20)]
+    maybes = [round(0.45 + 0.004 * i, 3) for i in range(10)]     # below the fitted pass, above every skip
+    rep = calibration.calibrate(_samples(keeps, skips, maybes), n_labels=50, current_pass=0.62,
+                                current_lane_floor=0.35, maybe_as="ignore")
+    keep_maybe = keeps + maybes
+    assert rep.proposed_lane_floor < rep.proposed_pass
+    kept = sum(1 for s in keep_maybe if s >= rep.proposed_lane_floor) / len(keep_maybe)
+    assert kept >= 0.95
+    higher = [t for t in calibration.candidate_thresholds(keep_maybe + [rep.proposed_pass])
+              if rep.proposed_lane_floor < t <= rep.proposed_pass]
+    assert all(sum(1 for s in keep_maybe if s >= t) / len(keep_maybe) < 0.95 for t in higher)

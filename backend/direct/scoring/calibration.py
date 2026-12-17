@@ -257,7 +257,8 @@ def lane_floor_for(keep_maybe: Sequence[float], pass_t: float) -> float:
     if not keep_maybe:
         return pass_t
     best = 0.0
-    for t in candidate_thresholds(keep_maybe):
+    # pass_t itself is a candidate: on separable data every keep scores above it and the floor equals pass
+    for t in [*candidate_thresholds(keep_maybe), round(pass_t, 3)]:
         if t <= pass_t and sum(1 for s in keep_maybe if s >= t) / len(keep_maybe) >= LANE_RECALL:
             best = max(best, t)
     return round(min(best, pass_t), 3)
