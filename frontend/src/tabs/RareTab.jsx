@@ -83,6 +83,7 @@ export function RareTab({ state }) {
               </span>
               {visibleRareCount < rareJobs.length && (
                 <button
+                  className="load-more-btn"
                   onClick={() => setVisibleRareCount(v => Math.min(v + RARE_PAGE_SIZE, rareJobs.length))}
                   style={{padding:"10px 32px",borderRadius:9,border:`1.5px solid ${t.vi}`,background:"none",color:t.vi,fontWeight:700,fontSize:15,cursor:"pointer",fontFamily:"inherit",width:"100%",maxWidth:320}}
                 >

@@ -2202,6 +2202,9 @@ export default function App() {
         .filter-bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;align-items:center}
         .filter-bar input,.filter-bar select,.filter-bar button{height:46px;box-sizing:border-box;}
 
+        @media(max-width:768px){
+          .load-more-btn{max-width:none !important}
+        }
         @media(max-width:1024px){
           .two-col{grid-template-columns:1fr}
           .trends-col{grid-template-columns:1fr}

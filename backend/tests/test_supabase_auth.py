@@ -82,3 +82,32 @@ def test_check_auth_missing_header():
     with app.test_client() as c:
         resp = c.get("/check-protected2")
         assert resp.status_code == 401
+
+
+def test_require_auth_missing_jwt_secret(monkeypatch):
+    """A deploy without SUPABASE_JWT_SECRET must fail loudly with 500, not 401."""
+    monkeypatch.delenv("SUPABASE_JWT_SECRET", raising=False)
+    monkeypatch.delenv("API_SECRET", raising=False)
+    with _make_app().test_client() as c:
+        resp = c.get("/protected", headers={"Authorization": "Bearer some.jwt.token"})
+        assert resp.status_code == 500
+        assert "SUPABASE_JWT_SECRET" in resp.json["error"]
+
+
+def test_check_auth_missing_jwt_secret(monkeypatch):
+    from middleware.supabase_auth import check_auth
+    monkeypatch.delenv("SUPABASE_JWT_SECRET", raising=False)
+    monkeypatch.delenv("API_SECRET", raising=False)
+    app = flask.Flask(__name__)
+
+    @app.route("/check-protected3")
+    def check_protected3():
+        result = check_auth()
+        if result is not None:
+            return result
+        return flask.jsonify({"ok": True})
+
+    with app.test_client() as c:
+        resp = c.get("/check-protected3", headers={"Authorization": "Bearer some.jwt.token"})
+        assert resp.status_code == 500
+        assert "SUPABASE_JWT_SECRET" in resp.json["error"]
