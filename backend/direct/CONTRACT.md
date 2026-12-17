@@ -96,7 +96,8 @@ them explicitly.
 
 | key pattern | owner |
 |-------------|-------|
-| `approval:*`, `approval_fail:*`, `approval_req:*`, `claim_lease:*` | 04 mcp-server (approval gate and the holder's claim lease length) |
+| `approval:*`, `approval_fail:*`, `approval_req:*` | 04 mcp-server (approval gate) |
+| `claim_lease:*` | legacy (before schema version 2): the holder's lease length; still read as a fallback, no longer written (see `roles.claim_ttl_minutes`) |
 | `scheduler.*` (`scheduler.last_digest_at`, `scheduler.last_heartbeat_date`, `scheduler.alarms_last_run_id`, ...; see `direct/scheduler/state.py`) | 05 scheduler-alerts |
 
 Need another additive column? Ask via `foundation_issues`; do not `ALTER` the
@@ -666,3 +667,54 @@ python -m direct status --db /tmp/examplehub.db
    and the `BudgetExceeded` note in section 6). Without a
    `candidate.local.json` the run uses the placeholder profile and prints a
    note (`flags.candidate_is_example` in coverage).
+
+## 12. Foundation hardening (PRD #161) - additive, nothing above changed for existing callers
+
+* **Candidate in the collector context.** `CollectContext.candidate` (default
+  `None`) is the run's `Candidate`; `run_sweep` fills it. Read lane titles from
+  it instead of loading the config yourself. The Workday collector does:
+  precedence is constructor `lane_titles`, `ctx.flags['lane_titles']`,
+  `target.params['search_terms']`, `ctx.candidate.lane_titles`, then the single
+  fallback term (a hand-built context without a candidate no longer reads
+  `candidate.local.json`).
+* **Client.** `client.get/post/request(..., max_attempts=N)` limits the attempts
+  of that call; it can lower the client's policy, never raise it (R3), and is
+  clamped to at least 1. `client.robots_allows(url) -> bool` answers from the
+  cached robots file without requesting the page; it is False when robots
+  cannot be had (unreachable, rate limited, challenge) and True without any
+  request when `respect_robots=False`.
+* **Store.** `store.delete_kv(conn, key) -> bool`. Schema version 2 adds
+  `roles.claim_ttl_minutes` (additive; the upgrade is `ensure_schema`, no data
+  is touched): `claim_role(..., *, claim_ttl_minutes=None)` stores the given
+  value or `ttl_seconds` rounded up to whole minutes, `set_claim_ttl(conn, url,
+  agent, minutes)` changes the holder's lease, `release_role` clears it. The MCP
+  tools keep the holder's lease there (no more `claim_lease:*` kv rows) and
+  still honour a legacy kv lease for claims made before the upgrade.
+* **Reasons for every verdict.** A role a stage leaves `UNSCORED` keeps its
+  stored verdict/score, but the reasons the stages added are now stored. If an
+  earlier run stored a real verdict, the new reasons are appended to the stored
+  ones (exact duplicates skipped); otherwise they replace them. An `UNSCORED`
+  role with no reasons keeps what is stored.
+* **Atomic stages.** `run_sweep` runs every stage inside a SQLite savepoint and
+  snapshots what a stage may change in memory. A stage that raises has its
+  database writes rolled back and its in-memory changes restored (verdict,
+  score, reasons, status, embedding, flags, `pr.role` fields, `cut_counts`,
+  `run_flags`, `degraded`); coverage `errors` gets `{kind: "stage", stage, error,
+  detail, rolled_back}` and `flags.degraded` a note, and the sweep goes on with
+  the next stage. `rolled_back` is false only when the stage destroyed its own
+  savepoint (an explicit COMMIT/ROLLBACK), in which case nothing could be
+  undone. `BudgetExceeded` also rolls the stage back and then aborts the sweep as
+  before. A stage must therefore not `COMMIT` or `ROLLBACK` itself; `with
+  store.transaction(conn)` inside a stage is fine (it joins the savepoint).
+* **Read-only opener.** `store.open_db_readonly(path=None)` opens an existing
+  database with the SQLite `mode=ro` URI (plus `query_only`): any write raises
+  `OperationalError: attempt to write a readonly database`. It never creates the
+  file, never migrates, never changes the journal mode. A WAL database needs the
+  reader to be able to read (and normally create) `-shm`; for a reader in a
+  read-only directory use `store.snapshot_readonly_copy(dest)` (a consistent
+  non-WAL `VACUUM INTO` copy, replaced atomically). The four MCP read tools
+  (`list_new_pass`, `search_roles`, `get_role`, `coverage_report`) open it; the
+  write tools open the normal connection. `DIRECT_MCP_READ_ONLY=1` (or
+  `build_server(read_only=True)`) registers only the read tools and refuses the
+  rest with `read_only`. The split deployment is in
+  `direct/mcp_server/README.md`.

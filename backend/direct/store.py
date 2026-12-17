@@ -83,6 +83,57 @@ def open_db(path: Union[str, os.PathLike, None] = None, *, check_same_thread: bo
     return conn
 
 
+def resolve_db_path(path: Union[str, os.PathLike, None] = None) -> str:
+    """The database location as a string: ``path``, else ``$DIRECT_DB_PATH``, else the default."""
+    return str(path) if path is not None else str(db_path_from_env())
+
+
+def open_db_readonly(path: Union[str, os.PathLike, None] = None, *, check_same_thread: bool = True) -> sqlite3.Connection:
+    """Open an EXISTING database strictly read-only (SQLite ``mode=ro`` URI).
+
+    Writes fail inside SQLite itself (``attempt to write a readonly database``),
+    whatever the caller does; ``PRAGMA query_only`` is set on top as a second
+    lock.  Unlike :func:`open_db` this never creates the file, never runs
+    ``ensure_schema`` (so a database from an older schema is read as it is) and
+    never changes the journal mode.  A WAL database needs its directory (or its
+    ``-wal``/``-shm`` files) readable by the reading process; see the MCP
+    README for the split deployment.  ``:memory:`` is rejected.
+    """
+    target = resolve_db_path(path)
+    if target == ":memory:":
+        raise ValueError("a read-only connection needs a database file, not ':memory:'")
+    uri = Path(target).resolve().as_uri() + "?mode=ro"
+    conn = sqlite3.connect(uri, uri=True, timeout=30.0, isolation_level=None, check_same_thread=check_same_thread)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA busy_timeout = 30000")
+    conn.execute("PRAGMA query_only = ON")
+    return conn
+
+
+def snapshot_readonly_copy(dest: Union[str, os.PathLike], path: Union[str, os.PathLike, None] = None) -> Path:
+    """Write a consistent, non-WAL copy of the database to ``dest`` (``VACUUM INTO``).
+
+    The copy is meant for a reader that cannot write next to the file (a
+    read-only mount, another OS user): a rollback-journal database needs no
+    ``-shm``/``-wal`` files, which :func:`open_db_readonly` could not create
+    there.  The source is opened read-only; ``dest`` is replaced atomically, so
+    a reader never sees a half-written file.  Returns ``dest``.
+    """
+    dest_path = Path(dest)
+    dest_path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dest_path.with_name(dest_path.name + ".tmp")
+    if tmp.exists():
+        tmp.unlink()
+    # VACUUM is refused under query_only, so use a bare mode=ro connection (still unable to write the source)
+    src = sqlite3.connect(Path(resolve_db_path(path)).resolve().as_uri() + "?mode=ro", uri=True, timeout=30.0)
+    try:
+        src.execute("VACUUM INTO ?", (str(tmp),))
+    finally:
+        src.close()
+    os.replace(tmp, dest_path)
+    return dest_path
+
+
 @contextmanager
 def transaction(conn: sqlite3.Connection) -> Iterator[sqlite3.Connection]:
     """BEGIN IMMEDIATE ... COMMIT/ROLLBACK.  Nested use joins the outer one."""

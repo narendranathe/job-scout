@@ -26,6 +26,7 @@ import functools
 import html
 import json
 import logging
+import os
 import re
 import sqlite3
 from datetime import datetime, timedelta, timezone
@@ -108,6 +109,8 @@ TOOL_SPECS: dict[str, tuple[bool, str]] = {
     ),
 }
 TOOL_NAMES = tuple(TOOL_SPECS)
+#: Tools that only read; they open the database read-only (``store.open_db_readonly``).
+READ_TOOL_NAMES = frozenset(name for name, (read_only, _) in TOOL_SPECS.items() if read_only)
 
 
 # --------------------------------------------------------------------------- #
@@ -249,7 +252,10 @@ def _lease_seconds(conn, url: str) -> int:
     the holder's ttl in ``roles.claim_ttl_minutes`` and apply it themselves (see
     claim_role below).  Claims made before that column existed carry it in the
     legacy ``claim_lease:*`` kv key, which is still honoured."""
-    row = conn.execute("SELECT claim_ttl_minutes FROM roles WHERE url = ?", (url,)).fetchone()
+    try:
+        row = conn.execute("SELECT claim_ttl_minutes FROM roles WHERE url = ?", (url,)).fetchone()
+    except sqlite3.OperationalError:  # a read-only copy made before the column existed
+        row = None
     secs = None
     if row is not None and row["claim_ttl_minutes"]:
         secs = int(row["claim_ttl_minutes"]) * 60
@@ -743,15 +749,32 @@ class Toolbox:
     zero-argument callable returning a datetime or ISO string.
     """
 
-    def __init__(self, db_path: Any = None, *, conn: Optional[sqlite3.Connection] = None, clock: Optional[Callable[[], Any]] = None):
+    def __init__(self, db_path: Any = None, *, conn: Optional[sqlite3.Connection] = None,
+                 clock: Optional[Callable[[], Any]] = None, read_only: bool = False):
         self._db_path = db_path
         self._conn = conn
         self._clock = clock or store.now_iso
+        #: strict read-only mode: write tools answer ``read_only`` and the database is never created
+        self._read_only = bool(read_only)
+
+    def _open(self, reading: bool) -> sqlite3.Connection:
+        """Read tools get a SQLite-level read-only connection; write tools a normal one."""
+        if self._conn is not None:
+            return self._conn
+        target = store.resolve_db_path(self._db_path)
+        if not reading or target == ":memory:":
+            return store.open_db(self._db_path)
+        if self._read_only or os.path.exists(target):
+            return store.open_db_readonly(self._db_path)
+        return store.open_db(self._db_path)  # first run: create the empty database once
 
     def _call(self, fn: Callable, *args, **kwargs) -> dict:
+        reading = fn.__name__ in READ_TOOL_NAMES
+        if self._read_only and not reading:
+            return fail("read_only", "this server runs read-only; it cannot change claims, approvals or outcomes")
         try:
-            conn = self._conn or store.open_db(self._db_path)
-        except (sqlite3.Error, OSError) as exc:
+            conn = self._open(reading)
+        except (sqlite3.Error, OSError, ValueError) as exc:
             log.warning("direct mcp: cannot open the database (%s)", type(exc).__name__)
             return fail("storage_error", f"cannot open the database ({type(exc).__name__})")
         try:
