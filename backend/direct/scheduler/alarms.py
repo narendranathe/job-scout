@@ -164,6 +164,7 @@ def global_alarms(latest: Optional[Mapping], now: datetime, env: Mapping[str, st
         out.append(Alarm("state_not_restored", "state_not_restored", "critical",
                          "persisted state was NOT restored: first_seen_at history restarted, freshness is unreliable",
                          _clip(env.get(ENV_STATE_DETAIL) or "the previous direct.db could not be restored; a fresh database is in use")))
+    out.extend(state.protection_alarms(env))  # PRD #159: persistence switched off for a real profile
     if (env.get(ENV_SWEEP_OUTCOME) or "").strip().lower() in ("failure", "cancelled", "timed_out"):
         out.append(Alarm("sweep_failed", "sweep_failed", "critical",
                          "the scheduled sweep step failed or did not finish",
