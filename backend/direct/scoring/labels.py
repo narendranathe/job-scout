@@ -161,7 +161,7 @@ def label_session(conn, path: Any, inp: TextIO, out: TextIO, *, verdicts: Option
             out.flush()
             if history and inp.readline().strip().lower() in ("u", "undo"):
                 prev, was = history.pop()
-                append_label(path, prev["url"], was or UNSET, now_dt)
+                _undo(path, prev, was, before, now_dt)
                 labelled -= 1
                 i = queue.index(prev)
                 out.write("undone\n")
@@ -185,7 +185,7 @@ def label_session(conn, path: Any, inp: TextIO, out: TextIO, *, verdicts: Option
             if answer in ("u", "undo"):
                 if history:
                     prev, was = history.pop()
-                    append_label(path, prev["url"], was or UNSET, now_dt)
+                    _undo(path, prev, was, before, now_dt)
                     labelled -= 1
                     i = queue.index(prev)
                     row = queue[i]
@@ -204,6 +204,16 @@ def label_session(conn, path: Any, inp: TextIO, out: TextIO, *, verdicts: Option
             labelled += 1
             break
         i += 1
+
+
+def _undo(path: Any, row: dict, was: Optional[str], before: dict, now: datetime) -> None:
+    """Put the stored label back to ``was`` (or remove it) and keep the session's view in step,
+    so a later undo of a relabelling restores the right value."""
+    append_label(path, row["url"], was or UNSET, now)
+    if was:
+        before[row["url"]] = {"label": was}
+    else:
+        before.pop(row["url"], None)
 
 
 def _finish(path: Any, labelled: int, remaining: int, out: TextIO) -> SessionResult:

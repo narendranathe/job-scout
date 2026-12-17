@@ -158,6 +158,19 @@ def test_undo_while_relabelling_restores_the_previous_label(tmp_db, path):
     assert labels.load_labels(path)[url]["label"] == "keep"
 
 
+def test_undo_relabel_undo_leaves_the_role_unlabelled(tmp_db, path):
+    url = add(tmp_db, 1)
+    session(tmp_db, path, "k\nu\ns\nu\nq\n")     # keep, undo, skip, undo: nothing may be resurrected
+    assert url not in labels.load_labels(path)
+
+
+def test_undo_relabel_undo_restores_an_earlier_session_label(tmp_db, path):
+    url = add(tmp_db, 1)
+    session(tmp_db, path, "m\n")
+    session(tmp_db, path, "k\nu\ns\nu\nq\n", unlabelled=False)
+    assert labels.load_labels(path)[url]["label"] == "maybe"
+
+
 def test_invalid_input_reprompts_and_eof_ends_cleanly(tmp_db, path):
     add(tmp_db, 1)
     add(tmp_db, 2)
