@@ -551,8 +551,21 @@ def dump_json(doc: Mapping[str, Any]) -> str:
     return json.dumps(doc, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
 
 
-def write_coverage(doc: Mapping[str, Any], path: Union[str, os.PathLike]) -> Path:
-    """Write ``doc`` atomically; refuses a document over the size limit."""
+def write_coverage(doc: Mapping[str, Any], path: Union[str, os.PathLike], *, mode: Optional[str] = None) -> Path:
+    """Write ``doc`` atomically; refuses a document over the size limit.
+
+    ``mode`` as in :func:`direct.exporters.shards.write_role_shards` (PRD #159): a
+    public destination gets the allow-listed projection (no funnel, verdict totals
+    or flags); a ``private`` write to a public path raises ``PublicationError``.
+    """
+    from direct.safe import guard
+
+    resolved = guard.resolve_mode(mode, path)
+    if resolved == guard.MODE_PUBLIC:
+        from direct.exporters.public import write_public_coverage
+
+        return write_public_coverage(doc, path, max_bytes=MAX_DOCUMENT_BYTES)
+    guard.assert_may_write(path, resolved)
     text = dump_json(doc)
     if len(text.encode("utf-8")) > MAX_DOCUMENT_BYTES:
         raise ValueError(f"coverage document exceeds {MAX_DOCUMENT_BYTES} bytes")

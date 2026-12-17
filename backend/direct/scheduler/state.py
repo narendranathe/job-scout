@@ -13,9 +13,13 @@ The digest watermark and the heartbeat date live in the foundation ``kv`` table
 from __future__ import annotations
 
 import logging
+import os
+import shutil
 import sqlite3
+from dataclasses import dataclass
 from datetime import datetime, timezone
-from typing import Any, Optional
+from pathlib import Path
+from typing import Any, Mapping, Optional
 
 from direct.models import iso_utc
 
@@ -24,6 +28,13 @@ log = logging.getLogger(__name__)
 KV_LAST_DIGEST = "scheduler.last_digest_at"
 KV_LAST_HEARTBEAT_DATE = "scheduler.last_heartbeat_date"
 KV_ALARMS_LAST_RUN = "scheduler.alarms_last_run_id"
+
+ENV_PASSPHRASE = "DIRECT_STATE_PASSPHRASE"
+ENV_STATE_UNPROTECTED = "DIRECT_STATE_UNPROTECTED"
+ENV_STATE_PROTECTION = "DIRECT_STATE_PROTECTION"
+STATE_PLAIN_NAME = "direct.db"
+STATE_ENCRYPTED_NAME = "direct.db.enc"
+MIN_PASSPHRASE_LENGTH = 16
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS scheduler_alarms (
@@ -106,3 +117,152 @@ def record_delivery(conn: Optional[sqlite3.Connection], kind: str, channel: str,
         )
     except sqlite3.Error as exc:
         log.warning("could not record delivery outcome: %s", type(exc).__name__)
+
+
+# --------------------------------------------------------------------------- #
+# Protected state persistence (PRD #159)
+#
+# What leaves the runner (cache, artifact) is the *staging directory*.  With the
+# placeholder profile the state may be saved as is (nothing about the owner is in
+# it).  With a real profile the state holds verdicts, reasons and claim state, so
+# it is saved only encrypted; with no passphrase it is not saved at all and the
+# ``state_unprotected`` alarm says so.  A plain artifact of a real-profile run
+# can therefore never exist.
+# --------------------------------------------------------------------------- #
+
+
+@dataclass(frozen=True)
+class StateProtection:
+    mode: str  # "plain" | "encrypted" | "disabled"
+    reason: str = ""
+
+    @property
+    def unprotected(self) -> bool:
+        """True when persistence is OFF only because no safe way to save the state exists."""
+        return self.mode == "disabled"
+
+
+@dataclass(frozen=True)
+class RestoreResult:
+    status: str  # restored_encrypted | restored_plain | missing | decrypt_failed | encrypted_no_passphrase
+    detail: str = ""
+
+    @property
+    def restored(self) -> bool:
+        return self.status.startswith("restored")
+
+
+def passphrase_problem(env: Optional[Mapping[str, str]] = None) -> Optional[str]:
+    """A problem with a configured passphrase (``None`` when unset or fine)."""
+    from direct.safe import statecrypt
+
+    if not statecrypt.passphrase_set(env):
+        return None
+    value = (os.environ if env is None else env)[ENV_PASSPHRASE]
+    if len(value) < MIN_PASSPHRASE_LENGTH:
+        return f"{ENV_PASSPHRASE} is shorter than {MIN_PASSPHRASE_LENGTH} characters"
+    return None
+
+
+def decide_protection(real_profile: bool, env: Optional[Mapping[str, str]] = None,
+                      openssl_available: Optional[bool] = None) -> StateProtection:
+    from direct.safe import statecrypt
+
+    if not real_profile:
+        return StateProtection("plain", "placeholder profile: the state holds nothing about the candidate")
+    if openssl_available is None:
+        openssl_available = statecrypt.openssl_path() is not None
+    if not statecrypt.passphrase_set(env):
+        return StateProtection("disabled", f"a real profile is loaded and no passphrase is set ({ENV_PASSPHRASE})")
+    if not openssl_available:
+        return StateProtection("disabled", "a real profile is loaded and openssl is not installed")
+    return StateProtection("encrypted", "a real profile is loaded; the state is saved encrypted")
+
+
+def _remove(path: Path) -> None:
+    try:
+        path.unlink()
+    except FileNotFoundError:
+        pass
+
+
+def save_state(db_path: Any, staging_dir: Any, *, real_profile: bool, env: Optional[Mapping[str, str]] = None,
+               openssl_available: Optional[bool] = None) -> StateProtection:
+    """Put the state file into ``staging_dir`` in the only form allowed for this profile.
+
+    Never leaves a plain copy next to a real profile, and clears whatever the
+    other modes would have left behind.  Raises
+    :class:`direct.safe.statecrypt.StateCryptError` when encryption fails (nothing plain is written).
+    """
+    from direct.safe import statecrypt
+
+    decision = decide_protection(real_profile, env, openssl_available)
+    stage = Path(staging_dir)
+    plain, enc = stage / STATE_PLAIN_NAME, stage / STATE_ENCRYPTED_NAME
+    db = Path(db_path)
+    if decision.mode == "disabled":
+        for p in (plain, enc):
+            _remove(p)
+        return decision
+    stage.mkdir(parents=True, exist_ok=True)
+    if decision.mode == "encrypted":
+        _remove(plain)
+        if db.is_file():
+            statecrypt.encrypt_file(db, enc, env=env)
+        return decision
+    _remove(enc)
+    if db.is_file():
+        tmp = plain.with_name(plain.name + ".tmp")
+        shutil.copyfile(db, tmp)
+        os.chmod(tmp, 0o600)
+        os.replace(tmp, plain)
+    return decision
+
+
+def restore_state(staging_dir: Any, db_path: Any, *, real_profile: bool, env: Optional[Mapping[str, str]] = None) -> RestoreResult:
+    """Turn what the cache or artifact restored into the working database file.
+
+    With a real profile a plain ``direct.db`` found in staging (left by an earlier placeholder-profile
+    run) is used if nothing better exists and then removed, so the publication guard never sees a
+    plain state next to a real profile.
+    """
+    result = _restore(staging_dir, db_path, env)
+    if real_profile:
+        _remove(Path(staging_dir) / STATE_PLAIN_NAME)
+    return result
+
+
+def _restore(staging_dir: Any, db_path: Any, env: Optional[Mapping[str, str]]) -> RestoreResult:
+    from direct.safe import statecrypt
+
+    stage = Path(staging_dir)
+    plain, enc = stage / STATE_PLAIN_NAME, stage / STATE_ENCRYPTED_NAME
+    target = Path(db_path)
+    if enc.is_file():
+        if not statecrypt.passphrase_set(env):
+            return RestoreResult("encrypted_no_passphrase", f"encrypted state found but {ENV_PASSPHRASE} is not set")
+        try:
+            statecrypt.decrypt_file(enc, target, env=env)
+        except statecrypt.StateCryptError as exc:
+            return RestoreResult("decrypt_failed", f"{exc}; if the passphrase was rotated, start a bootstrap run")
+        return RestoreResult("restored_encrypted", "state decrypted")
+    if plain.is_file():
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(plain, target)
+        return RestoreResult("restored_plain", "plain state copied")
+    return RestoreResult("missing", "no saved state found")
+
+
+def protection_alarms(env: Optional[Mapping[str, str]] = None) -> list:
+    """``state_unprotected`` when the workflow reported that persistence was switched off for safety."""
+    value = (os.environ if env is None else env).get(ENV_STATE_UNPROTECTED) or ""
+    if value.strip().lower() != "true":
+        return []
+    from direct.scheduler.alarms import Alarm
+
+    return [Alarm(
+        "state_unprotected", "state_unprotected", "critical",
+        "state persistence is OFF: a real candidate profile is loaded but no encryption passphrase is configured",
+        f"set the repository secret {ENV_PASSPHRASE} (16+ characters) to save the state encrypted; until then every "
+        "run starts from an empty database and first_seen_at freshness is unreliable",
+    )]

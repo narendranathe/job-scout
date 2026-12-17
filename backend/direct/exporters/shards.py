@@ -190,15 +190,31 @@ def write_role_shards(
     now: Any = None,
     privacy_terms: Sequence[str] = (),
     max_page_bytes: int = MAX_PAGE_BYTES,
+    mode: Optional[str] = None,
 ) -> dict:
     """Write ``page-N.json`` files and an ``index.json``; returns the index doc.
 
     Pages left over from an earlier, larger export are removed.  Only files
     named ``page-<n>.json`` inside ``out_dir`` are ever deleted.
+
+    ``mode`` (PRD #159, see :mod:`direct.safe.guard`): ``public`` writes the
+    metadata-only allow-list of :mod:`direct.exporters.public` (no verdict,
+    score, reason or snippet; every open role).  ``private`` (verdicts and
+    reasons) raises :class:`~direct.safe.guard.PublicationError` for a public
+    path.  Left unset, a public destination such as ``frontend/public`` selects
+    ``public`` and any other destination keeps the historical private content.
     """
     if per_page < 1:
         raise ValueError("per_page must be >= 1")
     out = Path(out_dir)
+    from direct.safe import guard
+
+    resolved = guard.resolve_mode(mode, out)
+    if resolved == guard.MODE_PUBLIC:
+        from direct.exporters.public import write_public_shards
+
+        return write_public_shards(conn, out, per_page=per_page, now=now)
+    guard.assert_may_write(out, resolved)
     out.mkdir(parents=True, exist_ok=True)
     generated = _now_iso(now)
     rows, total = query_roles(conn, verdicts, limit=10**9)

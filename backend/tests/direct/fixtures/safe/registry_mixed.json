@@ -1,0 +1,10 @@
+[
+ {"url": "https://boards.example.test/acme-synthetic/jobs/9100001", "company": "Acme Synthetic", "title": "Senior Data Engineer", "status": "applied"},
+ {"apply_url": "https://jobs.example.test/ref/9100002", "status": "interview"},
+ {"company": "Beta Synthetic", "job_id": "REQ-9100003", "status": "applied"},
+ {"company": "Gamma Synthetic", "title": "Staff Analytics Engineer", "status": "applied"},
+ {"company": "Delta Synthetic", "title": "Machine Learning Engineer", "status": "rejected"},
+ {"company": "Epsilon Synthetic", "title": "Platform Engineer", "status": "saved"},
+ "a bare string row",
+ {"notes": "free text only, nothing to match on"}
+]

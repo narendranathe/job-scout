@@ -22,17 +22,28 @@
 #  repositories on GitHub-hosted runners are not metered, but the design keeps to
 #  that bound.  timeout-minutes (25) caps a runaway run.
 #
-#  Secrets: only the three the repo already uses (DISCORD_WEBHOOK_URL,
-#  TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID), passed to the digest and alarms steps
-#  and nowhere else.  The candidate profile (backend/direct/candidate.local.json)
-#  is gitignored and does not exist on the runner, so scheduled runs score
-#  against the placeholder profile and the `candidate_is_example` alarm says so.
-#  Because those verdicts are not meaningful, `python -m direct digest` then
-#  WITHHOLDS the role listing (nothing is listed, nothing is marked digested) and
-#  sends only the daily heartbeat saying how many roles were withheld.  Set the
-#  repository variable DIRECT_ALLOW_EXAMPLE_DIGEST=1 (exposed to the digest step)
-#  to send placeholder-scored digests anyway.  Run the sweep where the real
-#  profile lives for meaningful verdicts.
+#  Secrets.  The three alert secrets (DISCORD_WEBHOOK_URL, TELEGRAM_BOT_TOKEN,
+#  TELEGRAM_CHAT_ID) reach the digest and alarms steps and nowhere else.  Two more
+#  exist for a REAL candidate profile on the runner (PRD #159), both optional:
+#    DIRECT_CANDIDATE_JSON_B64  base64 of candidate.local.json (`base64 -w0 candidate.local.json`).
+#                               Decoded in memory by the doctor step and written to a
+#                               0600 temp file by the "Materialize candidate profile" step,
+#                               whose path (not the value) later steps receive as
+#                               DIRECT_CANDIDATE_PATH.  Never printed, never uploaded.
+#    DIRECT_STATE_PASSPHRASE    16+ characters; the AES-256 passphrase of the saved state.
+#                               Read by openssl from the environment, never from argv.
+#  Neither secret is ever interpolated into a script, so GitHub's masking is not what
+#  protects them: derived values (verdicts, reasons, skills) are not masked, which is
+#  why no command here prints candidate data.  `doctor` is the first step: it stops the
+#  run on a misconfiguration (a profile that does not parse, a weak passphrase, private
+#  data under a public path) and prints the fix.
+#
+#  Without DIRECT_CANDIDATE_JSON_B64 the scheduled runs score against the placeholder
+#  profile and the `candidate_is_example` alarm says so.  Because those verdicts are not
+#  meaningful, `python -m direct digest` then WITHHOLDS the role listing (nothing is
+#  listed, nothing is marked digested) and sends only the daily heartbeat saying how many
+#  roles were withheld.  Set the repository variable DIRECT_ALLOW_EXAMPLE_DIGEST=1
+#  (exposed to the digest step) to send placeholder-scored digests anyway.
 #
 #  Degraded mode: Ollama is not available on GitHub-hosted runners.  The rerank
 #  stage then degrades by itself (semantic order kept) and the run records it in
@@ -46,21 +57,31 @@
 #  aggregators' posted_at lags).  Runner disks vanish, so the file is restored
 #  at the start and saved at the end of every run:
 #
-#    1. actions/cache   primary.  Key `direct-state-v1-<run_id>-<attempt>` is
+#    1. actions/cache   primary.  Key `direct-state-v2-<run_id>-<attempt>` is
 #                       unique per run (caches are immutable), `restore-keys:
-#                       direct-state-v1-` restores the newest one.  Scoped to the
+#                       direct-state-v2-` restores the newest one.  Scoped to the
 #                       repository (not downloadable by outsiders).  Evicted after
 #                       7 days without being read, which 4 runs/day never allow.
 #    2. artifact        explicit fallback.  `direct-state`, 90 days.  Restored
 #                       with `gh run download` from the latest successful run
 #                       when the cache missed (eviction, branch scope, 10 GB cap).
 #                       TRADE-OFF: artifacts of a PUBLIC repository are
-#                       downloadable by any GitHub user, so the artifact holds
-#                       whatever verdict data the database holds.  With the
-#                       placeholder profile that is nothing about the owner; if
-#                       a real profile is ever used on the runner, set the
-#                       repository variable DIRECT_STATE_ARTIFACT=false to turn
-#                       the artifact off (and accept the cache as the only store).
+#                       downloadable by any GitHub user.
+#
+#  Both stores hold the STAGING directory (.direct-staging), never the working
+#  database (.direct-state).  What the staging directory may contain is decided by
+#  `python -m direct.safe.state_cli` (PRD #159):
+#    placeholder profile                        plain direct.db (nothing about the owner)
+#    real profile + DIRECT_STATE_PASSPHRASE     direct.db.enc, ciphertext only
+#    real profile, no passphrase (or no openssl) NOTHING is saved and the critical
+#                       `state_unprotected` alarm is raised; every run then starts from
+#                       an empty database.  Rotating a leaked passphrase makes the old
+#                       ciphertext unreadable: start one run with the `bootstrap` input.
+#  The `direct-coverage` artifact is the public export: metadata only (title, company,
+#  location, URL, ATS, remote flag, age bucket), no verdict, score, reason or snippet.
+#  The "Publication guard" step re-scans the export and blocks the upload when anything
+#  else is found.  Set DIRECT_STATE_ARTIFACT=false to drop the state artifact (the
+#  ciphertext) and keep the cache as the only store.
 #
 #  Why not a dedicated state branch: it works and is durable, but every run
 #  adds a binary commit (~1,460 a year) to a public repo, the file is world
@@ -113,6 +134,7 @@ concurrency:
 
 env:
   DIRECT_STATE_DIR: ${{ github.workspace }}/.direct-state
+  DIRECT_STAGING_DIR: ${{ github.workspace }}/.direct-staging
   DIRECT_DB_PATH: ${{ github.workspace }}/.direct-state/direct.db
   DIRECT_CACHE_DIR: ${{ github.workspace }}/.direct-state/http-cache
   FASTEMBED_CACHE_PATH: ${{ github.workspace }}/.fastembed-cache
@@ -135,6 +157,21 @@ jobs:
       - name: Install dependencies
         run: pip install -r backend/requirements.txt -r backend/requirements-direct.txt
 
+      # First direct step: stops the run on a misconfiguration, prints the fix.
+      # Sees both secrets so it can judge the real profile and the passphrase.
+      - name: Doctor (preflight)
+        working-directory: backend
+        env:
+          DIRECT_CANDIDATE_JSON_B64: ${{ secrets.DIRECT_CANDIDATE_JSON_B64 }}
+          DIRECT_STATE_PASSPHRASE: ${{ secrets.DIRECT_STATE_PASSPHRASE }}
+        run: python -m direct doctor --ci
+
+      - name: Materialize candidate profile
+        working-directory: backend
+        env:
+          DIRECT_CANDIDATE_JSON_B64: ${{ secrets.DIRECT_CANDIDATE_JSON_B64 }}
+        run: python -m direct.safe.secret_profile materialize --github-env "$GITHUB_ENV"
+
       - name: Cache the embedding model
         uses: actions/cache@v4
         with:
@@ -142,17 +179,17 @@ jobs:
           key: fastembed-bge-small-en-v1.5
 
       # ── state: restore (cache first, artifact fallback) ──────────────────
-      - name: Prepare state directory
-        run: mkdir -p "$DIRECT_STATE_DIR"
+      - name: Prepare state directories
+        run: mkdir -p "$DIRECT_STATE_DIR" "$DIRECT_STAGING_DIR"
 
       - name: Restore state (cache)
         id: state_cache
         uses: actions/cache/restore@v4
         with:
-          path: ${{ env.DIRECT_STATE_DIR }}/direct.db
-          key: direct-state-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ env.DIRECT_STAGING_DIR }}
+          key: direct-state-v2-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
-            direct-state-v1-
+            direct-state-v2-
 
       - name: Restore state (artifact fallback)
         if: steps.state_cache.outputs.cache-matched-key == '' && vars.DIRECT_STATE_ARTIFACT != 'false'
@@ -162,13 +199,20 @@ jobs:
           # newest successful runs first; the first one whose artifact is still there wins
           for run_id in $(gh run list --workflow direct-sweep.yml --status success --limit 5 \
                             --json databaseId --jq '.[].databaseId'); do
-            if gh run download "$run_id" --name direct-state --dir "$DIRECT_STATE_DIR"; then
+            if gh run download "$run_id" --name direct-state --dir "$DIRECT_STAGING_DIR"; then
               echo "restored state from the artifact of run $run_id"
               exit 0
             fi
           done
           echo "no usable state artifact found"
         continue-on-error: true
+
+      # staging (cache or artifact) -> working database; decrypts when needed
+      - name: Restore state (decrypt)
+        working-directory: backend
+        env:
+          DIRECT_STATE_PASSPHRASE: ${{ secrets.DIRECT_STATE_PASSPHRASE }}
+        run: python -m direct.safe.state_cli restore --db "$DIRECT_DB_PATH" --staging "$DIRECT_STAGING_DIR" --github-env "$GITHUB_ENV"
 
       - name: Verify restored state
         working-directory: backend
@@ -222,17 +266,27 @@ jobs:
       # in scrape-and-deploy.yml downloads the `direct-coverage` artifact into
       # frontend/public before `npm run build` (maintainer follow-up, see
       # docs/direct-sourcing.md).  The export drops private reasons and dedupe
-      # detail.  Role shards carry verdicts: with a real candidate profile on the
-      # runner set the repository variable DIRECT_COVERAGE_ARTIFACT=false.
+      # detail.  The export runs in PUBLIC mode (allow-list of metadata fields only:
+      # no verdict, score, reason or evidence snippet), so it is safe next to a real
+      # candidate profile; DIRECT_COVERAGE_ARTIFACT=false still switches it off.
       - name: Export coverage
         if: always() && vars.DIRECT_COVERAGE_ARTIFACT != 'false'
         id: export
         working-directory: backend
+        env:
+          DIRECT_EXPORT_MODE: public   # metadata only; private mode is refused for these paths
         run: python -m direct export-coverage
         continue-on-error: true   # exit 2 = no database yet (nothing to publish)
 
-      - name: Upload coverage export
+      - name: Publication guard
         if: always() && steps.export.outcome == 'success'
+        id: guard
+        working-directory: backend
+        run: python -m direct doctor --ci --only public_leaks
+        continue-on-error: true   # a failure blocks the upload below and fails the job at the end
+
+      - name: Upload coverage export
+        if: always() && steps.export.outcome == 'success' && steps.guard.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: direct-coverage
@@ -269,24 +323,33 @@ jobs:
         working-directory: backend
         run: python -m direct.scheduler.statecheck finalize --db "$DIRECT_DB_PATH"
 
+      # working database -> staging: ciphertext, or plain only for the placeholder profile,
+      # or nothing at all (alarmed) for a real profile without a passphrase
+      - name: Save state (encrypt)
+        if: always()
+        working-directory: backend
+        env:
+          DIRECT_STATE_PASSPHRASE: ${{ secrets.DIRECT_STATE_PASSPHRASE }}
+        run: python -m direct.safe.state_cli save --db "$DIRECT_DB_PATH" --staging "$DIRECT_STAGING_DIR" --github-env "$GITHUB_ENV"
+
       - name: Save state (cache)
-        if: always() && hashFiles('.direct-state/direct.db') != ''
+        if: always() && hashFiles('.direct-staging/**') != ''
         uses: actions/cache/save@v4
         with:
-          path: ${{ env.DIRECT_STATE_DIR }}/direct.db
-          key: direct-state-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ env.DIRECT_STAGING_DIR }}
+          key: direct-state-v2-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Save state (artifact fallback)
-        if: always() && hashFiles('.direct-state/direct.db') != '' && vars.DIRECT_STATE_ARTIFACT != 'false'
+        if: always() && hashFiles('.direct-staging/**') != '' && vars.DIRECT_STATE_ARTIFACT != 'false'
         uses: actions/upload-artifact@v4
         with:
           name: direct-state
-          path: ${{ env.DIRECT_STATE_DIR }}/direct.db
+          path: ${{ env.DIRECT_STAGING_DIR }}
           retention-days: 90
           overwrite: true
 
       - name: Fail the job when the sweep or the eval gate failed
-        if: steps.sweep.outcome == 'failure' || steps.eval.outcome == 'failure'
+        if: steps.sweep.outcome == 'failure' || steps.eval.outcome == 'failure' || steps.guard.outcome == 'failure'
         run: |
-          echo "sweep: ${{ steps.sweep.outcome }}, eval gate: ${{ steps.eval.outcome }} (digest, alarms and state saving still ran)"
+          echo "sweep: ${{ steps.sweep.outcome }}, eval gate: ${{ steps.eval.outcome }}, publication guard: ${{ steps.guard.outcome }} (digest, alarms and state saving still ran)"
           exit 1
