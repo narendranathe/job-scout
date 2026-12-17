@@ -93,3 +93,7 @@ backend/direct/.cache/
 backend/direct/targets/local.json
 frontend/public/direct-coverage.json
 frontend/public/direct-roles/
+
+# Direct Sourcing: workflow staging and restored-state directories. Never commit.
+.direct-staging/
+.direct-state/
