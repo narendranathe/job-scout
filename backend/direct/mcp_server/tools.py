@@ -242,15 +242,24 @@ def _excerpt(plain: str, limit: int) -> tuple[str, bool]:
 
 
 def _lease_seconds(conn, url: str) -> int:
-    """Lease length chosen by the claim holder (kept in kv; default 2 h).
+    """Lease length chosen by the claim holder (stored with the claim; default 2 h).
 
     The foundation's ``claim_role`` takes the ttl from the *contender*, so a
     contender asking for ttl=1 could steal a 2-hour lease.  These tools store
-    the holder's ttl and apply it themselves (see claim_role below)."""
-    raw = approval.kv_get(conn, approval.lease_key(url))
-    try:
-        secs = int(raw) if raw else DEFAULT_CLAIM_TTL_MINUTES * 60
-    except ValueError:
+    the holder's ttl in ``roles.claim_ttl_minutes`` and apply it themselves (see
+    claim_role below).  Claims made before that column existed carry it in the
+    legacy ``claim_lease:*`` kv key, which is still honoured."""
+    row = conn.execute("SELECT claim_ttl_minutes FROM roles WHERE url = ?", (url,)).fetchone()
+    secs = None
+    if row is not None and row["claim_ttl_minutes"]:
+        secs = int(row["claim_ttl_minutes"]) * 60
+    else:
+        raw = approval.kv_get(conn, approval.lease_key(url))
+        try:
+            secs = int(raw) if raw else None
+        except ValueError:
+            secs = None
+    if secs is None:
         secs = DEFAULT_CLAIM_TTL_MINUTES * 60
     return max(MIN_CLAIM_TTL_MINUTES * 60, min(MAX_CLAIM_TTL_MINUTES * 60, secs))
 
@@ -539,7 +548,8 @@ def claim_role(
             store.heartbeat_claim(conn, url, agent, ts)
         elif not store.claim_role(conn, url, agent, ts, ttl_seconds=lease if holder else ttl):
             raise ToolError("already_claimed", "the role could not be claimed")
-        store.set_kv(conn, approval.lease_key(url), str(ttl * 60), ts)
+        store.set_claim_ttl(conn, url, agent, ttl)
+        store.delete_kv(conn, approval.lease_key(url))  # legacy location of the lease length
     return _claim_payload(conn, url, ts)
 
 
