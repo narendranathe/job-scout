@@ -17,7 +17,9 @@ from tests.direct.test_scheduler_support import NOW, FakeChannel, Sleeps, add_ro
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
 WORKFLOW = os.path.join(REPO, ".github", "workflows", "direct-sweep.yml")
 EXISTING = os.path.join(REPO, ".github", "workflows", "scrape-and-deploy.yml")
-ALLOWED_SECRETS = {"DISCORD_WEBHOOK_URL", "TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID"}
+ALLOWED_SECRETS = {"DISCORD_WEBHOOK_URL", "TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID",
+                   "DIRECT_CANDIDATE_JSON_B64", "DIRECT_STATE_PASSPHRASE"}   # the last two: PRD #159, pinned in test_safe_workflow.py
+SAFE_MODE_STEPS = {"Doctor (preflight)", "Materialize candidate profile", "Restore state (decrypt)", "Save state (encrypt)"}
 
 
 def load(path):
@@ -180,10 +182,10 @@ def test_header_documents_trade_offs_failure_mode_and_budget(wf):
 
 def test_only_existing_secrets_are_used_and_only_for_alert_steps(wf):
     doc, text = wf
-    assert set(re.findall(r"secrets\.([A-Z_]+)", text)) <= ALLOWED_SECRETS
+    assert set(re.findall(r"secrets\.([A-Z0-9_]+)", text)) <= ALLOWED_SECRETS
     for step in doc["jobs"]["sweep"]["steps"]:
         has_secret = "secrets." in yaml.safe_dump(step)
-        assert has_secret == (step.get("name") in ("Digest", "Alarms")), step.get("name")
+        assert has_secret == (step.get("name") in ("Digest", "Alarms") or step.get("name") in SAFE_MODE_STEPS), step.get("name")
 
 
 def test_permissions_are_read_only(wf):
