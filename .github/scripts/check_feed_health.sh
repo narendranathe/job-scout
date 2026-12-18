@@ -48,14 +48,15 @@ esac
 JOBS_JQ='((.total_active // .stats.total_jobs // (.jobs | length)) | tonumber? // 0 | floor)'
 COMPANIES_JQ='((.stats.companies_tracked // ([.jobs[]?.company] | unique | length)) | tonumber? // 0 | floor)'
 
-# 1. Companies that errored in this run -------------------------------------
+# 1. Companies that could not be read in full in this run --------------------
+# Newer stats carry `unread` (distinct companies). Older stats only have
+# `errors`, which can count one company more than once, so it is the fallback.
 if [ -n "$STATS_FILE" ] && [ -f "$STATS_FILE" ]; then
-  if errors=$(jq -r '((.errors // 0) | tonumber? // 0 | floor)' "$STATS_FILE" 2>/dev/null); then
-    attempted=$(jq -r '((.companies // 0) | tonumber? // 0 | floor)' "$STATS_FILE" 2>/dev/null || echo 0)
-    if [ "$errors" -gt "$MAX_ERRORED_COMPANIES" ]; then
-      echo "::warning::$errors of $attempted companies failed to fetch in this run (warning limit $MAX_ERRORED_COMPANIES). Their existing jobs were left as they were. See the FAIL and PARTIAL lines in the scrape step log."
+  if failed=$(jq -r '((.unread // .errors // 0) | tonumber? // 0 | floor)' "$STATS_FILE" 2>/dev/null); then
+    if [ "$failed" -gt "$MAX_ERRORED_COMPANIES" ]; then
+      echo "::warning::$failed companies could not be read in full in this run (warning limit $MAX_ERRORED_COMPANIES). Their existing jobs were left as they were. See the FAIL, PARTIAL and PLAYWRIGHT lines in the scrape step log."
     else
-      echo "$errors of $attempted companies failed to fetch (warning limit $MAX_ERRORED_COMPANIES)."
+      echo "$failed companies could not be read in full (warning limit $MAX_ERRORED_COMPANIES)."
     fi
   else
     echo "::warning::Could not read the run stats in $STATS_FILE; skipping the failed-company check."

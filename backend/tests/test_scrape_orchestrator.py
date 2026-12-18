@@ -281,6 +281,17 @@ def test_rate_limited_company_is_left_alone_and_others_still_scrape(sweep):
     assert _state(conn, "GoodCo") == {"fake-GoodCo-1": (1, 0), "fake-GoodCo-2": (0, 3)}
 
 
+def test_stats_unread_counts_distinct_companies_not_errors(sweep):
+    run, conn = sweep
+    stats, _ = run({
+        "DownCo": ScrapeError("HTTP 500", status=500),
+        "LimitedCo": ScrapeError("HTTP 429", status=429),
+        "GoodCo": FetchResult([_raw_job("GoodCo", 1)], complete=True),
+    })
+    assert stats["unread"] == 2
+    assert stats["unread"] <= stats["companies"]
+
+
 def test_three_failed_cycles_do_not_empty_the_board(sweep):
     run, conn = sweep
     _seed(conn, "FlakyCo", [1, 2, 3, 4, 5], hours_old=100, missing=0)
