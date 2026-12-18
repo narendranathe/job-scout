@@ -14,6 +14,8 @@
  * cookie / CSRF mechanism.
  */
 
+import { apiAvailable, apiUrl } from "./api.js";
+
 const CSRF_LS_KEY = "jobscout_csrf";
 
 export function hasCsrf() {
@@ -91,11 +93,11 @@ export function shouldShowLogin(profile) {
  * Tolerates network failure: local state still clears in the
  * ``finally`` so the user lands on the LoginScreen on next page load.
  */
-export async function logout(apiBase) {
+export async function logout() {
   const csrf = getCsrf();
   try {
-    if (!apiBase) return;
-    await fetch(`${apiBase}/api/logout`, {
+    if (!apiAvailable()) return;
+    await fetch(apiUrl("/api/logout"), {
       method: "POST",
       headers: csrf ? { "X-CSRF-Token": csrf } : {},
       credentials: "include",
@@ -106,5 +108,3 @@ export async function logout(apiBase) {
     clearCsrf();
   }
 }
-
-export { supabase } from './supabase'

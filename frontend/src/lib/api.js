@@ -1,40 +1,60 @@
 import { currentAccessToken } from './supabase'
 
 /**
- * API URL + auth-token helpers — extracted from App.jsx.
+ * API URL and auth-token helpers.
  *
- * Pure module: no React, no DOM mutation, only localStorage reads.
- * Everything here can be unit-tested in isolation if we ever add JSDOM-
- * backed Jest. Until then, the rest of the dashboard imports from here
- * so the API base URL is configured in exactly one place.
- *
- * Behavior preserved exactly: same env-var fallback chain, same trailing-
- * slash normalization, same localStorage keys ("jobscout_api_url" and
- * "vault_token"). Existing `${RENDER_API}/...` template strings keep
- * working unchanged because RENDER_API is exported as a const.
+ * The API base is resolved on every call, so a value saved in the
+ * settings panel applies without a rebuild. With nothing configured the
+ * base is the empty string, which means "the same origin as this page":
+ * the dashboard works behind a reverse proxy or the Vite dev proxy with
+ * no setup at all.
  */
-export const DEFAULT_RENDER_URL = "https://jobscout-api-lasz.onrender.com";
 export const STATIC_URL = "./api-data.json";
 
 /**
- * Resolved Render API base URL. Lookup order:
- *   1. localStorage key "jobscout_api_url" (set via the SetupPanel UI)
- *   2. import.meta.env.VITE_RENDER_URL (set at Vite build time)
- *   3. empty string (the SetupPanel renders blocking when this is "")
- * Trailing slashes are stripped so callers can `${RENDER_API}/api/...`
- * without worrying about double slashes.
+ * Saved API base from the settings panel (localStorage key
+ * "jobscout_api_url"). Empty string when nothing is saved or storage is
+ * not available. Exported so the settings panel can show the saved value.
  */
-// Exported so SetupPanel can read the current value without
-// re-implementing the localStorage probe. Internal-leading underscore
-// kept to mark this as "low-level — most callers want RENDER_API instead".
 export const _readApiUrl = () => {
-  if (typeof window === "undefined") return "";
-  try { return (window.localStorage.getItem("jobscout_api_url") || "").trim(); }
+  try { return (globalThis.localStorage?.getItem("jobscout_api_url") || "").trim(); }
   catch { return ""; }
 };
 
-export const RENDER_API =
-  (_readApiUrl() || import.meta.env.VITE_RENDER_URL || "").replace(/\/+$/, "");
+/**
+ * API base URL, no trailing slash. Lookup order:
+ *   1. localStorage key "jobscout_api_url" (set via the settings panel)
+ *   2. VITE_API_URL (build time)
+ *   3. VITE_RENDER_URL (older name for the same thing)
+ *   4. "" (same origin)
+ */
+export function apiBase() {
+  const raw = _readApiUrl()
+    || import.meta.env.VITE_API_URL
+    || import.meta.env.VITE_RENDER_URL
+    || "";
+  return String(raw).trim().replace(/\/+$/, "");
+}
+
+/** Join the API base and a path such as "/api/data". */
+export function apiUrl(path) {
+  const p = String(path || "");
+  return `${apiBase()}${p.startsWith("/") ? p : `/${p}`}`;
+}
+
+/**
+ * False only in static mode (VITE_STATIC_MODE=1), where the site ships
+ * a data file and has no backend to call. Same origin counts as
+ * configured.
+ */
+export function apiAvailable() {
+  return import.meta.env.VITE_STATIC_MODE !== "1";
+}
+
+/** Short label for error text: the configured base, or "this site". */
+export function apiTarget() {
+  return apiBase() || "this site";
+}
 
 /**
  * Vault auth helpers.
@@ -42,10 +62,10 @@ export const RENDER_API =
  * When the backend has API_SECRET set, every /api/vault/* call must
  * carry ``Authorization: Bearer <token>``. We read the token from
  * localStorage (key "vault_token") so the user can set it once via the
- * SetupPanel — a proper login UI is tracked as a follow-up.
+ * SetupPanel.
  *
- * apiToken()    — safe read, returns "" outside browser
- * authHeaders() — spreadable into ``headers: { ... }`` only when a token
+ * apiToken()    - safe read, returns "" outside browser
+ * authHeaders() - spreadable into ``headers: { ... }`` only when a token
  *                 exists, so calls in dev (no API_SECRET) work unchanged.
  */
 export const apiToken = () => {

@@ -10,15 +10,16 @@
  * land while the script runs.
  */
 import { useState } from "react";
+import { apiBase, apiUrl } from "../lib/api.js";
 
-export function BulkUploadHelpCard({ t, apiBase, apiToken, onRefresh }) {
+export function BulkUploadHelpCard({ t, apiToken, onRefresh }) {
   const [count, setCount] = useState(null);
   const [busy, setBusy] = useState(false);
 
   const refresh = async () => {
     setBusy(true);
     try {
-      const r = await fetch(`${apiBase}/api/vault/stats`, {
+      const r = await fetch(apiUrl("/api/vault/stats"), {
         headers: apiToken ? { Authorization: `Bearer ${apiToken}` } : {},
         credentials: "include",
       });
@@ -39,9 +40,15 @@ export function BulkUploadHelpCard({ t, apiBase, apiToken, onRefresh }) {
     ? '"$YOUR_TOKEN"' // The user already has one; we don't echo it.
     : '"<set if API_SECRET configured, else leave blank>"';
 
+  // With no API base configured the API lives on this site's own origin.
+  const dashboardUrl =
+    apiBase() ||
+    (typeof window !== "undefined" ? window.location.origin : "") ||
+    "<dashboard URL>";
+
   const script = [
     "cd backend",
-    `$env:JOBSCOUT_API_URL    = "${apiBase || "<dashboard URL>"}"`,
+    `$env:JOBSCOUT_API_URL    = "${dashboardUrl}"`,
     `$env:JOBSCOUT_API_SECRET = ${tokenPlaceholder}`,
     `python -m tools.bulk_upload_to_render --source-dir "<your folder>" \\`,
     `    --exclude '^Draft_'`,

@@ -12,8 +12,8 @@
  */
 import { useEffect, useMemo, useReducer, useState } from "react";
 
-import { TH } from "../lib/theme.js";
-import { RENDER_API, authHeaders } from "../lib/api.js";
+import { TH, FONT_DISPLAY } from "../lib/theme.js";
+import { authHeaders } from "../lib/api.js";
 import {
   TOTAL_STEPS,
   STEP_LABELS,
@@ -180,7 +180,7 @@ export function OnboardingWizard({ mode = "light", onComplete, onSkip }) {
     boxShadow: t.shL || "0 12px 40px rgba(0,0,0,0.35)",
   };
   const heading = {
-    fontFamily: "'Playfair Display', serif",
+    fontFamily: FONT_DISPLAY,
     fontSize: 28,
     margin: "8px 0 4px",
   };
@@ -494,7 +494,6 @@ export function OnboardingWizard({ mode = "light", onComplete, onSkip }) {
             </p>
             <PdfDropzone
               t={t}
-              apiBase={RENDER_API}
               authHeaders={authHeaders}
               csrfToken={getCsrf()}
               onUploaded={(result) => {
@@ -509,7 +508,6 @@ export function OnboardingWizard({ mode = "light", onComplete, onSkip }) {
             <div style={{ marginTop: 24 }}>
               <BulkUploadHelpCard
                 t={t}
-                apiBase={RENDER_API}
                 apiToken={
                   typeof window !== "undefined"
                     ? window.localStorage.getItem("vault_token") || ""
@@ -539,7 +537,6 @@ export function OnboardingWizard({ mode = "light", onComplete, onSkip }) {
             </p>
             <PinSetup
               t={t}
-              apiBase={RENDER_API}
               authHeaders={authHeaders}
               csrfToken={getCsrf()}
               onPinSet={() => {

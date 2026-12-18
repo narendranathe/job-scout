@@ -1,8 +1,8 @@
 /**
  * Direct Sourcing coverage data — dual source, like the jobs hook in App.jsx:
  *
- *   1. live  GET {RENDER_API}/api/direct/coverage   (404 on Render unless a
- *            direct.db is deployed next to the server — that is normal)
+ *   1. live  GET {API base}/api/direct/coverage   (404 unless a direct.db is
+ *            deployed next to the server — that is normal)
  *   2. static ./direct-coverage.json                (written by
  *            `python -m direct export-coverage`, gitignored)
  *   3. sample ./direct-coverage.sample.json         (only when asked for:
@@ -10,7 +10,7 @@
  *
  * Pure helpers (no React) live here too so they stay trivially testable.
  */
-import { RENDER_API } from "./api.js";
+import { apiAvailable, apiUrl } from "./api.js";
 
 export const SUPPORTED_SCHEMA = 1;
 export const STATIC_COVERAGE_URL = "./direct-coverage.json";
@@ -48,10 +48,10 @@ async function getJson(url, { signal, timeoutMs = 8000 } = {}) {
  * Resolve the coverage document.
  * @returns {Promise<{doc: object|null, source: "live"|"static"|"sample"|null, error: string|null}>}
  */
-export async function fetchCoverage({ signal, allowSample = false, apiBase = RENDER_API } = {}) {
+export async function fetchCoverage({ signal, allowSample = false } = {}) {
   const tried = [];
   const sources = [];
-  if (apiBase) sources.push(["live", `${apiBase}/api/direct/coverage`]);
+  if (apiAvailable()) sources.push(["live", apiUrl("/api/direct/coverage")]);
   sources.push(["static", STATIC_COVERAGE_URL]);
   if (allowSample) sources.push(["sample", SAMPLE_COVERAGE_URL]);
   for (const [source, url] of sources) {

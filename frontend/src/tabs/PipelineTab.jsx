@@ -5,7 +5,7 @@
  * here). Status changes are dispatched via setApplications + PATCH to
  * /api/applications/<ext_id>; both are passed in from App() via state.
  */
-import { RENDER_API } from "../lib/api.js";
+import { apiAvailable, apiUrl } from "../lib/api.js";
 
 const PIPELINE_STAGES = [
   { key: 'saved',      label: 'Saved',        color: '#6b7280' },
@@ -17,6 +17,7 @@ const PIPELINE_STAGES = [
 
 export function PipelineTab({ state }) {
   const { t, applications, appLoading, fetchApplications, setApplications } = state;
+  const api = apiAvailable();
 
   return (
     <div>
@@ -30,8 +31,8 @@ export function PipelineTab({ state }) {
         <span>Offers: <strong style={{color: t.tx}}>{applications.filter(a => a.status === 'offer').length}</strong></span>
         <span>Total tracked: <strong style={{color: t.tx}}>{applications.length}</strong></span>
         {appLoading && <span style={{color: t.txM, fontStyle: 'italic'}}>Loading...</span>}
-        {!RENDER_API && <span style={{color: t.er}}>Set VITE_RENDER_URL to enable pipeline sync</span>}
-        {RENDER_API && !appLoading && (
+        {!api && <span style={{color: t.er}}>Pipeline sync is not available in static mode</span>}
+        {api && !appLoading && (
           <button onClick={fetchApplications}
             style={{padding:'3px 10px',borderRadius:6,border:`1px solid ${t.bd}`,background:'transparent',color:t.txM,fontSize:12,cursor:'pointer',fontFamily:'inherit'}}>
             ↻ Refresh
@@ -98,7 +99,7 @@ export function PipelineTab({ state }) {
                         a.external_id === app.external_id ? { ...a, status: newStatus } : a
                       ));
                       try {
-                        await fetch(`${RENDER_API}/api/applications/${app.external_id}`, {
+                        await fetch(apiUrl(`/api/applications/${app.external_id}`), {
                           method: 'PATCH',
                           headers: { 'Content-Type': 'application/json' },
                           body: JSON.stringify({ status: newStatus }),

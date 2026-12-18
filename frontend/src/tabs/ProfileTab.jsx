@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import CompanyPriorityPanel from '../components/CompanyPriorityPanel'
 import ScoreWeightDials from '../components/ScoreWeightDials'
+import { authEnabled } from '../lib/supabase'
 
 function avatarColor(email) {
   let h = 0
@@ -69,11 +70,13 @@ export function ProfileTab({ state }) {
     preferredLocations, onLocationsChange,
   } = state
 
-  if (!user) return null
+  // With sign-in on, this tab belongs to the signed-in user. With it off
+  // there is no account, so the preference cards render on their own.
+  if (authEnabled && !user) return null
 
-  const email = user.email || ''
-  const name = user.user_metadata?.full_name || email
-  const avatarUrl = user.user_metadata?.avatar_url
+  const email = user?.email || ''
+  const name = user?.user_metadata?.full_name || email
+  const avatarUrl = user?.user_metadata?.avatar_url
 
   const card = { background: t.cd, border: `1px solid ${t.bd}`, borderRadius: 12, padding: 20, marginBottom: 16 }
   const heading = { fontSize: 16, fontWeight: 700, color: t.tx, marginBottom: 14, margin: '0 0 14px' }
@@ -81,41 +84,43 @@ export function ProfileTab({ state }) {
   return (
     <div style={{ maxWidth: 720, margin: '0 auto', padding: '24px 16px' }}>
 
-      {/* Account card */}
-      <div style={card}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-          <div style={{
-            width: 56, height: 56, borderRadius: '50%', overflow: 'hidden', flexShrink: 0,
-            background: avatarUrl ? 'transparent' : avatarColor(email),
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            color: '#fff', fontWeight: 700, fontSize: 22,
-          }}>
-            {avatarUrl
-              ? <img src={avatarUrl} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-              : email[0]?.toUpperCase()}
-          </div>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontWeight: 700, fontSize: 18, color: t.tx, marginBottom: 2 }}>{name}</div>
-            <div style={{ fontSize: 13, color: t.txM }}>{email}</div>
-            <span style={{
-              display: 'inline-block', marginTop: 6, fontSize: 11, fontWeight: 600,
-              background: t.gP + '22', color: t.gP, borderRadius: 20, padding: '2px 10px',
+      {/* Account card (signed-in users only) */}
+      {user && (
+        <div style={card}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+            <div style={{
+              width: 56, height: 56, borderRadius: '50%', overflow: 'hidden', flexShrink: 0,
+              background: avatarUrl ? 'transparent' : avatarColor(email),
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              color: '#fff', fontWeight: 700, fontSize: 22,
             }}>
-              {providerBadge(user)}
-            </span>
+              {avatarUrl
+                ? <img src={avatarUrl} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                : email[0]?.toUpperCase()}
+            </div>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontWeight: 700, fontSize: 18, color: t.tx, marginBottom: 2 }}>{name}</div>
+              <div style={{ fontSize: 13, color: t.txM }}>{email}</div>
+              <span style={{
+                display: 'inline-block', marginTop: 6, fontSize: 11, fontWeight: 600,
+                background: t.gP + '22', color: t.gP, borderRadius: 20, padding: '2px 10px',
+              }}>
+                {providerBadge(user)}
+              </span>
+            </div>
+            <button
+              onClick={onLogout}
+              style={{
+                padding: '8px 16px', borderRadius: 8, border: '1px solid #e74c3c',
+                background: 'transparent', color: '#e74c3c', fontWeight: 600,
+                fontSize: 13, cursor: 'pointer', flexShrink: 0,
+              }}
+            >
+              Sign out
+            </button>
           </div>
-          <button
-            onClick={onLogout}
-            style={{
-              padding: '8px 16px', borderRadius: 8, border: '1px solid #e74c3c',
-              background: 'transparent', color: '#e74c3c', fontWeight: 600,
-              fontSize: 13, cursor: 'pointer', flexShrink: 0,
-            }}
-          >
-            Sign out
-          </button>
         </div>
-      </div>
+      )}
 
       {/* Company Priorities */}
       <div style={card}>

@@ -10,11 +10,30 @@
  * to "onboarding completed" via a refetch of /api/profile.
  */
 
-import { RENDER_API, authHeaders } from "./api.js";
+import { apiAvailable, apiUrl, authHeaders } from "./api.js";
 
 /* ═══════════════════════════════════════════════════════════════════
    First-run detection
    ═══════════════════════════════════════════════════════════════════ */
+
+/**
+ * True when `pathname` is the wizard's setup route under `base`.
+ *
+ * `base` is the Vite base path ("/" at a domain root, "/job-scout/" on a
+ * project page). A trailing slash on either argument is ignored.
+ */
+export function isSetupPath(pathname, base = "/") {
+  const path = String(pathname || "").replace(/\/+$/, "");
+  return path === setupPath(base);
+}
+
+/**
+ * Path of the wizard's setup route under `base`, e.g. "/setup" at a domain
+ * root and "/job-scout/setup" on a project page.
+ */
+export function setupPath(base = "/") {
+  return `${String(base || "/").replace(/\/+$/, "")}/setup`;
+}
 
 /**
  * Detect whether the user should be redirected into the wizard.
@@ -45,19 +64,19 @@ export async function detectOnboardingState() {
   if (typeof window !== "undefined") {
     const sp = new URLSearchParams(window.location.search);
     if (sp.get("force") === "1") return "force";
-    if (window.location.pathname.replace(/\/+$/, "") === "/setup") return "force";
+    if (isSetupPath(window.location.pathname, import.meta.env.BASE_URL)) return "force";
   }
 
-  if (!RENDER_API) return "unknown";
+  if (!apiAvailable()) return "unknown";
 
   try {
     const [profileResp, vaultResp] = await Promise.all([
-      fetch(`${RENDER_API}/api/profile`, {
+      fetch(apiUrl("/api/profile"), {
         headers: { ...authHeaders() },
         credentials: "include",
         signal: AbortSignal.timeout(8000),
       }),
-      fetch(`${RENDER_API}/api/vault/stats`, {
+      fetch(apiUrl("/api/vault/stats"), {
         headers: { ...authHeaders() },
         credentials: "include",
         signal: AbortSignal.timeout(8000),
@@ -272,8 +291,8 @@ function rolesToKeywords(roles, customRoles, taxonomy) {
  * logged in yet, this will fail with 401. The caller surfaces the error.
  */
 export async function persistProfile(state, taxonomy, opts = {}) {
-  if (!RENDER_API) {
-    throw new Error("RENDER_API not configured");
+  if (!apiAvailable()) {
+    throw new Error("The API is not available in static mode");
   }
   const csrf =
     (typeof window !== "undefined" &&
@@ -293,7 +312,7 @@ export async function persistProfile(state, taxonomy, opts = {}) {
       ? { default_resume_version: opts.defaultResumeVersion }
       : {}),
   };
-  const r = await fetch(`${RENDER_API}/api/profile`, {
+  const r = await fetch(apiUrl("/api/profile"), {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -322,12 +341,12 @@ export async function persistProfile(state, taxonomy, opts = {}) {
  * blocking; the user can still type custom entries.
  */
 export async function fetchRosters() {
-  if (!RENDER_API) {
+  if (!apiAvailable()) {
     return { roles: [], companies: [], locations: [] };
   }
   const safe = async (path, key) => {
     try {
-      const r = await fetch(`${RENDER_API}${path}`, {
+      const r = await fetch(apiUrl(path), {
         signal: AbortSignal.timeout(8000),
       });
       if (!r.ok) return [];
