@@ -7,7 +7,7 @@ Single source of truth for ``parse_resume_filename`` in
 Two-way bridge with the AutoApply AI tag builder
 (``backend/app/services/resume_generator.py`` in the separate
 ``autoapply-ai`` repo). That builder goes
-``(name, company, role_title, job_id) → "Narendranath_GS_DE_JOB123"``;
+``(name, company, role_title, job_id) → "Jordan_GS_DE_JOB123"``;
 JobScout's parser goes the inverse direction. The canonical short-name
 and role-abbreviation maps below are the union of:
 

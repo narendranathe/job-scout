@@ -1,22 +1,22 @@
 """
 Resume Vault — local PDF storage, text extraction, and semantic similarity.
 
-Your naming convention:
-    Narendranath_{Company}.pdf
-    Narendranath_{Company}_{Role}.pdf
-    Narendranath_{Company}_{Role_Detail}.pdf
+Naming convention (the leading prefix is configurable, see ``owner_prefix``):
+    Jordan_{Company}.pdf
+    Jordan_{Company}_{Role}.pdf
+    Jordan_{Company}_{Role_Detail}.pdf
 
-Examples from your Resume Easy folder:
-    Narendranath_GS_data.pdf          → company="Goldman Sachs", role="data"
-    Narendranath_Meta_ML.pdf          → company="Meta", role="ML"
-    Narendranath_bloomberg.pdf        → company="Bloomberg", role=None
-    Narendranath_Edara_Disney_Ad_Platforms.docx  → company="Disney", role="Ad Platforms"
+Examples:
+    Jordan_GS_data.pdf          → company="Goldman Sachs", role="data"
+    Jordan_Meta_ML.pdf          → company="Meta", role="ML"
+    Jordan_bloomberg.pdf        → company="Bloomberg", role=None
+    Jordan_Lee_Disney_Ad_Platforms.docx  → company="Disney", role="Ad Platforms"
 
 Features:
-    1. Save uploaded PDFs to local vault following YOUR naming convention
+    1. Save uploaded PDFs to the local vault following the naming convention
     2. Extract text from PDFs (pypdf)
     3. TF-IDF cosine similarity between any two resume versions
-    4. Bulk import from an existing directory (e.g., your Resume Easy folder)
+    4. Bulk import from an existing directory of resume files
     5. Compare resume vs job description for fit scoring
     6. Track which resume was sent to which company
 
@@ -66,21 +66,72 @@ from storage.company_rules import (
 )
 
 
+DEFAULT_OWNER_PREFIX = "Resume"
+
+# Prefixes that are always recognised, whatever the owner configures.
+_GENERIC_PREFIXES = ("Resume_", "CV_")
+
+_OWNER_PREFIX_UNSAFE_RE = re.compile(r"[^A-Za-z0-9-]")
+
+
+def owner_prefix() -> str:
+    """Leading name used for files the vault writes.
+
+    Read from ``VAULT_OWNER_PREFIX`` on every call, reduced to
+    ``[A-Za-z0-9-]``. An unset, empty or fully stripped value gives
+    ``"Resume"``.
+    """
+    raw = os.environ.get("VAULT_OWNER_PREFIX", "")
+    return _OWNER_PREFIX_UNSAFE_RE.sub("", raw) or DEFAULT_OWNER_PREFIX
+
+
+def _env_list(name: str) -> list[str]:
+    """Comma separated environment value as a list of non-empty, trimmed items."""
+    return [item.strip() for item in os.environ.get(name, "").split(",") if item.strip()]
+
+
+def name_prefixes() -> list[tuple[str, bool]]:
+    """Leading name prefixes that ``parse_resume_filename`` strips.
+
+    Returns ``(prefix, role_first)`` pairs, longest prefix first. Built on
+    every call from:
+
+    * the owner prefix, as ``"<owner>_"`` and in its glued form ``"<owner>"``,
+    * ``VAULT_NAME_PREFIXES``, a comma separated list (company comes first),
+    * ``VAULT_ROLE_FIRST_PREFIXES``, a comma separated list (a role
+      abbreviation comes first, as in ``Jo_DE_affirm``),
+    * the generic ``"Resume_"`` and ``"CV_"``.
+
+    When one prefix appears in more than one source the more specific
+    setting wins: ``VAULT_ROLE_FIRST_PREFIXES``, then ``VAULT_NAME_PREFIXES``,
+    then the owner and generic prefixes.
+    """
+    owner = owner_prefix()
+    merged: dict[str, bool] = {}
+    for prefix in (f"{owner}_", owner, *_GENERIC_PREFIXES):
+        merged[prefix] = False
+    for prefix in _env_list("VAULT_NAME_PREFIXES"):
+        merged[prefix] = False
+    for prefix in _env_list("VAULT_ROLE_FIRST_PREFIXES"):
+        merged[prefix] = True
+    return sorted(merged.items(), key=lambda item: -len(item[0]))
+
+
 def parse_resume_filename(filename: str) -> dict:
     """
-    Parse your resume filename into structured metadata.
+    Parse a resume filename into structured metadata.
 
-    Handles patterns:
-        Narendranath_{Company}.pdf
-        Narendranath_{Company}_{Role}.pdf
-        Narendranath_Edara_{Company}_{Role}.pdf
-        Naren_DE_{Company}.docx         (role before company)
-        NarenML_{Company}.pdf
+    Handles patterns (prefixes come from ``name_prefixes()``):
+        Jordan_{Company}.pdf
+        Jordan_{Company}_{Role}.pdf
+        Jordan_Lee_{Company}_{Role}.pdf
+        Jo_DE_{Company}.docx            (role before company)
+        JoML_{Company}.pdf
         bloomberg ai.pdf                (no prefix)
 
     Returns:
         {
-            "original_filename": "Narendranath_GS_data.pdf",
+            "original_filename": "Jordan_GS_data.pdf",
             "company": "Goldman Sachs",
             "role": "Data Engineer",
             "version_key": "gs_data",
@@ -94,38 +145,16 @@ def parse_resume_filename(filename: str) -> dict:
     # Normalize: remove common prefixes
     # ─── Strip the leading name prefix ───────────────────
     # Longest-prefix-wins. Entries that *don't* end in an underscore
-    # also match the "glued" form (NarendranathGS, NarenDE), but only
-    # when there's content after them — otherwise ``Naren.pdf`` would
+    # also match the "glued" form (JordanGS, JoDE), but only
+    # when there's content after them — otherwise ``Jo.pdf`` would
     # collapse to "unknown".
-    # ``used_naren_prefix`` flags the Naren-family forms: when a Naren
-    # prefix matches, the next token is treated as a role abbreviation
-    # (role-first pattern), e.g. ``Naren_DE_affirm`` → role=DE,
-    # company=Affirm; ``NarenML.pdf`` → role-only template.
-    _NAME_PREFIXES = sorted(
-        [
-            ("Narendranath_Edara_", False),
-            ("Edara_Narendranath_", False),
-            ("Edara_NarendraNath_", False),
-            ("EdaraNarendranath", False),
-            ("NarendranathEdara", False),
-            ("ENarendranath_", False),
-            ("ENarendranath", False),
-            ("NarendranathE_", False),
-            ("Narendranath_", False),
-            ("NarendraNath_", False),
-            ("Narendranath", False),    # glued: NarendranathGS, NarendranathE
-            ("Narendra_", False),
-            ("Narendra", False),         # glued: NarendraN
-            ("Naren_", True),            # role-first: Naren_DE_affirm
-            ("Naren", True),             # role-first glued: NarenDE, NarenML
-            ("Resume_", False),
-        ],
-        key=lambda p: -len(p[0]),
-    )
-
+    # ``used_role_first_prefix`` flags the role-first forms: when one of
+    # those prefixes matches, the next token is treated as a role
+    # abbreviation (role-first pattern), e.g. ``Jo_DE_affirm`` →
+    # role=DE, company=Affirm; ``JoML.pdf`` → role-only template.
     clean = stem
-    used_naren_prefix = False
-    for prefix, is_naren in _NAME_PREFIXES:
+    used_role_first_prefix = False
+    for prefix, role_first in name_prefixes():
         if not clean.startswith(prefix):
             continue
         rest = clean[len(prefix):]
@@ -134,16 +163,16 @@ def parse_resume_filename(filename: str) -> dict:
         # Two guards:
         #   1. must have content after the prefix; and
         #   2. that content must start with an uppercase letter or
-        #      digit — so ``NarendranathGS`` strips ("GS" starts upper),
-        #      but ``Narendra`` matched against ``Narendranath`` (rest
-        #      = "nath") and ``Narendranath`` matched against
-        #      ``Narendranath Edara_…`` (rest = " Edara…") do not.
+        #      digit — so ``JordanGS`` strips ("GS" starts upper),
+        #      but ``Jordan`` matched against ``Jordana`` (rest
+        #      = "a") and ``Jordan`` matched against
+        #      ``Jordan Lee_…`` (rest = " Lee…") do not.
         if not prefix.endswith("_"):
             stripped = rest.lstrip("_-")
             if not stripped or not stripped[0].isalnum() or not stripped[0].isupper() and not stripped[0].isdigit():
                 continue
         clean = rest.lstrip("_-")
-        used_naren_prefix = is_naren
+        used_role_first_prefix = role_first
         break
 
     # Split on underscores
@@ -191,10 +220,10 @@ def parse_resume_filename(filename: str) -> dict:
                 multi_word_hit = True
 
     if not company_done:
-        # Naren-family prefix: first part is a role abbreviation.
-        if used_naren_prefix and parts[0].lower() in ROLE_ALIASES:
+        # Role-first prefix: first part is a role abbreviation.
+        if used_role_first_prefix and parts[0].lower() in ROLE_ALIASES:
             if len(parts) == 1:
-                # Role-only template — Naren_DE.pdf, NarenML.pdf, etc.
+                # Role-only template — Jo_DE.pdf, JoML.pdf, etc.
                 # There's no company tag in the filename, so the file
                 # represents the generic version of that role. Tag the
                 # company as "Standard" so all role templates land in a
@@ -207,9 +236,9 @@ def parse_resume_filename(filename: str) -> dict:
                 company_done = True
                 multi_word_hit = True
             else:
-                # Existing role-first form: Naren_DE_affirm → role=DE,
+                # Existing role-first form: Jo_DE_affirm → role=DE,
                 # company=Affirm. Anything after position 1 trails into
-                # the role (Naren_DE_Cap_One could in principle yield
+                # the role (Jo_DE_Cap_One could in principle yield
                 # role=DE, company=Cap_One; that's an edge case).
                 role_parts = [parts[0]]
                 company_parts = [parts[1]]
@@ -233,7 +262,7 @@ def parse_resume_filename(filename: str) -> dict:
     # ``is_job_id`` is conservative — requires uppercase + a digit (so
     # role tokens like DE, SWE, AI never match) or all-digits length≥3.
     # That conservativeness is what lets us peel off even a single-token
-    # role_parts (e.g. ``Narendranath_MS_240`` → company=Morgan Stanley,
+    # role_parts (e.g. ``Jordan_MS_240`` → company=Morgan Stanley,
     # role=None, job_id=240).
     job_id = None
     if role_parts and is_job_id(role_parts[-1]):
@@ -305,17 +334,20 @@ def _sanitize_path_component(raw: str) -> str:
 
 def canonical_filename(company: str, role: str = None, ext: str = ".pdf") -> str:
     """
-    Generate filename following YOUR convention.
+    Generate a filename following the vault convention.
 
-    >>> canonical_filename("Goldman Sachs", "Data Engineer")
-    'Narendranath_Goldman_Sachs_DE.pdf'
+    The leading name is ``owner_prefix()`` (``VAULT_OWNER_PREFIX``, default
+    ``Resume``). With ``VAULT_OWNER_PREFIX=Jordan``:
+
+    >>> canonical_filename("Stripe", "Analytics Engineer")
+    'Jordan_Stripe_AE.pdf'
     >>> canonical_filename("Meta")
-    'Narendranath_Meta.pdf'
+    'Jordan_Meta.pdf'
 
     Security (issue #35): both ``company`` and ``role`` are sanitized down
     to ``[A-Za-z0-9_-]``. Inputs that resolve to an empty string after
     sanitization (e.g. ``"../../"``) raise ``ValueError`` so we never
-    silently write to ``Narendranath_.pdf`` or worse, somewhere off-vault.
+    silently write to ``Jordan_.pdf`` or worse, somewhere off-vault.
     """
     safe_company = _sanitize_path_component(company)
     if not safe_company:
@@ -341,7 +373,7 @@ def canonical_filename(company: str, role: str = None, ext: str = ".pdf") -> str
                 f"only [A-Za-z0-9_-] characters are allowed"
             )
 
-    parts = ["Narendranath", safe_company]
+    parts = [owner_prefix(), safe_company]
     if role_short:
         parts.append(role_short)
 
@@ -439,7 +471,7 @@ def save_pdf_to_vault(
 
     Returns:
         {
-            "vault_path": "/path/to/Narendranath_Goldman_Sachs_DE.pdf",
+            "vault_path": "/path/to/Jordan_Goldman_Sachs_DE.pdf",
             "text_path": "/path/to/gs_de.txt",
             "version_key": "goldman_sachs_de",
             "skills": [...],
@@ -700,11 +732,11 @@ def bulk_import(
     """
     Import all resume files from a directory into the vault.
 
-    Scans source_dir for .pdf and .docx files matching your naming convention,
+    Scans source_dir for .pdf and .docx files matching the vault naming convention,
     copies them to the vault, extracts text, and registers in the DB.
 
     Args:
-        source_dir: Path to your Resume Easy folder
+        source_dir: Path to the folder of resume files
         db_path: Path to SQLite database
         extensions: File extensions to import
 
