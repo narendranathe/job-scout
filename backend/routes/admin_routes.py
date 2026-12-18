@@ -147,7 +147,7 @@ def _check_disk_space() -> dict:
     return _check("disk_space", "pass", f"{free_mb:.0f}MB free")
 
 
-# ── Onboarding observability (PRD #89 §9, Slice 4) ────────────────────
+# ── Onboarding observability  ────────────────────
 
 
 def _check_onboarded_users() -> dict:
@@ -175,7 +175,7 @@ def _check_onboarded_users() -> dict:
 def _check_wizard_steps_skipped() -> dict:
     """Placeholder: count of wizard sessions with skipped steps.
 
-    PRD §9 acknowledges v1 may stub this at 0 — we don't track
+    The first version may stub this at 0: we don't track
     per-session step-completion telemetry yet. Reporting 0 keeps the
     counter present so dashboards that consume it don't break later
     when we wire real measurement.
@@ -242,7 +242,7 @@ DOCTOR_CHECKS = [
     _check_env_vars_present,
     _check_vault_dirs_writable,
     _check_disk_space,
-    # PRD #89 Slice 4 — onboarding observability counters.
+    # Onboarding observability counters.
     _check_onboarded_users,
     _check_wizard_steps_skipped,
     _check_tracked_but_unscraped_companies_count,
@@ -469,7 +469,7 @@ def reset_onboarding():
     """Clear ``onboarded_at`` + ``skip_pin_acknowledged`` so the wizard
     re-fires on the next page load.
 
-    PRD #89 Slice 4. Does NOT touch roles, dream_companies, vault, or
+    Does NOT touch roles, dream_companies, vault, or
     PIN — the user gets to walk through the wizard again with their
     existing config carried in as defaults. (Defaults handling is the
     wizard's job; this endpoint just flips the gate.)

@@ -192,7 +192,7 @@ def _vault_require_auth():
     """Gate every vault endpoint behind the unified auth check.
 
     Accepts EITHER the Bearer token (existing bulk_upload_to_render.py
-    workflow) OR a session cookie + CSRF header (PRD #89 Slice 1 — wizard
+    workflow) OR a session cookie + CSRF header (onboarding wizard
     + dashboard browser sessions). The exact rules live in
     ``routes._auth.require_auth``.
 
@@ -384,7 +384,7 @@ def vault_import():
 
     JSON body:
         {
-            "source_dir": "C:\\\\Users\\\\naren\\\\OneDrive\\\\Desktop\\\\Resume Easy",
+            "source_dir": "~/resumes",
             "extensions": [".pdf", ".docx"]   // optional
         }
     """
@@ -695,7 +695,7 @@ def vault_version_pdf(version_key):
 def vault_parse_filename():
     """Echo of ``parse_resume_filename`` for the wizard's drag-drop preview.
 
-    PRD #89 Slice 3. The wizard reads a dropped PDF's name as text and
+    The wizard reads a dropped PDF's name as text and
     sends it here to get back ``{company, role, version_key, …}``
     without having to re-implement the parser in JavaScript. Pure
     function, no DB write, no PII, ~microseconds.

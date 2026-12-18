@@ -1,6 +1,5 @@
-"""Tests for Slice 4 backend additions.
+"""Tests for the onboarding admin additions.
 
-PRD #89 Slice 4:
 * POST /api/admin/reset-onboarding clears onboarded_at + skip_pin_acknowledged
 * GET /api/admin/doctor returns the 3 new onboarding counters
 * notify_unscraped_tracking is rate-limited + batches names

@@ -31,6 +31,10 @@ service_account.json
 *.db
 *.sqlite
 *.sqlite3
+*.db-wal
+*.db-shm
+*.db-journal
+backend/.cycle_counter
 
 # ── Logs ──────────────────────────────────────────────────────────────────────
 *.log
@@ -77,10 +81,7 @@ htmlcov/
 resumes/
 resume-personal.md
 resume-projects.md
-resume_narendranath.tex
 backend/resume_vault/
-.claude-memory.md
-.claude/worktrees/
 
 # ── Supabase / feature-branch env files ───────────────────────────────────────
 backend/.env

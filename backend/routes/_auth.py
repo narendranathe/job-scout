@@ -1,6 +1,6 @@
 """Shared auth helpers for cookie sessions, CSRF, and Bearer fallback.
 
-PRD #89 Slice 1. Three auth modes the dashboard + bulk uploader use:
+Three auth modes the dashboard + bulk uploader use:
 
 1. **Bearer token** (existing) — ``Authorization: Bearer <API_SECRET>``.
    How ``tools/bulk_upload_to_render.py`` and curl scripts authenticate.

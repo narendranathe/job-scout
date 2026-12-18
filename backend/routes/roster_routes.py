@@ -1,6 +1,6 @@
 """Public roster endpoints — fuel for the onboarding wizard pickers.
 
-PRD #89 Slice 1. Three read-only endpoints, no auth required (the data
+Three read-only endpoints, no auth required (the data
 is already public via ``/api/data`` and ``config/companies.py``):
 
     GET /api/role-taxonomy    — canonical role list (~16 entries)
@@ -43,7 +43,7 @@ _cache: dict[str, tuple[float, object]] = {}
 _cache_lock = threading.Lock()
 
 # Cap locations to keep the payload under a few KB and the picker fast.
-# 200 was the PRD's acceptance criterion ("returns ≤ 200 entries").
+# 200 was the agreed limit ("returns ≤ 200 entries").
 _MAX_LOCATIONS = 200
 
 
@@ -208,7 +208,7 @@ def _tier_label(tier) -> str:
     """Map int tier → human-readable bucket for the picker UI.
 
     The wizard groups companies under three headers (Dream / Top /
-    Stretch) per the PRD. We expose the label here so the frontend
+    Stretch). We expose the label here so the frontend
     doesn't have to ship its own mapping that could drift from the
     backend's understanding.
     """
