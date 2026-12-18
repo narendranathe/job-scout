@@ -20,6 +20,7 @@ import { CoverageFunnel } from "../components/CoverageFunnel.jsx";
 import { CoverageFreshness } from "../components/CoverageFreshness.jsx";
 import { CoverageNotCovered } from "../components/CoverageNotCovered.jsx";
 import { CoverageNotices } from "../components/CoverageNotices.jsx";
+import { FONT_DISPLAY } from "../lib/theme.js";
 
 const wantsSample = () => {
   try { return new URLSearchParams(window.location.search).get("coverage_sample") === "1"; } catch { return false; }
@@ -75,7 +76,7 @@ export function CoverageTab({ state }) {
       `}</style>
 
       <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-        <h2 style={{ margin: 0, fontSize: 22, fontFamily: "'Playfair Display',serif", color: t.tx }}>Direct sourcing coverage</h2>
+        <h2 style={{ margin: 0, fontSize: 22, fontFamily: FONT_DISPLAY, color: t.tx }}>Direct sourcing coverage</h2>
         <button type="button" onClick={() => load()} disabled={loading} data-testid="cov-refresh"
           style={{ marginLeft: "auto", padding: "8px 14px", borderRadius: 8, border: `1px solid ${t.bd}`, background: "transparent", color: t.txS, fontSize: 14, cursor: loading ? "wait" : "pointer", fontFamily: "inherit" }}>
           {loading ? "Loading…" : "↻ Refresh"}

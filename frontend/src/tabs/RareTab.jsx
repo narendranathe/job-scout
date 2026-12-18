@@ -7,6 +7,7 @@ import { useState, useEffect } from "react";
 import { LogoImg } from "../components/LogoImg.jsx";
 import { ATS_META } from "../lib/jobConstants.js";
 import { fmtSal, timeAgo } from "../lib/format.js";
+import { FONT_DISPLAY } from "../lib/theme.js";
 
 export function RareTab({ state }) {
   const { t, data, enriched } = state;
@@ -43,7 +44,7 @@ export function RareTab({ state }) {
                   <div style={{flex:1,minWidth:0}}>
                     <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:6,flexWrap:"wrap"}}>
                       <LogoImg name={j.company} size={28} t={t}/>
-                      <span style={{fontSize:16,fontWeight:700,color:t.tx,fontFamily:"'Playfair Display',serif"}}>{j.title}</span>
+                      <span style={{fontSize:16,fontWeight:700,color:t.tx,fontFamily:FONT_DISPLAY}}>{j.title}</span>
                       <span style={{fontSize:13,color:t.txM}}>· {j.company}</span>
                       <span style={{fontSize:11,color:ats.c,fontWeight:700}}>{ats.l}</span>
                       {j.sponsorship && <span title="JD mentions visa sponsorship" style={{color:t.vi,fontWeight:700,fontSize:13}}>H1B</span>}
@@ -63,7 +64,7 @@ export function RareTab({ state }) {
                   </div>
                   <div style={{display:"flex",alignItems:"center",gap:10,flexShrink:0}}>
                     <div style={{width:44,height:44,borderRadius:10,display:"flex",alignItems:"center",justifyContent:"center",background:t.sBg(sc)}}>
-                      <span style={{fontSize:16,fontWeight:800,color:t.sTx(sc),fontFamily:"'Playfair Display',serif"}}>{(sc*100).toFixed(0)}%</span>
+                      <span style={{fontSize:16,fontWeight:800,color:t.sTx(sc),fontFamily:FONT_DISPLAY}}>{(sc*100).toFixed(0)}%</span>
                     </div>
                     <a href={j.url} target="_blank" rel="noopener noreferrer"
                       style={{padding:"9px 16px",borderRadius:8,background:t.gP,color:"#fff",fontSize:13,fontWeight:700,textDecoration:"none",whiteSpace:"nowrap"}}>

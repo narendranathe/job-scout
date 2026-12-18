@@ -2,6 +2,7 @@
  * CompaniesTab — searchable grid of company cards with sample roles.
  */
 import { LogoImg } from "../components/LogoImg.jsx";
+import { FONT_DISPLAY } from "../lib/theme.js";
 
 export function CompaniesTab({ state }) {
   const { t, data, enriched, cq, sCq, iS } = state;
@@ -17,7 +18,7 @@ export function CompaniesTab({ state }) {
             <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:14}}>
               <div style={{display:"flex",alignItems:"center",gap:12}}>
                 <LogoImg name={co.name} size={36} t={t}/>
-                <h4 style={{margin:0,fontSize:16,fontWeight:700,color:t.tx,fontFamily:"'Playfair Display',serif"}}>{co.name}</h4>
+                <h4 style={{margin:0,fontSize:16,fontWeight:700,color:t.tx,fontFamily:FONT_DISPLAY}}>{co.name}</h4>
               </div>
               <div style={{background:t.acL,padding:"5px 12px",borderRadius:8}}>
                 <span style={{fontSize:16,fontWeight:700,color:t.ac}}>{co.count}</span>

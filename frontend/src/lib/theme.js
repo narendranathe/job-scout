@@ -34,3 +34,10 @@ export const TH = {
     sTx:s=>s>=.85?"#6FCF97":s>=.7?"#7CB5D4":s>=.5?"#D4BC9A":"#E07A73",
   },
 };
+
+/**
+ * Font stacks. No web fonts are downloaded: the named faces are used when
+ * they are installed on the device and the system fonts take over otherwise.
+ */
+export const FONT_DISPLAY = "'Playfair Display', Georgia, 'Times New Roman', serif";
+export const FONT_BODY = "'Source Sans 3', system-ui, -apple-system, 'Segoe UI', sans-serif";

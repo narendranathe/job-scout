@@ -1,12 +1,15 @@
 /**
- * Company logo with graceful fallback chain:
- *   1. Google favicon API (free, always-on)
- *   2. Clearbit logo API (better quality when it has the domain)
- *   3. Initial-letter color tile (deterministic hue from name hash)
+ * Company logo.
  *
- * Extracted from App.jsx along with its companion ``CO_DOMAINS`` table
- * and ``guessDomain`` helper — all three are tightly coupled (the table
- * is only used by guessDomain, and guessDomain is only used by LogoImg).
+ * By default this renders only an initial-letter tile with a hue derived
+ * from the name, so viewing the dashboard makes no third-party requests.
+ * Set VITE_REMOTE_LOGOS=1 at build time to try two public logo services
+ * first and fall back to the tile when both fail:
+ *   1. Google favicon API
+ *   2. Clearbit logo API
+ *
+ * ``CO_DOMAINS`` and ``guessDomain`` pick the domain used by those
+ * services; they are only needed when remote logos are on.
  */
 import { useState } from "react";
 
@@ -53,26 +56,30 @@ export function guessDomain(name) {
   return name.toLowerCase().replace(/[^a-z0-9]/g, "") + ".com";
 }
 
+function LetterTile({ name, size }) {
+  const letter = (name || "?")[0].toUpperCase();
+  const hue = [...(name||"")].reduce((h,c)=>h+c.charCodeAt(0),0) % 360;
+  return (
+    <div style={{width:size,height:size,borderRadius:8,background:`hsl(${hue},25%,92%)`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:size*0.44,fontWeight:800,color:`hsl(${hue},35%,40%)`,flexShrink:0,fontFamily:"system-ui,sans-serif"}}>
+      {letter}
+    </div>
+  );
+}
+
 export function LogoImg({ name, size = 32, t }) {
   const [stage, setStage] = useState(0);
   const domain = guessDomain(name);
-  if (!domain || stage >= 2) {
-    const letter = (name || "?")[0].toUpperCase();
-    const hue = [...(name||"")].reduce((h,c)=>h+c.charCodeAt(0),0) % 360;
+  if (import.meta.env.VITE_REMOTE_LOGOS === '1' && domain && stage < 2) {
+    const srcs = [
+      `https://www.google.com/s2/favicons?domain=${domain}&sz=${size*2}`,
+      `https://logo.clearbit.com/${domain}?size=${size*2}`,
+    ];
     return (
-      <div style={{width:size,height:size,borderRadius:8,background:`hsl(${hue},25%,92%)`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:size*0.44,fontWeight:800,color:`hsl(${hue},35%,40%)`,flexShrink:0,fontFamily:"system-ui,sans-serif"}}>
-        {letter}
-      </div>
+      <img src={srcs[stage]} alt="" width={size} height={size}
+        style={{borderRadius:8,flexShrink:0,objectFit:"contain",background:"#fff",border:`1px solid ${t.bd}`}}
+        onError={() => setStage(s => s + 1)}
+      />
     );
   }
-  const srcs = [
-    `https://www.google.com/s2/favicons?domain=${domain}&sz=${size*2}`,
-    `https://logo.clearbit.com/${domain}?size=${size*2}`,
-  ];
-  return (
-    <img src={srcs[stage]} alt="" width={size} height={size}
-      style={{borderRadius:8,flexShrink:0,objectFit:"contain",background:"#fff",border:`1px solid ${t.bd}`}}
-      onError={() => setStage(s => s + 1)}
-    />
-  );
+  return <LetterTile name={name} size={size} />;
 }

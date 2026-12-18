@@ -7,6 +7,7 @@ import {
 } from "recharts";
 
 import { ATS_META } from "../lib/jobConstants.js";
+import { FONT_DISPLAY } from "../lib/theme.js";
 
 export function AnalyticsTab({ state }) {
   const { t, data, dist, stats, ttS } = state;
@@ -61,7 +62,7 @@ export function AnalyticsTab({ state }) {
             [`${stats.high_match||0}`,`High Match (top 10% • ≥${stats.high_match_threshold?.toFixed(2)||"0.70"})`,t.wm],
           ].map(([v,l,c])=>(
             <div key={l} style={{padding:18,borderRadius:12,background:`${c}08`,border:`1px solid ${c}20`,textAlign:"center"}}>
-              <div style={{fontSize:34,fontWeight:700,color:c,fontFamily:"'Playfair Display',serif"}}>{v}</div>
+              <div style={{fontSize:34,fontWeight:700,color:c,fontFamily:FONT_DISPLAY}}>{v}</div>
               <div style={{fontSize:13,color:t.txM,marginTop:4}}>{l}</div>
             </div>
           ))}

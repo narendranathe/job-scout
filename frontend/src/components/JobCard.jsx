@@ -29,6 +29,7 @@
 import { memo } from "react";
 
 import { fmtSal, timeAgo } from "../lib/format.js";
+import { FONT_DISPLAY } from "../lib/theme.js";
 import {
   ATS_META,
   ROLE_CATS,
@@ -132,7 +133,7 @@ function _JobCard({
           <LogoImg name={j.company} size={40} t={t}/>
           <div style={JC_STYLES.titleInner}>
             <div style={JC_STYLES.titleLine}>
-              <span style={{fontSize:17,fontWeight:700,color:t.tx,fontFamily:"'Playfair Display',serif"}}>{j.title}</span>
+              <span style={{fontSize:17,fontWeight:700,color:t.tx,fontFamily:FONT_DISPLAY}}>{j.title}</span>
               {isApplied && <Pill ch={ST_LABEL.applied} c={ST_COLOR.applied} t={t}/>}
               <Pill ch={catLbl} c={t.bl} t={t}/>
               <Pill ch={ats.l} c={ats.c} t={t}/>
@@ -162,7 +163,7 @@ function _JobCard({
           <div style={{display:"flex",flexDirection:"column",alignItems:"center",gap:2}}>
             <span style={{fontSize:10,fontWeight:600,color:t.txM,textTransform:"uppercase",letterSpacing:".06em"}}>Score</span>
             <div style={{width:52,height:52,borderRadius:12,display:"flex",alignItems:"center",justifyContent:"center",background:t.sBg(sc)}}>
-              <span style={{fontSize:20,fontWeight:800,color:t.sTx(sc),fontFamily:"'Playfair Display',serif"}}>{(sc*100).toFixed(0)}%</span>
+              <span style={{fontSize:20,fontWeight:800,color:t.sTx(sc),fontFamily:FONT_DISPLAY}}>{(sc*100).toFixed(0)}%</span>
             </div>
           </div>
           <span style={{fontSize:18,color:t.txM,transform:open?"rotate(180deg)":"",transition:"transform .2s"}}>▾</span>
