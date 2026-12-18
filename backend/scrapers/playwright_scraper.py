@@ -11,6 +11,7 @@ Usage:
 import hashlib
 import logging
 import re
+from dataclasses import dataclass, field
 from typing import Generator
 
 from scrapers.utils import USER_AGENT, FetchResult, ScrapeError, parse_posted_date
@@ -266,13 +267,22 @@ def _make_external_id(company_name: str, title: str, url: str) -> str:
 # ---------------------------------------------------------------------------
 
 
+class BrowserUnavailable(ScrapeError):
+    """The browser could not be started on this machine.
+
+    This says nothing about any company's board (no Chromium installed, for
+    example), so a sweep stops on it instead of marking every target failed.
+    """
+
+
 def fetch_playwright_company(target: dict) -> FetchResult:
     """Scrape one company's career page using Playwright.
 
-    Raises ScrapeError when the browser cannot start or the page fails to
-    load. Returns complete=False when no postings were extracted: an empty
-    result from a rendered page is more likely a render failure than an
-    empty board. Raises ImportError if playwright is not installed.
+    Raises BrowserUnavailable (a ScrapeError) when the browser cannot start,
+    and ScrapeError when the page fails to load. Returns complete=False when
+    no postings were extracted: an empty result from a rendered page is more
+    likely a render failure than an empty board. Raises ImportError if
+    playwright is not installed.
     """
     from playwright.sync_api import sync_playwright  # noqa: PLC0415
 
@@ -281,7 +291,11 @@ def fetch_playwright_company(target: dict) -> FetchResult:
 
     try:
         with sync_playwright() as pw:
-            browser = pw.chromium.launch(headless=True)
+            try:
+                browser = pw.chromium.launch(headless=True)
+            except Exception as exc:
+                raise BrowserUnavailable(f"Playwright [{name}] could not start a browser: {exc}",
+                                         company=name, ats="playwright") from exc
             try:
                 context = browser.new_context(user_agent=USER_AGENT)
                 page = context.new_page()
@@ -367,6 +381,46 @@ def scrape_playwright_company(target: dict) -> list[dict]:
     except ScrapeError as exc:
         log.error("[%s] Playwright error: %s", target["name"], exc)
         return []
+
+
+@dataclass
+class PlaywrightSweep:
+    """Outcome of reading every Playwright target once.
+
+    ``complete`` holds the names whose board was read in full. ``incomplete``
+    names came back with a partial or empty read, ``failed`` names raised. The
+    jobs of every target are in ``jobs``, whatever its outcome.
+    """
+
+    jobs: list[dict] = field(default_factory=list)
+    complete: set[str] = field(default_factory=set)
+    incomplete: set[str] = field(default_factory=set)
+    failed: set[str] = field(default_factory=set)
+
+
+def fetch_all_playwright(targets: list[dict] | None = None) -> PlaywrightSweep:
+    """Read all Playwright targets and report, per company, how it went.
+
+    Unlike scrape_all_playwright() this does not hide a failed page behind an
+    empty list: the caller can tell a read board from one it could not read.
+    Raises ImportError when playwright is not installed and BrowserUnavailable
+    when no browser can start: both mean the sweep cannot run at all.
+    """
+    targets = targets if targets is not None else PLAYWRIGHT_TARGETS
+    sweep = PlaywrightSweep()
+    for target in targets:
+        name = target.get("name", "?")
+        try:
+            result = fetch_playwright_company(target)
+        except (ImportError, BrowserUnavailable):
+            raise
+        except Exception as exc:  # ScrapeError, or anything the page threw
+            log.error("[%s] Playwright error: %s", name, exc)
+            sweep.failed.add(name)
+            continue
+        sweep.jobs.extend(result.jobs)
+        (sweep.complete if result.complete else sweep.incomplete).add(name)
+    return sweep
 
 
 def scrape_all_playwright(targets: list[dict] | None = None) -> list[dict]:

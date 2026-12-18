@@ -226,3 +226,73 @@ def test_scrape_playwright_company_and_scrape_all_never_raise_on_page_failure(mo
     _install_fake_playwright(monkeypatch, goto_error=TimeoutError("load"))
     assert scrape_playwright_company(_TARGET) == []
     assert scrape_all_playwright(targets=[_TARGET]) == []
+
+
+# ---------------------------------------------------------------------------
+# fetch_all_playwright: per-company outcome instead of a flat job list
+# ---------------------------------------------------------------------------
+
+_OTHER = dict(_TARGET, name="Other Quant")
+
+
+def test_fetch_all_playwright_reports_a_read_board_as_complete(monkeypatch):
+    from scrapers.playwright_scraper import fetch_all_playwright
+
+    _install_fake_playwright(monkeypatch, containers=[_FakeEl("Quant Dev", "/j/1")])
+    sweep = fetch_all_playwright(targets=[_TARGET, _OTHER])
+    assert sweep.complete == {"Acme Quant", "Other Quant"}
+    assert sweep.incomplete == set() and sweep.failed == set()
+    assert len(sweep.jobs) == 2
+
+
+def test_fetch_all_playwright_separates_empty_reads_from_page_failures(monkeypatch):
+    from scrapers.playwright_scraper import fetch_all_playwright
+
+    _install_fake_playwright(monkeypatch, containers=[])
+    sweep = fetch_all_playwright(targets=[_TARGET])
+    assert sweep.incomplete == {"Acme Quant"}
+    assert sweep.complete == set() and sweep.failed == set()
+
+    _install_fake_playwright(monkeypatch, goto_error=TimeoutError("load"))
+    sweep = fetch_all_playwright(targets=[_TARGET, _OTHER])
+    assert sweep.failed == {"Acme Quant", "Other Quant"}
+    assert sweep.jobs == []
+
+
+def test_fetch_all_playwright_keeps_going_after_one_target_fails(monkeypatch):
+    import scrapers.playwright_scraper as pw
+
+    def fake_fetch(target):
+        if target["name"] == "Acme Quant":
+            raise pw.ScrapeError("page broke", company="Acme Quant", ats="playwright")
+        return pw.FetchResult([{"external_id": "x"}], complete=True)
+
+    monkeypatch.setattr(pw, "fetch_playwright_company", fake_fetch)
+    sweep = pw.fetch_all_playwright(targets=[_TARGET, _OTHER])
+    assert sweep.failed == {"Acme Quant"}
+    assert sweep.complete == {"Other Quant"}
+    assert sweep.jobs == [{"external_id": "x"}]
+
+
+def test_a_browser_that_cannot_start_is_not_a_page_failure(monkeypatch):
+    """No Chromium on the machine says nothing about any company's board."""
+    from scrapers.playwright_scraper import (
+        BrowserUnavailable, fetch_all_playwright, fetch_playwright_company)
+    from scrapers.utils import ScrapeError
+
+    _install_fake_playwright(monkeypatch, launch_error=RuntimeError("no chromium"))
+    with pytest.raises(BrowserUnavailable) as ei:
+        fetch_playwright_company(_TARGET)
+    assert isinstance(ei.value, ScrapeError)
+    # The sweep stops at once instead of failing every target the same way.
+    with pytest.raises(BrowserUnavailable):
+        fetch_all_playwright(targets=[_TARGET, _OTHER])
+
+
+def test_fetch_all_playwright_raises_import_error_without_playwright(monkeypatch):
+    from scrapers.playwright_scraper import fetch_all_playwright
+
+    monkeypatch.setitem(sys.modules, "playwright", None)
+    monkeypatch.setitem(sys.modules, "playwright.sync_api", None)
+    with pytest.raises(ImportError):
+        fetch_all_playwright(targets=[_TARGET])

@@ -13,6 +13,7 @@ Usage:
     python main.py --stats                # Print DB stats
     python main.py --export-only          # Re-export JSON
     python main.py --notify-render URL    # Ping Render after scrape
+    python main.py --stats-out FILE       # Also write the run stats as JSON
 """
 
 import sys
@@ -50,6 +51,14 @@ def export_json(db_path: str, cycle: int = 0) -> dict:
     return data
 
 
+def write_stats(path: str, stats: dict) -> None:
+    """Save the run stats so a later workflow step can read them."""
+    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    with open(path, "w") as f:
+        json.dump(stats, f, indent=2)
+    log.info("Run stats written to %s", path)
+
+
 def notify_render(render_url: str):
     """Ping Render server to trigger cache refresh after Actions scrape."""
     import requests
@@ -72,6 +81,8 @@ def main():
     parser.add_argument("--delay", type=float, default=None,
                         help="Delay between companies (overrides SCRAPE_DELAY env)")
     parser.add_argument("--notify-render", default="", help="Render URL to ping after scrape")
+    parser.add_argument("--stats-out", default="",
+                        help="Write the scrape run stats (companies, errors, ...) to this JSON file")
     args = parser.parse_args()
 
     db = args.db or os.environ.get("DB_PATH", os.path.join(os.path.dirname(__file__), "jobscout.db"))
@@ -95,6 +106,8 @@ def main():
         stats = run_scrape(conn, mode=mode)
     finally:
         conn.close()
+    if args.stats_out:
+        write_stats(args.stats_out, stats)
     export_json(db, cycle=stats.get("cycle", 1))
 
     if args.notify_render:

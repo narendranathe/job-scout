@@ -20,9 +20,10 @@ MODULES = ["greenhouse", "lever", "ashby", "smartrecruiters", "bamboohr", "workd
 
 
 class FakeResponse:
-    def __init__(self, payload=None, status=200):
+    def __init__(self, payload=None, status=200, headers=None):
         self.status_code = status
         self._payload = payload
+        self.headers = headers or {}
         self.text = "" if payload is None else str(payload)
 
     def json(self):
@@ -383,3 +384,143 @@ def test_scrape_with_retry_still_returns_empty_list_on_failure(monkeypatch):
         raise ScrapeError("down", status=500)
 
     assert scrape_with_retry(fn, "Acme", base_delay=0) == []
+
+
+# ------------------------------------------------------- Retry-After and jitter
+
+def _record_sleeps(monkeypatch, jitter=0.25):
+    """Stub time.sleep and the jitter so retry tests are fast and exact."""
+    sleeps = []
+    monkeypatch.setattr(utils.time, "sleep", lambda s: sleeps.append(s))
+    monkeypatch.setattr(utils.random, "uniform", lambda lo, hi: jitter)
+    return sleeps
+
+
+@pytest.mark.parametrize("header,expected", [("7", 7.0), ("0", 0.0), (" 12 ", 12.0)])
+def test_http_request_keeps_retry_after_seconds_on_429(http, header, expected):
+    http(lambda m, u, k: FakeResponse({}, 429, {"Retry-After": header}))
+    with pytest.raises(ScrapeError) as ei:
+        utils.http_request("GET", "https://x.test/", company="Acme", ats="lever")
+    assert ei.value.status == 429
+    assert ei.value.retry_after == expected
+
+
+def test_http_request_reads_retry_after_http_date(http):
+    from datetime import datetime, timedelta, timezone
+    from email.utils import format_datetime
+
+    when = datetime.now(timezone.utc) + timedelta(seconds=30)
+    http(lambda m, u, k: FakeResponse({}, 429, {"Retry-After": format_datetime(when, usegmt=True)}))
+    with pytest.raises(ScrapeError) as ei:
+        utils.http_request("GET", "https://x.test/", company="Acme", ats="lever")
+    assert 20 <= ei.value.retry_after <= 31
+
+
+@pytest.mark.parametrize("header", ["soon", "", "-5", "nan"])
+def test_http_request_ignores_unusable_retry_after(http, header):
+    http(lambda m, u, k: FakeResponse({}, 429, {"Retry-After": header}))
+    with pytest.raises(ScrapeError) as ei:
+        utils.http_request("GET", "https://x.test/", company="Acme", ats="lever")
+    assert ei.value.retry_after is None
+
+
+def test_http_request_keeps_retry_after_on_503_but_not_on_other_errors(http):
+    http(lambda m, u, k: FakeResponse({}, 503, {"Retry-After": "4"}))
+    with pytest.raises(ScrapeError) as ei:
+        utils.http_request("GET", "https://x.test/", company="Acme", ats="lever")
+    assert ei.value.retry_after == 4.0
+
+    http(lambda m, u, k: FakeResponse({}, 404, {"Retry-After": "4"}))
+    with pytest.raises(ScrapeError) as ei:
+        utils.http_request("GET", "https://x.test/", company="Acme", ats="lever")
+    assert ei.value.retry_after is None
+
+
+def test_http_request_has_no_retry_after_without_header(http):
+    http(lambda m, u, k: FakeResponse({}, 429))
+    with pytest.raises(ScrapeError) as ei:
+        utils.http_request("GET", "https://x.test/", company="Acme", ats="lever")
+    assert ei.value.retry_after is None
+
+
+def test_fetch_with_retry_waits_for_retry_after_plus_jitter(monkeypatch):
+    sleeps = _record_sleeps(monkeypatch, jitter=0.25)
+    errors = [ScrapeError("rate", status=429, retry_after=3.0)]
+
+    def fn():
+        if errors:
+            raise errors.pop(0)
+        return "ok"
+
+    assert fetch_with_retry(fn, "Acme", base_delay=2.0) == "ok"
+    assert sleeps == [3.25]  # the server's wait, not base_delay * 2
+
+
+def test_fetch_with_retry_jitter_is_small_and_never_negative(monkeypatch):
+    sleeps = []
+    monkeypatch.setattr(utils.time, "sleep", lambda s: sleeps.append(s))
+    calls = []
+
+    def fn():
+        calls.append(1)
+        raise ScrapeError("rate", status=429, retry_after=4.0)
+
+    for _ in range(20):
+        del calls[:]
+        with pytest.raises(ScrapeError):
+            fetch_with_retry(fn, "Acme", max_attempts=2)
+    assert len(sleeps) == 20
+    assert all(4.0 <= s <= 4.0 + utils.JITTER_MAX for s in sleeps)
+    assert utils.JITTER_MAX <= 1.0
+
+
+def test_fetch_with_retry_429_without_retry_after_backs_off(monkeypatch):
+    sleeps = _record_sleeps(monkeypatch, jitter=0.5)
+
+    def fn():
+        raise ScrapeError("rate", status=429)
+
+    with pytest.raises(ScrapeError):
+        fetch_with_retry(fn, "Acme", max_attempts=3, base_delay=2.0)
+    assert sleeps == [2.5, 4.5]
+
+
+def test_fetch_with_retry_gives_up_when_retry_after_is_too_long(monkeypatch):
+    sleeps = _record_sleeps(monkeypatch)
+    calls = []
+
+    def fn():
+        calls.append(1)
+        raise ScrapeError("rate", status=429, retry_after=utils.MAX_RETRY_AFTER + 1)
+
+    with pytest.raises(ScrapeError) as ei:
+        fetch_with_retry(fn, "Acme", base_delay=2.0)
+    assert len(calls) == 1 and sleeps == []
+    assert ei.value.status == 429
+
+
+@pytest.mark.parametrize("status", [400, 401, 403, 404, 410, 422])
+def test_fetch_with_retry_never_retries_other_4xx(monkeypatch, status):
+    sleeps = _record_sleeps(monkeypatch)
+    calls = []
+
+    def fn():
+        calls.append(1)
+        raise ScrapeError("client error", status=status, retry_after=1.0)
+
+    with pytest.raises(ScrapeError):
+        fetch_with_retry(fn, "Acme", base_delay=2.0)
+    assert len(calls) == 1 and sleeps == []
+
+
+def test_retry_after_flows_from_the_response_through_a_scraper(http, monkeypatch):
+    """End to end: a 429 with Retry-After from the HTTP layer sets the wait."""
+    sleeps = _record_sleeps(monkeypatch, jitter=0.0)
+    answers = [FakeResponse({}, 429, {"Retry-After": "5"}),
+               FakeResponse({"jobs": []}, 200)]
+    http(lambda m, u, k: answers.pop(0))
+    from scrapers import greenhouse
+
+    result = fetch_with_retry(lambda: greenhouse.fetch(_company("greenhouse")), "Acme")
+    assert result.jobs == [] and result.complete is True
+    assert sleeps == [5.0]
