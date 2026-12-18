@@ -193,6 +193,28 @@ def test_many_errored_companies_print_a_warning_but_do_not_fail(env, tmp_path):
     assert "12" in r.stdout
 
 
+def stats_unread(tmp_path, unread, errors=99):
+    p = tmp_path / "stats_unread.json"
+    p.write_text(json.dumps({"companies": 21, "errors": errors, "unread": unread}))
+    return str(p)
+
+
+def test_unread_company_count_is_used_when_the_stats_have_it(env, tmp_path):
+    # 99 errors (API plus browser targets) but only 3 distinct companies unread.
+    r = check(env, feed(800, 57), feed(800, 57), STATS_FILE=stats_unread(tmp_path, 3))
+    assert r.returncode == 0
+    assert "::warning::" not in r.stdout
+    assert "3 companies" in r.stdout
+
+
+def test_unread_count_over_the_limit_warns_with_that_number(env, tmp_path):
+    r = check(env, feed(800, 57), feed(800, 57), STATS_FILE=stats_unread(tmp_path, 12))
+    assert r.returncode == 0
+    assert "::warning::" in r.stdout
+    assert "12 companies" in r.stdout
+    assert "99" not in r.stdout
+
+
 def test_ten_errored_companies_is_not_more_than_ten(env, tmp_path):
     r = check(env, feed(800, 57), feed(800, 57), STATS_FILE=stats(tmp_path, 10))
     assert r.returncode == 0

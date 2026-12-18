@@ -345,6 +345,9 @@ def run_scrape(conn, *, mode: str = "fast", status_broker=None) -> dict:
         # to companies read in full this run: a failed, partial, skipped or
         # not-yet-due company keeps all of its jobs.
         scraped_companies -= unread_companies
+        # Distinct companies not read in full. `errors` also counts partial
+        # reads and browser targets, so it can exceed `companies`.
+        stats["unread"] = len(unread_companies)
         mark_stale_jobs(conn, hours=96, companies=scraped_companies)
         conn.commit()
         increment_cycles_missing(conn, seen_external_ids, scraped_companies)
