@@ -11,6 +11,8 @@
  * Click → enters /setup?force=1 to drop preview mode and walk the
  * full wizard.
  */
+import { setupPath } from "../lib/wizard.js";
+
 export function PreviewModeBanner({ t, profile }) {
   if (!profile) return null;
   if (profile.onboarded_at !== "preview") return null;
@@ -18,7 +20,7 @@ export function PreviewModeBanner({ t, profile }) {
   const startSetup = () => {
     if (typeof window === "undefined") return;
     const u = new URL(window.location.href);
-    u.pathname = "/setup";
+    u.pathname = setupPath(import.meta.env.BASE_URL);
     u.searchParams.set("force", "1");
     window.location.href = u.toString();
   };

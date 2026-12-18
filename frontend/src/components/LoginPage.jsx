@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { FONT_BODY } from '../lib/theme'
 
-const REDIRECT = window.location.origin + '/job-scout/'
+// Where the sign-in links bring the user back to: the app's own base path.
+const redirectUrl = () => window.location.origin + import.meta.env.BASE_URL
 const LOGO_DARK = `${import.meta.env.BASE_URL}images/logo-dark.png`
 
 const C = {
@@ -90,7 +92,7 @@ function OAuthButton({ provider, onClick, loading }) {
         fontWeight: 500,
         cursor: loading ? 'not-allowed' : 'pointer',
         opacity: loading ? 0.6 : 1,
-        fontFamily: "'Inter', 'Source Sans 3', 'Segoe UI', system-ui, sans-serif",
+        fontFamily: FONT_BODY,
         textAlign: 'left',
         transform: active && !loading ? 'translateY(-1px)' : 'translateY(0)',
         boxShadow: active && isFilled ? `0 4px 16px ${provider.brandFill}55` : active && isGoogleTint ? `0 0 0 3px rgba(66,133,244,0.12)` : 'none',
@@ -129,7 +131,7 @@ export default function LoginPage() {
     setError('')
     const { error: e } = await supabase.auth.signInWithOAuth({
       provider: providerId,
-      options: { redirectTo: REDIRECT },
+      options: { redirectTo: redirectUrl() },
     })
     if (e) { setError(e.message); setLoading(false); setActiveId(null) }
   }
@@ -141,7 +143,7 @@ export default function LoginPage() {
     setError('')
     const { error: e } = await supabase.auth.signInWithOtp({
       email,
-      options: { emailRedirectTo: REDIRECT },
+      options: { emailRedirectTo: redirectUrl() },
     })
     if (e) { setError(e.message); setLoading(false); setActiveId(null) }
     else { setLoading(false); setSent(true) }
@@ -154,7 +156,7 @@ export default function LoginPage() {
     alignItems: 'center',
     justifyContent: 'center',
     padding: '24px 16px',
-    fontFamily: "'Inter', 'Source Sans 3', 'Segoe UI', system-ui, sans-serif",
+    fontFamily: FONT_BODY,
   }
 
   const card = {
@@ -171,7 +173,7 @@ export default function LoginPage() {
       <div style={card}>
         <img src={LOGO_DARK} alt="JobScout" style={{ width: '100%', height: 150, objectFit: 'cover', objectPosition: 'center', display: 'block' }} />
         <div style={{ padding: '40px 32px', textAlign: 'center' }}>
-          <h2 style={{ fontSize: 22, fontWeight: 700, color: C.text, marginBottom: 10, fontFamily: "'Inter', system-ui", letterSpacing: '-0.02em' }}>
+          <h2 style={{ fontSize: 22, fontWeight: 700, color: C.text, marginBottom: 10, fontFamily: FONT_BODY, letterSpacing: '-0.02em' }}>
             Check your inbox
           </h2>
           <p style={{ fontSize: 14, color: C.muted, lineHeight: 1.6 }}>
