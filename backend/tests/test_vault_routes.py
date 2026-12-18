@@ -348,3 +348,48 @@ def test_job_fit_jd_one_over_cap_rejected(client, monkeypatch):
                        json={"version_key": "any_key", "job_description": jd})
     assert resp.status_code == 413
     assert call_count["n"] == 0
+
+
+# --- job-fit route with the real scoring function ---------------------
+# The tests above replace compare_resume_to_job with a stub. This one calls
+# the real function against a real vault row, so a response key the dashboard
+# reads cannot go missing without a failing test (the Resume Match chip read
+# combined_score, which the real function did not return).
+
+
+def test_job_fit_route_returns_combined_score_from_real_function(tmp_path, monkeypatch):
+    db_path = str(tmp_path / "jobfit.db")
+    from storage.db import get_conn, init_db, upsert_resume_version
+    from storage.profile_manager import extract_skills_from_resume
+
+    init_db(db_path)
+    resume = "Data engineer with Python, SQL, Spark and AWS pipeline experience."
+    conn = get_conn(db_path)
+    upsert_resume_version(
+        conn,
+        version_key="real_fit",
+        display_name="Real Fit",
+        resume_text=resume,
+        skills=extract_skills_from_resume(resume),
+    )
+    conn.commit()
+    conn.close()
+
+    monkeypatch.setenv("DB_PATH", db_path)
+    monkeypatch.delenv("API_SECRET", raising=False)
+    for mod in ["routes.vault_routes", "server"]:
+        if mod in sys.modules:
+            del sys.modules[mod]
+    import server
+    server.app.config["TESTING"] = True
+
+    jd = "We want a data engineer with Python, SQL, Kafka and AWS."
+    with server.app.test_client() as c:
+        resp = c.post("/api/vault/job-fit",
+                      json={"version_key": "real_fit", "job_description": jd})
+    assert resp.status_code == 200
+    body = resp.get_json()
+    assert "error" not in body
+    assert isinstance(body["combined_score"], float)
+    assert 0.0 < body["combined_score"] <= 1.0
+    assert body["resume_version"] == "real_fit"

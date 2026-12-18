@@ -17,6 +17,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `vite.config.js`: `base` comes from `VITE_BASE` (default `/`), and `npm run dev` proxies `/api` to `VITE_DEV_API` (default `http://127.0.0.1:8000`). The Pages deploy step sets `VITE_BASE=/job-scout/`.
 - Frontend tests now run on vitest (`npm test`); the existing score-weights tests moved over unchanged.
 
+### Fixed - The live server and dashboard report what is true
+
+- Container start: gunicorn no longer runs with `--preload`. The scrape thread starts when `server.py` is imported, so under `--preload` it lived in the master process and never ran in the worker that serves requests (`/api/health` showed `total_cycles` 0). `backend/tests/test_dockerfile.py` pins this.
+- `POST /api/applications` no longer returns 500 when it edits an existing row (it read a column it had not selected). `applied_at` is set when a row first becomes applied and kept after that. A POST without `status` keeps the stored status.
+- `POST /api/vault/job-fit` now returns `combined_score` (60% skill match, 40% TF-IDF), so the per-card Resume Match chip no longer reads 0%. One function, `combined_fit_score`, owns the formula for both the chip and best-match ranking. The tokenizer trims a trailing `.` or `-`, so a sentence-final word such as `aws.` matches `aws`. The chip bands are now 60 and 40 percent (strong, moderate) because real scores rarely pass about 71 percent, and the tooltip says how many job skills the resume covers.
+- CORS preflight answers allow `PATCH` and the `X-CSRF-Token` header on app, vault and admin routes (shared constants in `core/config.py`).
+- The data export reports the real application status for each job (offer, interview, applied, saved, rejected, strongest first) instead of only applied and saved. The Jobs tab dims and sorts applied, interview and offer alike and shows a pill with the status.
+- The dashboard keeps the static snapshot unless the live feed is newer and not smaller. The header badge shows Live or Static with the data age, a tooltip that says why, and a warning style when the data is older than three hours.
+
 ### Added — Direct Sourcing (2026-12-17)
 
 A pipeline that pulls roles straight from employer ATS endpoints so new postings show up before aggregators list them: direct ATS APIs -> normalize -> dedupe -> knockout rules -> semantic score -> LLM rerank (top 30) -> new-PASS digest -> agent claim over MCP -> human approval. The human submits; nothing in it submits, auto-fills or posts an application. Overview: `docs/direct-sourcing.md`.

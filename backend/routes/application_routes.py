@@ -62,13 +62,23 @@ def api_save_application():
         conn = get_conn(_config.DB_PATH)
 
         existing = conn.execute(
-            "SELECT id, status FROM applications WHERE external_id = ?", (ext_id,)
+            "SELECT id, status, applied_at FROM applications WHERE external_id = ?",
+            (ext_id,),
         ).fetchone()
 
-        new_status = data.get("status", "saved")
-        applied_at = now if new_status == "applied" and (not existing or existing["status"] != "applied") else (
-            existing["applied_at"] if existing else None
-        ) if existing else None
+        # An edit that leaves status out (for example a notes-only change) keeps
+        # the status the row already has instead of resetting it to "saved".
+        if existing:
+            new_status = data.get("status") or existing["status"]
+        else:
+            new_status = data.get("status") or "saved"
+
+        # applied_at is set the first time a row is applied and kept after that.
+        # It stays None for any other status; the UPDATE below keeps the stored
+        # value through COALESCE.
+        applied_at = None
+        if new_status == "applied":
+            applied_at = (existing["applied_at"] if existing else None) or now
 
         # Look up content_hash from the job row so applied-job dedup survives
         # external_id churn (Greenhouse/Lever req republish).
@@ -93,7 +103,7 @@ def api_save_application():
                 new_status,
                 data.get("notes"),
                 data.get("resume_version"),
-                now if new_status == "applied" else None,
+                applied_at,
                 content_hash,
                 now, ext_id,
             ))
@@ -118,7 +128,7 @@ def api_save_application():
                 data.get("notes", ""),
                 data.get("resume_version", ""),
                 now,
-                now if new_status == "applied" else None,
+                applied_at,
                 now,
                 content_hash,
             ))

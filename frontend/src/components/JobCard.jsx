@@ -39,6 +39,9 @@ import {
   isPlatinum,
   likelySponsor,
   jobFitTone,
+  skillsMatchedText,
+  isInProcessStatus,
+  statusPill,
   stopProp,
   getDreamRank,
   estimateScoreBreakdown,
@@ -68,7 +71,9 @@ function _JobCard({
   const sc = j.relevance_score || 0;
   const ats = ATS_META[j.ats] || ATS_META.unknown;
   const catLbl = ROLE_CATS.find(r => r.id === j._cat)?.label || "Other";
-  const isApplied = j.application_status === 'applied';
+  // applied, interview and offer all mean the user is already in process.
+  const isApplied = isInProcessStatus(j.application_status);
+  const pill = statusPill(j.application_status);
   const dreamRank = getDreamRank(j.company);
 
   const cardStyle = {
@@ -115,10 +120,11 @@ function _JobCard({
     }
     const pct = jobFit.pct;
     const tone = jobFitTone(pct, t);
+    const skillsText = skillsMatchedText(jobFit.skillsMatched, jobFit.skillsTotal);
     return (
       <span
-        title={`Resume match against default version${jobFit.versionKey ? ` (${jobFit.versionKey})` : ""}: ${pct}% (${tone.label})`}
-        aria-label={`Resume match: ${pct} percent — ${tone.label}`}
+        title={`Resume match against default version${jobFit.versionKey ? ` (${jobFit.versionKey})` : ""}: ${pct}% (${tone.label})${skillsText ? `, ${skillsText}` : ""}`}
+        aria-label={`Resume match: ${pct} percent — ${tone.label}${skillsText ? `, ${skillsText}` : ""}`}
         style={{padding:"3px 8px",borderRadius:6,background:tone.bg,border:`1px solid ${tone.bd}`,
           fontSize:11,fontWeight:800,color:tone.fg,whiteSpace:"nowrap",letterSpacing:".02em"}}>
         {tone.icon} {pct}%
@@ -134,7 +140,7 @@ function _JobCard({
           <div style={JC_STYLES.titleInner}>
             <div style={JC_STYLES.titleLine}>
               <span style={{fontSize:17,fontWeight:700,color:t.tx,fontFamily:FONT_DISPLAY}}>{j.title}</span>
-              {isApplied && <Pill ch={ST_LABEL.applied} c={ST_COLOR.applied} t={t}/>}
+              {pill && <Pill ch={pill.label} c={pill.color} t={t}/>}
               <Pill ch={catLbl} c={t.bl} t={t}/>
               <Pill ch={ats.l} c={ats.c} t={t}/>
             </div>

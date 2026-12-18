@@ -2,12 +2,13 @@ import { useState, useMemo, useEffect, useCallback, useRef, memo } from "react";
 // API helpers live in lib/api.js: apiUrl() builds every request URL and
 // apiAvailable() is false only in static mode.
 import { STATIC_URL, apiAvailable, apiUrl, apiTarget, authHeaders } from "./lib/api.js";
+import { createFeedState, feedBadge } from "./lib/feed.js";
 // Theme tokens (light + dark palettes) and font stacks live in lib/theme.js.
 import { TH, FONT_DISPLAY, FONT_BODY } from "./lib/theme.js";
 // Recency window measured from the data's own export time.
 import { isWithinWindow } from "./lib/recency.js";
 // Display formatting helpers extracted to lib/format.js.
-import { fmtSal, timeAgo } from "./lib/format.js";
+import { fmtSal } from "./lib/format.js";
 // Small presentational components.
 import { BrandLogo } from "./components/BrandLogo.jsx";
 import { LogoImg, CO_DOMAINS, guessDomain } from "./components/LogoImg.jsx";
@@ -36,6 +37,7 @@ import {
   EMPTY_OBJ,
   ST_COLOR,
   ST_LABEL,
+  isInProcessStatus,
   JC_STYLES,
   isPlatinum,
   isHighComp,
@@ -194,8 +196,13 @@ function searchRank(job, ql) {
 /* ═══ Data hook — dual source ═══ */
 /* The API base comes from lib/api.js (saved setting, then VITE_API_URL, then
  * the page's own origin), so there is nothing to configure for the common
- * case of a backend served from the same origin. When the API answers with
- * jobs they win; otherwise the hook falls back to the static data file.
+ * case of a backend served from the same origin.
+ *
+ * Two feeds can exist: the static snapshot and the live API answer. A small
+ * live server can hold fewer jobs than the snapshot, so lib/feed.js picks:
+ * the snapshot stays unless the live feed is newer AND not smaller. The
+ * snapshot is fetched once (it only changes on a new deploy); each refresh
+ * after that asks the live API again and picks again.
  */
 
 function useJobData() {
@@ -203,40 +210,48 @@ function useJobData() {
   const [loading,setLoading]       = useState(true);
   const [error,setError]           = useState(null);
   const [source,setSource]         = useState(null);
+  const [feedNote,setFeedNote]     = useState("");
   const [health,setHealth]         = useState(null);
   const [lastUpdated,setLastUpdated] = useState(null);
   const m = useRef(true);
-  // "api" | "static" | "static-only" once data has loaded. The refetch timer
-  // reads it so a static snapshot, which cannot change, is not polled.
-  const sourceRef = useRef(null);
+  // Holds the snapshot and the live answer and decides what to show (lib/feed.js).
+  const feeds = useRef(null);
+  if (feeds.current === null) feeds.current = createFeedState({ liveEnabled: apiAvailable() });
 
-  const fetchData = useCallback(async () => {
-    const staticSource = apiAvailable() ? "static" : "static-only";
-    if (apiAvailable()) {
-      try {
-        const r = await fetch(apiUrl("/api/data"),{cache:"no-cache",signal:AbortSignal.timeout(8000)});
-        if (r.ok) {
-          const j = await r.json();
-          if (m.current && j.jobs?.length > 0) {
-            sourceRef.current = "api";
-            setData(j); setSource("api"); setLastUpdated(j.exported_at||null);
-            setLoading(false); setError(null); return;
-          }
-        }
-      } catch(e) { console.log("API unavailable:",e.message); }
-    }
+  const publish = useCallback(() => {
+    if (!m.current) return;
+    const r = feeds.current.resolve();
+    if (r.status === "waiting") return;
+    if (r.status === "error") { setError(r.error); setLoading(false); return; }
+    setData(r.feed); setSource(r.source); setFeedNote(r.note);
+    setLastUpdated(r.feed.exported_at || null);
+    setLoading(false); setError(null);
+  }, []);
+
+  const loadStatic = useCallback(async () => {
+    if (feeds.current.hasStatic()) return;
     try {
       const r = await fetch(STATIC_URL,{cache:"no-cache"});
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       // A host that answers unknown paths with its index page returns HTML here.
       const j = await r.json().catch(() => { throw new Error("not valid JSON"); });
-      if (m.current) {
-        sourceRef.current = staticSource;
-        setData(j); setSource(staticSource);
-        setLastUpdated(j.exported_at||null); setLoading(false); setError(null);
-      }
-    } catch(e) { if (m.current) { setError(e.message); setLoading(false); } }
+      feeds.current.setStatic(j);
+    } catch(e) { feeds.current.setStatic(null, e.message); }
   }, []);
+
+  const loadLive = useCallback(async () => {
+    if (!apiAvailable()) { feeds.current.setLive(null); return; }
+    try {
+      const r = await fetch(apiUrl("/api/data"),{cache:"no-cache",signal:AbortSignal.timeout(8000)});
+      feeds.current.setLive(r.ok ? await r.json() : null);
+    } catch(e) { console.log("API unavailable:",e.message); feeds.current.setLive(null); }
+  }, []);
+
+  const fetchData = useCallback(async () => {
+    // Show the snapshot as soon as it is in; live may upgrade it later.
+    await Promise.all([loadStatic().then(publish), loadLive()]);
+    publish();
+  }, [loadStatic, loadLive, publish]);
 
   const fetchHealth = useCallback(async () => {
     if (!apiAvailable()) return;
@@ -249,13 +264,13 @@ function useJobData() {
   useEffect(() => {
     m.current = true;
     fetchData(); fetchHealth();
-    const isStatic = () => sourceRef.current === "static" || sourceRef.current === "static-only";
-    const d = setInterval(() => { if (!isStatic()) fetchData(); }, 2*60*1000);
+    // With no API to ask there is nothing new to find; skip polling.
+    const d = setInterval(() => { if (apiAvailable()) fetchData(); }, 2*60*1000);
     const h = setInterval(fetchHealth, 30*1000);
     return () => { m.current=false; clearInterval(d); clearInterval(h); };
   }, [fetchData, fetchHealth]);
 
-  return { data, loading, error, source, health, lastUpdated, refetch: fetchData };
+  return { data, loading, error, source, feedNote, health, lastUpdated, refetch: fetchData };
 }
 
 /* ═══ Application tracker — localStorage + optional API sync ═══ */
@@ -331,7 +346,7 @@ function useApplications() {
 }
 
 /* ═══ Helpers ═══ */
-// fmtSal + timeAgo imported from ./lib/format.js (top of file).
+// fmtSal imported from ./lib/format.js (top of file).
 // Pill imported from ./components/Pill.jsx (top).
 
 /* ═══ Chips filter component ═══ */
@@ -384,7 +399,7 @@ export default function App() {
   }, [])
 
   const t = TH[mode];
-  const {data,loading,error,source,health,lastUpdated,refetch} = useJobData();
+  const {data,loading,error,source,feedNote,health,lastUpdated,refetch} = useJobData();
   const [tab,setTab] = useState("jobs");
   const [xJ,setXJ] = useState(null);
   const [priorityCompanies, setPriorityCompanies] = useState([])
@@ -700,9 +715,15 @@ export default function App() {
       });
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       const d = await r.json();
-      const combined = typeof d.combined_score === "number" ? d.combined_score : 0;
-      const pct = Math.round(combined * 100);
-      setJobFitByJob(prev => ({...prev, [extId]: {loading:false, error:null, pct, versionKey}}));
+      // A reply without a numeric combined_score is a failure, not a 0% match.
+      if (typeof d.combined_score !== "number") throw new Error("no score");
+      const pct = Math.round(d.combined_score * 100);
+      const matchedN = Array.isArray(d.matched_skills) ? d.matched_skills.length : 0;
+      const missingN = Array.isArray(d.missing_skills) ? d.missing_skills.length : 0;
+      setJobFitByJob(prev => ({...prev, [extId]: {
+        loading:false, error:null, pct, versionKey,
+        skillsMatched: matchedN, skillsTotal: matchedN + missingN,
+      }}));
     } catch (e) {
       const msg = (e?.name === "TimeoutError") ? "timeout" : (e?.message || "failed");
       setJobFitByJob(prev => ({...prev, [extId]: {loading:false, error:msg, pct:null, versionKey}}));
@@ -1734,8 +1755,8 @@ export default function App() {
         const aBand = Math.floor(aScore * 20);
         const bBand = Math.floor(bScore * 20);
         if (aBand !== bBand) return bBand - aBand;
-        const aApplied = a.application_status === 'applied' ? 1 : 0;
-        const bApplied = b.application_status === 'applied' ? 1 : 0;
+        const aApplied = isInProcessStatus(a.application_status) ? 1 : 0;
+        const bApplied = isInProcessStatus(b.application_status) ? 1 : 0;
         if (aApplied !== bApplied) return aApplied - bApplied;
         if (a._priority_group !== b._priority_group) return a._priority_group - b._priority_group;
         return (b._boosted_score||0)-(a._boosted_score||0);
@@ -1821,12 +1842,17 @@ export default function App() {
 
   const SourceBadge = () => {
     const isLive=source==="api";
-    const color=isLive?t.ok:source==="static"?t.wm:t.txM;
+    const badge=feedBadge(source,feedNote,lastUpdated);
+    // Old data gets a warning colour plus the words "old data", so the
+    // warning does not depend on colour alone.
+    const color=badge.stale?t.er:isLive?t.ok:source==="static"?t.wm:t.txM;
     return (
-      <div style={{display:"flex",alignItems:"center",gap:6,fontSize:13,color:t.txM}}>
-        <div style={{width:8,height:8,borderRadius:"50%",background:color,boxShadow:isLive?`0 0 8px ${color}`:"none",animation:isLive?"pulse 2s infinite":"none"}}/>
-        <span style={{fontWeight:600}}>{isLive?"Live":"Static"}</span>
-        {lastUpdated && <span style={{opacity:.7}}>· {timeAgo(lastUpdated)}</span>}
+      <div title={badge.title}
+        style={{display:"flex",alignItems:"center",gap:6,fontSize:13,color:badge.stale?t.er:t.txM,
+          ...(badge.stale?{padding:"2px 8px",borderRadius:6,background:`${t.er}14`,border:`1px solid ${t.er}40`}:null)}}>
+        <div style={{width:8,height:8,borderRadius:"50%",background:color,boxShadow:isLive&&!badge.stale?`0 0 8px ${color}`:"none",animation:isLive&&!badge.stale?"pulse 2s infinite":"none"}}/>
+        <span style={{fontWeight:600}}>{badge.label}</span>
+        <span style={{opacity:badge.stale?1:.7,fontWeight:badge.stale?700:400}}>· {badge.stale?"old data, ":""}{badge.age}</span>
       </div>
     );
   };
