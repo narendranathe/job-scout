@@ -529,3 +529,38 @@ def test_mark_stale_jobs_handles_more_companies_than_sqlite_variables(empty_db_c
     many = {f"Company {i}" for i in range(2500)} | {"Needle"}
 
     assert mark_stale_jobs(empty_db_conn, hours=96, companies=many) == 1
+
+
+def test_company_with_two_boards_counts_as_read_only_when_both_are(monkeypatch, sweep):
+    """One name can have two boards (or an API board and a browser page). If
+    either read fails, the other board's success must not stand in for it."""
+    run, conn = sweep
+    _seed(conn, "SplitCo", [1, 2], hours_old=200, missing=2)
+
+    class ByBoard:
+        def fetch(self, company):
+            if company["slug"] == "broken":
+                raise ScrapeError("HTTP 500", status=500)
+            return FetchResult([_raw_job("SplitCo", 1)], complete=True)
+
+    companies = [{"name": "SplitCo", "ats": "fake", "slug": slug, "tier": 1}
+                 for slug in ("good", "broken")]
+    monkeypatch.setattr(scrape_orchestrator, "COMPANIES", companies)
+    monkeypatch.setattr(scrape_orchestrator, "SCRAPERS", {"fake": ByBoard()})
+    monkeypatch.setattr(scrape_orchestrator, "_load_scrapers", lambda: None)
+
+    stats = run_scrape(conn, mode="fast")
+
+    assert stats["errors"] == 1
+    assert _state(conn, "SplitCo") == {"fake-SplitCo-1": (1, 0), "fake-SplitCo-2": (1, 2)}
+
+
+def test_api_board_success_does_not_cover_a_failed_playwright_page(monkeypatch, sweep):
+    run, conn = sweep
+    _seed(conn, "Dual Co", [1, 2], hours_old=200, missing=2)
+    _pw_sweep(monkeypatch, failed={"Dual Co"})
+
+    stats, _ = run({"Dual Co": FetchResult([_raw_job("Dual Co", 1)], complete=True)})
+
+    assert stats["errors"] == 1
+    assert _state(conn, "Dual Co") == {"fake-Dual Co-1": (1, 0), "fake-Dual Co-2": (1, 2)}

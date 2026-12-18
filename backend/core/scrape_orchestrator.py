@@ -175,6 +175,10 @@ def run_scrape(conn, *, mode: str = "fast", status_broker=None) -> dict:
     # the jobs of every other company are excluded from the absence penalty
     # and from stale-closing.
     scraped_companies: set[str] = set()
+    # Names with at least one failed or partial read this run. A name can have
+    # more than one source (two boards, or an API board and a browser page),
+    # so a success from one must not cover a failure of another.
+    unread_companies: set[str] = set()
 
     # The /api/scrape handler may have pre-armed the broker via try_start()
     # so its 202 response can return an already-running snapshot. In that
@@ -191,7 +195,7 @@ def run_scrape(conn, *, mode: str = "fast", status_broker=None) -> dict:
             scraper = SCRAPERS.get(company.get("ats", ""))
             if not scraper:
                 # Playwright targets are not in SCRAPERS — they run via
-                # scrape_all_playwright() below. Don't count them as errors.
+                # fetch_all_playwright() below. Don't count them as errors here.
                 if company.get("ats") != "playwright":
                     stats["errors"] += 1
                     if status_broker is not None:
@@ -268,6 +272,7 @@ def run_scrape(conn, *, mode: str = "fast", status_broker=None) -> dict:
                              company.get("tier", "?"), company["name"], co_relevant)
                 else:
                     stats["errors"] += 1
+                    unread_companies.add(company["name"])
                     log.warning("PARTIAL [T%s] %s — read %d of %s postings; "
                                 "its other jobs are left as they are",
                                 company.get("tier", "?"), company["name"],
@@ -281,6 +286,7 @@ def run_scrape(conn, *, mode: str = "fast", status_broker=None) -> dict:
             except Exception as e:
                 log.error("FAIL %s — %s", company["name"], e)
                 stats["errors"] += 1
+                unread_companies.add(company["name"])
                 if status_broker is not None:
                     status_broker.tick(company.get("name", "?"),
                                        found_delta=company_found,
@@ -294,6 +300,7 @@ def run_scrape(conn, *, mode: str = "fast", status_broker=None) -> dict:
             from scrapers.playwright_scraper import fetch_all_playwright
             sweep = fetch_all_playwright()
             scraped_companies.update(sweep.complete)
+            unread_companies.update(sweep.incomplete | sweep.failed)
             for name in sorted(sweep.incomplete | sweep.failed):
                 stats["errors"] += 1
                 log.warning("PLAYWRIGHT %s — %s; its other jobs are left as they are",
@@ -337,6 +344,7 @@ def run_scrape(conn, *, mode: str = "fast", status_broker=None) -> dict:
         # seen_external_ids and scraped_companies are complete. Both are limited
         # to companies read in full this run: a failed, partial, skipped or
         # not-yet-due company keeps all of its jobs.
+        scraped_companies -= unread_companies
         mark_stale_jobs(conn, hours=96, companies=scraped_companies)
         conn.commit()
         increment_cycles_missing(conn, seen_external_ids, scraped_companies)
