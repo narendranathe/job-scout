@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed - Dashboard works without configuration
+
+- The dashboard no longer needs any `VITE_*` variable. Sign-in is optional and turns on only when both `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` are set; the API base defaults to the page's own origin (`VITE_API_URL`, or the saved setting, points elsewhere). `RENDER_API` and the built-in Render URL are gone; `apiBase()`, `apiUrl()` and `apiAvailable()` in `frontend/src/lib/api.js` replace them. `VITE_STATIC_MODE=1` turns the API off.
+- The server settings panel is no longer a blocking first-run screen. It opens from the header Settings button and a blank URL means "this site".
+- With no data from any source the page keeps its header and shows an empty state instead of setup instructions.
+- The 30-day recency window is measured from the data's `exported_at`, so a saved data file still shows its postings.
+- No third-party requests on page load: web fonts are not downloaded (installed Playfair Display and Source Sans 3 are used when present, system fonts otherwise) and company logos are letter tiles unless `VITE_REMOTE_LOGOS=1`.
+- The Monitor tab's GitHub Actions card appears only when `VITE_REPO_URL` is set.
+- `vite.config.js`: `base` comes from `VITE_BASE` (default `/`), and `npm run dev` proxies `/api` to `VITE_DEV_API` (default `http://127.0.0.1:8000`). The Pages deploy step sets `VITE_BASE=/job-scout/`.
+- Frontend tests now run on vitest (`npm test`); the existing score-weights tests moved over unchanged.
+
 ### Added — Direct Sourcing (2026-12-17)
 
 A pipeline that pulls roles straight from employer ATS endpoints so new postings show up before aggregators list them: direct ATS APIs -> normalize -> dedupe -> knockout rules -> semantic score -> LLM rerank (top 30) -> new-PASS digest -> agent claim over MCP -> human approval. The human submits; nothing in it submits, auto-fills or posts an application. Overview: `docs/direct-sourcing.md`.
