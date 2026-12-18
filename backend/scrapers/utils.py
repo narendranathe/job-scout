@@ -4,11 +4,14 @@ Shared utilities for all ATS scrapers.
 
 import html
 import logging
+import math
 import os
+import random
 import re
 import time
 from dataclasses import dataclass, field
 from datetime import datetime, timezone, timedelta
+from email.utils import parsedate_to_datetime
 from html.parser import HTMLParser
 from typing import Callable, TypeVar
 
@@ -25,11 +28,13 @@ class ScrapeError(Exception):
     """A fetch failed. Never means "the board is empty"."""
 
     def __init__(self, message: str, *, company: str = "", ats: str = "",
-                 status: int | None = None):
+                 status: int | None = None, retry_after: float | None = None):
         super().__init__(message)
         self.company = company
         self.ats = ats
         self.status = status
+        # Seconds the server asked us to wait (Retry-After), if it said.
+        self.retry_after = retry_after
 
 
 @dataclass
@@ -50,12 +55,39 @@ def _build_user_agent() -> str:
 USER_AGENT = _build_user_agent()
 
 
+def parse_retry_after(value) -> float | None:
+    """Read a Retry-After header: whole seconds or an HTTP date.
+
+    Returns the wait in seconds, or None when the value is missing, negative,
+    not a number or not a date.
+    """
+    if value is None:
+        return None
+    text = str(value).strip()
+    if not text:
+        return None
+    try:
+        seconds = float(text)
+    except ValueError:
+        try:
+            when = parsedate_to_datetime(text)
+        except (TypeError, ValueError, IndexError):
+            return None
+        if when.tzinfo is None:
+            when = when.replace(tzinfo=timezone.utc)
+        return max((when - datetime.now(timezone.utc)).total_seconds(), 0.0)
+    if not math.isfinite(seconds) or seconds < 0:
+        return None
+    return seconds
+
+
 def http_request(method: str, url: str, *, company: str = "", ats: str = "",
                  timeout: float = 20, **kwargs) -> requests.Response:
     """Single HTTP entry point for the API scrapers.
 
     Sets the User-Agent and raises ScrapeError on a network error or a status
-    of 400 or more. The status is kept on the error.
+    of 400 or more. The status is kept on the error, and so is the Retry-After
+    wait that a 429 or 503 may carry.
     """
     headers = dict(kwargs.pop("headers", None) or {})
     headers["User-Agent"] = USER_AGENT
@@ -65,8 +97,12 @@ def http_request(method: str, url: str, *, company: str = "", ats: str = "",
         raise ScrapeError(f"{ats or 'http'} [{company}] request failed: {e}",
                           company=company, ats=ats) from e
     if resp.status_code >= 400:
+        retry_after = None
+        if resp.status_code in (429, 503):
+            retry_after = parse_retry_after((getattr(resp, "headers", None) or {}).get("Retry-After"))
         raise ScrapeError(f"{ats or 'http'} [{company}] HTTP {resp.status_code} for {url}",
-                          company=company, ats=ats, status=resp.status_code)
+                          company=company, ats=ats, status=resp.status_code,
+                          retry_after=retry_after)
     return resp
 
 
@@ -333,12 +369,24 @@ def scrape_with_retry(fn, company_name: str, max_attempts: int = 3, base_delay: 
     return []
 
 
+# Retry timing. A server that asks us to wait longer than MAX_RETRY_AFTER
+# seconds is not worth waiting for inside one sweep: the company is skipped for
+# this run (its jobs stay as they are) and tried again on the next one.
+MAX_RETRY_AFTER = 10.0
+# Random extra wait, up to this many seconds, so retries do not line up.
+JITTER_MAX = 0.5
+
+
 def fetch_with_retry(fn: Callable[[], T], company_name: str, max_attempts: int = 3,
                      base_delay: float = 2.0) -> T:
-    """Call fn() with exponential backoff, re-raising the last ScrapeError.
+    """Call fn() with backoff, re-raising the last ScrapeError.
 
     Retries network errors (status None), 429 and 5xx. Any other 4xx is raised
     at once. Errors that are not ScrapeError are not retried.
+
+    When the server sent Retry-After the wait is that value, otherwise
+    base_delay doubles each attempt. A little random jitter is added either
+    way. A Retry-After longer than MAX_RETRY_AFTER is not waited out.
     """
     for attempt in range(max_attempts):
         try:
@@ -349,8 +397,16 @@ def fetch_with_retry(fn: Callable[[], T], company_name: str, max_attempts: int =
                 log.error("x %s - fetch failed after %d attempt(s): %s",
                           company_name, attempt + 1, e)
                 raise
-            delay = base_delay * (2 ** attempt)
-            log.warning("x %s - attempt %d failed (%s), retrying in %.0fs",
+            if e.retry_after is not None:
+                if e.retry_after > MAX_RETRY_AFTER:
+                    log.error("x %s - server asked for a %.0fs wait, giving up for this run: %s",
+                              company_name, e.retry_after, e)
+                    raise
+                delay = e.retry_after
+            else:
+                delay = base_delay * (2 ** attempt)
+            delay += random.uniform(0, JITTER_MAX)
+            log.warning("x %s - attempt %d failed (%s), retrying in %.1fs",
                         company_name, attempt + 1, e, delay)
             time.sleep(delay)
     raise ScrapeError(f"{company_name}: no attempts made", company=company_name)  # max_attempts < 1
