@@ -23,6 +23,7 @@ from datetime import datetime, timezone
 
 from flask import Blueprint, jsonify, request
 
+from core.config import CORS_ALLOW_HEADERS, CORS_ALLOW_METHODS
 from core.scrape_status import broker
 from storage.db_admin import purge_inactive_jobs, vacuum_db
 
@@ -502,6 +503,6 @@ def reset_onboarding():
 @admin_bp.after_request
 def admin_cors(response):
     response.headers["Access-Control-Allow-Origin"] = "*"
-    response.headers["Access-Control-Allow-Methods"] = "GET, POST, DELETE, OPTIONS"
-    response.headers["Access-Control-Allow-Headers"] = "Content-Type, Authorization"
+    response.headers["Access-Control-Allow-Methods"] = CORS_ALLOW_METHODS
+    response.headers["Access-Control-Allow-Headers"] = CORS_ALLOW_HEADERS
     return response

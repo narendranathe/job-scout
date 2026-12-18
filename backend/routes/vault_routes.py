@@ -51,6 +51,8 @@ import threading
 
 from flask import Blueprint, jsonify, redirect, request, send_file
 
+from core.config import CORS_ALLOW_HEADERS, CORS_ALLOW_METHODS
+
 log = logging.getLogger(__name__)
 
 vault_bp = Blueprint("vault", __name__)
@@ -871,6 +873,6 @@ def vault_cors(response):
         # credentials. We must NOT add Allow-Credentials here or the
         # combination becomes browser-rejected.
         response.headers["Access-Control-Allow-Origin"] = "*"
-    response.headers["Access-Control-Allow-Methods"] = "GET, POST, DELETE, OPTIONS"
-    response.headers["Access-Control-Allow-Headers"] = "Content-Type, Authorization"
+    response.headers["Access-Control-Allow-Methods"] = CORS_ALLOW_METHODS
+    response.headers["Access-Control-Allow-Headers"] = CORS_ALLOW_HEADERS
     return response

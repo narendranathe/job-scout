@@ -47,6 +47,8 @@ from core.config import (
     FAST_INTERVAL,
     PORT,
     API_SECRET,
+    CORS_ALLOW_HEADERS,
+    CORS_ALLOW_METHODS,
     _BEARER_RE,
     check_api_secret,
 )
@@ -159,8 +161,8 @@ def add_cors(response):
     if path.startswith("/api/vault/") or path.startswith("/api/admin/"):
         return response
     response.headers["Access-Control-Allow-Origin"]  = "*"
-    response.headers["Access-Control-Allow-Methods"] = "GET, POST, DELETE, OPTIONS"
-    response.headers["Access-Control-Allow-Headers"] = "Content-Type, Authorization"
+    response.headers["Access-Control-Allow-Methods"] = CORS_ALLOW_METHODS
+    response.headers["Access-Control-Allow-Headers"] = CORS_ALLOW_HEADERS
     return response
 
 

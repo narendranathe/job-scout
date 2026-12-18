@@ -27,6 +27,12 @@ PORT = int(os.environ.get("PORT", "10000"))
 # silently invalidate every auth attempt with a mysterious 401.
 API_SECRET = os.environ.get("API_SECRET", "").strip()
 
+# CORS values shared by the app-level hook in server.py and by the vault and
+# admin blueprints, which set their own. PATCH is used by the application
+# tracker; X-CSRF-Token is sent with cookie-authenticated writes.
+CORS_ALLOW_METHODS = "GET, POST, PATCH, DELETE, OPTIONS"
+CORS_ALLOW_HEADERS = "Content-Type, Authorization, X-CSRF-Token"
+
 # RFC 7235: auth scheme is case-insensitive ("Bearer" / "bearer" / "BEARER"
 # all valid). Pre-compiled so the per-request hot path is one regex match.
 _BEARER_RE = re.compile(r"^Bearer\s+(\S+)\s*$", re.IGNORECASE)
