@@ -115,3 +115,137 @@ def test_delete_shows_with_status_filter(client):
     assert resp.status_code == 200
     apps = resp.get_json()["applications"]
     assert any(a["external_id"] == "gh-test-1" for a in apps)
+
+
+# ---------------------------------------------------------------------------
+# Editing an existing row through POST /api/applications
+#
+# The dashboard sends the whole entry back on every edit, so every notes or
+# status change on a saved job goes through the update branch of the POST
+# route. These tests use their own database so rows from other tests cannot
+# leak in.
+# ---------------------------------------------------------------------------
+
+@pytest.fixture
+def post_client(tmp_path, monkeypatch):
+    db_path = str(tmp_path / "post-edit.db")
+    from storage.db import init_db
+    init_db(db_path)
+    import server
+    routes_mod = sys.modules["routes.application_routes"]
+    monkeypatch.setattr(routes_mod._config, "DB_PATH", db_path)
+    server.app.config["TESTING"] = True
+    with server.app.test_client() as c:
+        yield c, db_path
+
+
+def _row(db_path, ext_id="edit-1"):
+    from storage.db import get_conn
+    conn = get_conn(db_path)
+    try:
+        return dict(conn.execute(
+            "SELECT * FROM applications WHERE external_id = ?", (ext_id,)
+        ).fetchone())
+    finally:
+        conn.close()
+
+
+def _create(c, **extra):
+    body = {
+        "external_id": "edit-1", "title": "Data Engineer", "company": "Acme",
+        "url": "https://example.com/1", "status": "saved",
+    }
+    body.update(extra)
+    resp = c.post("/api/applications", json=body)
+    assert resp.status_code == 200
+    return resp
+
+
+def test_post_notes_on_existing_row_returns_200_and_stores_notes(post_client):
+    c, db_path = post_client
+    _create(c)
+    resp = c.post("/api/applications", json={
+        "external_id": "edit-1", "status": "saved", "notes": "call on Friday",
+    })
+    assert resp.status_code == 200
+    assert resp.get_json()["status"] == "updated"
+    row = _row(db_path)
+    assert row["notes"] == "call on Friday"
+    assert row["status"] == "saved"
+
+
+def test_post_status_interview_after_notes_keeps_notes(post_client):
+    c, db_path = post_client
+    _create(c)
+    assert c.post("/api/applications", json={
+        "external_id": "edit-1", "notes": "recruiter replied",
+    }).status_code == 200
+    resp = c.post("/api/applications", json={
+        "external_id": "edit-1", "status": "interview",
+    })
+    assert resp.status_code == 200
+    row = _row(db_path)
+    assert row["status"] == "interview"
+    assert row["notes"] == "recruiter replied"
+    assert row["applied_at"] is None
+
+
+def test_post_without_status_keeps_existing_status(post_client):
+    c, db_path = post_client
+    _create(c, status="applied")
+    resp = c.post("/api/applications", json={
+        "external_id": "edit-1", "notes": "sent a follow up",
+    })
+    assert resp.status_code == 200
+    row = _row(db_path)
+    assert row["status"] == "applied"
+    assert row["notes"] == "sent a follow up"
+
+
+def test_applied_at_is_set_when_status_first_becomes_applied(post_client):
+    c, db_path = post_client
+    _create(c)
+    assert _row(db_path)["applied_at"] is None
+    resp = c.post("/api/applications", json={
+        "external_id": "edit-1", "status": "applied",
+    })
+    assert resp.status_code == 200
+    assert _row(db_path)["applied_at"] is not None
+
+
+def test_applied_at_is_kept_on_later_edits(post_client):
+    c, db_path = post_client
+    _create(c)
+    c.post("/api/applications", json={"external_id": "edit-1", "status": "applied"})
+    first = _row(db_path)["applied_at"]
+    assert first
+
+    # Posting "applied" again, adding notes, or moving on must not move it.
+    c.post("/api/applications", json={
+        "external_id": "edit-1", "status": "applied", "notes": "n1",
+    })
+    assert _row(db_path)["applied_at"] == first
+    c.post("/api/applications", json={"external_id": "edit-1", "status": "interview"})
+    assert _row(db_path)["applied_at"] == first
+    c.post("/api/applications", json={"external_id": "edit-1", "status": "offer"})
+    row = _row(db_path)
+    assert row["applied_at"] == first
+    assert row["status"] == "offer"
+
+
+def test_new_row_posted_as_applied_gets_applied_at(post_client):
+    c, db_path = post_client
+    _create(c, status="applied")
+    assert _row(db_path)["applied_at"] is not None
+
+
+def test_existing_applied_row_without_applied_at_gets_one(post_client):
+    c, db_path = post_client
+    _create(c, status="applied")
+    from storage.db import get_conn
+    conn = get_conn(db_path)
+    conn.execute("UPDATE applications SET applied_at = NULL WHERE external_id = 'edit-1'")
+    conn.commit()
+    conn.close()
+    c.post("/api/applications", json={"external_id": "edit-1", "status": "applied"})
+    assert _row(db_path)["applied_at"] is not None
