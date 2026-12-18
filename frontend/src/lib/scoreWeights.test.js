@@ -86,3 +86,14 @@ test("estimateScoreBreakdown still returns the 8 rows with the same shape", () =
   assert.deepEqual(Object.keys(rows[0]), ["label", "maxPct", "estPct", "driver"]);
   assert.equal(rows[0].label, "Core skills");
 });
+
+test("the Company Tier slider moves platinum jobs up and down against others", () => {
+  const plat = { title: "Data Engineer", location: "Berlin", tier: "platinum", matched_skills: [], relevance_score: 0.5 };
+  const other = { title: "Data Engineer", location: "Berlin", tier: "tier2", matched_skills: [], relevance_score: 0.5 };
+  const up = { ...DEFAULT_SCORE_WEIGHTS, company_tier: 60 };
+  const down = { ...DEFAULT_SCORE_WEIGHTS, company_tier: 0 };
+  assert.ok(applyScoreWeights(plat, 0.5, up) > applyScoreWeights(other, 0.5, up));
+  assert.ok(applyScoreWeights(plat, 0.5, down) < applyScoreWeights(other, 0.5, down));
+  // Non-platinum jobs have no tier component, so only the shares of the other groups move them.
+  assert.equal(estimateScoreComponents(other).platEst, 0);
+});
