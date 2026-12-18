@@ -354,6 +354,9 @@ def scrape_with_retry(fn, company_name: str, max_attempts: int = 3, base_delay: 
     """
     Call fn() up to max_attempts times with exponential backoff.
     Returns [] and logs error if all attempts fail — never raises.
+
+    The empty list it returns after a failure looks like an empty board, so
+    the scrape orchestrator uses fetch_with_retry() instead.
     """
     for attempt in range(max_attempts):
         try:

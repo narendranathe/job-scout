@@ -15,6 +15,13 @@ inference, and Playwright targets. Live progress is reported through the
 optional status broker (start/tick/finish); CLI callers pass None and
 get the same scrape work with zero broker overhead.
 
+A failed fetch is not an empty board. A company counts as read only when its
+scraper returned the whole board (FetchResult.complete). When the fetch raised
+or came back partial, the run records an error, stores any jobs it did see,
+and leaves that company's other jobs alone: no absence counting and no
+stale-closing, so a rate-limited or down career API cannot quietly close real
+postings.
+
 Connection lifecycle: the caller owns `conn` (open + close). SQLite
 connections are not thread-safe, so server.py creates the connection
 *inside* the background thread that calls this function.
@@ -34,7 +41,7 @@ from storage.db import (
     increment_cycles_missing,
     start_run, finish_run,
 )
-from scrapers.utils import scrape_with_retry, parse_salary
+from scrapers.utils import FetchResult, fetch_with_retry, parse_salary
 
 log = logging.getLogger(__name__)
 
@@ -103,6 +110,15 @@ def _load_resume_text(conn) -> str | None:
         return None
 
 
+def _fetch_company(scraper, company: dict) -> FetchResult:
+    """Read one board. Scrapers expose fetch(); an older module that only has
+    scrape() is trusted to have returned the whole board."""
+    fetch = getattr(scraper, "fetch", None)
+    if fetch is not None:
+        return fetch(company)
+    return FetchResult(list(scraper.scrape(company)))
+
+
 def _maybe_alert(job: dict) -> None:
     """Fire dream-job alert; swallow errors so scraping continues."""
     try:
@@ -128,7 +144,8 @@ def run_scrape(conn, *, mode: str = "fast", status_broker=None) -> dict:
 
     Returns:
         Stats dict: {companies, found, new, updated, errors, skipped,
-                     relevant, cycle}.
+                     relevant, cycle}. ``errors`` counts companies whose
+                     fetch failed or was only partial.
     """
     _load_scrapers()
     delay = float(os.environ.get("SCRAPE_DELAY", "0.3"))
@@ -152,9 +169,11 @@ def run_scrape(conn, *, mode: str = "fast", status_broker=None) -> dict:
     # a still-listed job that dipped below threshold shouldn't be marked
     # missing.
     seen_external_ids: set[str] = set()
-    # Companies whose scrapers actually ran. Tier 2/3 only run every Nth
-    # cycle (see config.companies.get_batch), so jobs from other companies
-    # must be excluded from the absence penalty.
+    # Companies whose board was read IN FULL this run. Tier 2/3 only run every
+    # Nth cycle (see config.companies.get_batch), and a company whose fetch
+    # failed or came back partial has told us nothing about its postings, so
+    # the jobs of every other company are excluded from the absence penalty
+    # and from stale-closing.
     scraped_companies: set[str] = set()
 
     # The /api/scrape handler may have pre-armed the broker via try_start()
@@ -180,17 +199,18 @@ def run_scrape(conn, *, mode: str = "fast", status_broker=None) -> dict:
                 continue
 
             stats["companies"] += 1
-            scraped_companies.add(company["name"])
             co_relevant = 0
             company_found = 0
             company_new = 0
 
             try:
-                jobs_from_co = scrape_with_retry(
-                    lambda: list(scraper.scrape(company)),
+                # Raises ScrapeError when the fetch fails; that lands in the
+                # handler below and the company is never marked as read.
+                fetched = fetch_with_retry(
+                    lambda: _fetch_company(scraper, company),
                     company["name"],
                 )
-                for raw_job in jobs_from_co:
+                for raw_job in fetched.jobs:
                     stats["found"] += 1
                     company_found += 1
                     ext_id = raw_job.get("external_id")
@@ -242,12 +262,21 @@ def run_scrape(conn, *, mode: str = "fast", status_broker=None) -> dict:
                     co_relevant += 1
 
                 conn.commit()
-                log.info("OK [T%s] %s — %d relevant",
-                         company.get("tier", "?"), company["name"], co_relevant)
+                if fetched.complete:
+                    scraped_companies.add(company["name"])
+                    log.info("OK [T%s] %s — %d relevant",
+                             company.get("tier", "?"), company["name"], co_relevant)
+                else:
+                    stats["errors"] += 1
+                    log.warning("PARTIAL [T%s] %s — read %d of %s postings; "
+                                "its other jobs are left as they are",
+                                company.get("tier", "?"), company["name"],
+                                len(fetched.jobs), fetched.total_reported or "?")
                 if status_broker is not None:
                     status_broker.tick(company["name"],
                                        found_delta=company_found,
-                                       new_delta=company_new)
+                                       new_delta=company_new,
+                                       error_delta=0 if fetched.complete else 1)
                 time.sleep(delay)
             except Exception as e:
                 log.error("FAIL %s — %s", company["name"], e)
@@ -258,20 +287,20 @@ def run_scrape(conn, *, mode: str = "fast", status_broker=None) -> dict:
                                        new_delta=company_new,
                                        error_delta=1)
 
-        mark_stale_jobs(conn, hours=96)
-        conn.commit()
-
-        # Playwright scrapers (quant/HFT firms with custom portals)
-        playwright_ran = False
+        # Playwright scrapers (quant/HFT firms with custom portals). They hold
+        # the same rule as the API scrapers: only a board read in full counts
+        # as seen, so a page that failed to render cannot close its jobs.
         try:
-            from scrapers.playwright_scraper import scrape_all_playwright, PLAYWRIGHT_TARGETS
-            pw_jobs = scrape_all_playwright()
-            playwright_ran = True
-            # Playwright targets aren't gated by tier rotation — they all run
-            # when playwright is available, so include their company names in
-            # the absence-eligibility set even if pw_jobs is empty.
-            for t in PLAYWRIGHT_TARGETS:
-                scraped_companies.add(t.get("name", ""))
+            from scrapers.playwright_scraper import fetch_all_playwright
+            sweep = fetch_all_playwright()
+            scraped_companies.update(sweep.complete)
+            for name in sorted(sweep.incomplete | sweep.failed):
+                stats["errors"] += 1
+                log.warning("PLAYWRIGHT %s — %s; its other jobs are left as they are",
+                            name, "partial read" if name in sweep.incomplete else "failed")
+                if status_broker is not None:
+                    status_broker.tick(name, error_delta=1)
+            pw_jobs = sweep.jobs
             for raw_job in pw_jobs:
                 ext_id = raw_job.get("external_id")
                 if ext_id:
@@ -304,17 +333,12 @@ def run_scrape(conn, *, mode: str = "fast", status_broker=None) -> dict:
         except Exception as e:
             log.warning("Playwright scrape skipped (playwright may not be installed): %s", e)
 
-        # Cycle-absence inference runs AFTER all scrapers so
-        # seen_external_ids is complete. If playwright didn't run, exclude
-        # its targets so we don't penalise jobs the scraper couldn't have
-        # observed this cycle.
-        if not playwright_ran:
-            try:
-                from scrapers.playwright_scraper import PLAYWRIGHT_TARGETS
-                for t in PLAYWRIGHT_TARGETS:
-                    scraped_companies.discard(t.get("name", ""))
-            except ImportError:
-                pass
+        # Stale-closing and cycle-absence inference run AFTER all scrapers so
+        # seen_external_ids and scraped_companies are complete. Both are limited
+        # to companies read in full this run: a failed, partial, skipped or
+        # not-yet-due company keeps all of its jobs.
+        mark_stale_jobs(conn, hours=96, companies=scraped_companies)
+        conn.commit()
         increment_cycles_missing(conn, seen_external_ids, scraped_companies)
         conn.commit()
 

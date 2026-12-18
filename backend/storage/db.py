@@ -7,6 +7,7 @@ import json
 import sqlite3
 import logging
 import os
+from collections.abc import Iterable
 from datetime import datetime, timezone
 
 log = logging.getLogger(__name__)
@@ -206,19 +207,44 @@ def upsert_job(conn: sqlite3.Connection, job: dict) -> str:
         return "updated"
 
 
-def mark_stale_jobs(conn: sqlite3.Connection, hours: int = 72):
+def mark_stale_jobs(conn: sqlite3.Connection, hours: int = 72,
+                    companies: Iterable[str] | None = None) -> int:
     """Mark jobs not seen in the last N hours as inactive (likely taken down).
 
     This is the time-based fallback; for cycle-driven scrapes prefer
-    increment_cycles_missing() which understands "missed N scrapes in a row"."""
+    increment_cycles_missing() which understands "missed N scrapes in a row".
+
+    ``companies`` limits the sweep to jobs of those company names. Scrape runs
+    pass the companies whose board was read in full this run: a company whose
+    fetch failed (or was partial, or was not due this cycle) has told us
+    nothing about its postings, so its jobs must not age out. None means every
+    company; an empty collection means none. Returns the number of jobs closed
+    (the caller owns the commit).
+    """
     from datetime import timedelta
     cutoff = (datetime.now(timezone.utc) - timedelta(hours=hours)).isoformat()
-    result = conn.execute(
-        "UPDATE jobs SET is_active = 0 WHERE last_seen_at < ? AND is_active = 1",
-        (cutoff,)
-    )
-    if result.rowcount > 0:
-        log.info("Marked %d stale jobs as inactive", result.rowcount)
+
+    if companies is None:
+        closed = conn.execute(
+            "UPDATE jobs SET is_active = 0 WHERE last_seen_at < ? AND is_active = 1",
+            (cutoff,),
+        ).rowcount
+    else:
+        names = sorted(set(companies))
+        closed = 0
+        # Stay under SQLite's limit on bound variables.
+        for i in range(0, len(names), 500):
+            batch = names[i:i + 500]
+            marks = ",".join("?" * len(batch))
+            closed += conn.execute(
+                "UPDATE jobs SET is_active = 0 "
+                f"WHERE last_seen_at < ? AND is_active = 1 AND company IN ({marks})",
+                [cutoff, *batch],
+            ).rowcount
+
+    if closed > 0:
+        log.info("Marked %d stale jobs as inactive", closed)
+    return closed
 
 
 def increment_cycles_missing(
