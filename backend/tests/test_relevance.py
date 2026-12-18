@@ -1,5 +1,25 @@
 import sys, os
+
+import pytest
+
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+
+
+@pytest.fixture
+def set_profile(monkeypatch):
+    """Set PROFILE values for one test; they are restored afterwards.
+
+    The shipped defaults are a neutral template, so tests that depend on a
+    location or the sponsorship flag set what they need here. Call it before
+    constructing a RelevanceEngine, which reads PROFILE once.
+    """
+    from config.profile import PROFILE
+
+    def _set(**values):
+        for key, value in values.items():
+            monkeypatch.setitem(PROFILE, key, value)
+
+    return _set
 
 
 def test_platinum_boost_applied():
@@ -71,10 +91,11 @@ def test_salary_tier_boost_in_score():
     assert round(score_low_sal - score_no_sal, 4) == round(SALARY_WEIGHT * 0.25, 4)
 
 
-def test_sponsorship_weight_rebalance():
+def test_sponsorship_weight_rebalance(set_profile):
     """Issue #11: sponsorship weight bumped 0.05 → 0.08, symmetric."""
     from core.relevance import RelevanceEngine, SPONSORSHIP_WEIGHT
     assert SPONSORSHIP_WEIGHT == 0.08
+    set_profile(needs_sponsorship=True, preferred_locations=["remote", "dallas"])
     engine = RelevanceEngine()
     base = {
         "title": "Data Engineer",
@@ -91,6 +112,46 @@ def test_sponsorship_weight_rebalance():
     assert round(score_pos - score_base, 4) == round(SPONSORSHIP_WEIGHT, 4)
     # Penalty is symmetric (caps at 0 once score floor is reached, but here we're well above)
     assert round(score_base - score_neg, 4) == round(SPONSORSHIP_WEIGHT, 4)
+
+
+def test_sponsorship_signal_is_off_by_default():
+    """The shipped template does not assume the user needs sponsorship."""
+    from core.relevance import RelevanceEngine
+    base = {
+        "title": "Data Engineer",
+        "description": "Python Spark Kafka",
+        "location": "Remote",
+        "is_remote": True,
+        "tier": "tier1",
+    }
+    engine = RelevanceEngine()
+    score_base, _ = engine.score(base)
+    score_pos, _ = engine.score({**base, "description": base["description"] + " H1B visa sponsor"})
+    score_neg, _ = engine.score({**base, "description": base["description"] + " We do not sponsor visas; US citizen only."})
+    assert score_pos == score_base == score_neg
+
+
+def test_location_preference_comes_from_profile(set_profile):
+    """A non-remote job only earns the location weight in a preferred place."""
+    from core.relevance import RelevanceEngine, LOCATION_WEIGHT
+    job = {
+        "title": "Data Engineer",
+        "description": "Python Spark Kafka",
+        "location": "Denver, CO",
+        "is_remote": False,
+        "tier": "tier1",
+    }
+    set_profile(preferred_locations=["Remote"])
+    default_score, _ = RelevanceEngine().score(job)
+    set_profile(preferred_locations=["Remote", "Denver"])
+    preferred_score, _ = RelevanceEngine().score(job)
+    assert round(preferred_score - default_score, 4) == round(LOCATION_WEIGHT, 4)
+
+    # Remote jobs always match, whatever the profile lists.
+    set_profile(preferred_locations=["Remote"])
+    remote_job = {**job, "location": "Anywhere", "is_remote": True}
+    remote_score, _ = RelevanceEngine().score(remote_job)
+    assert round(remote_score - default_score, 4) == round(LOCATION_WEIGHT, 4)
 
 
 def test_tfidf_booster_dormant_without_resume():
