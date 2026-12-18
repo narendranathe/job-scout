@@ -13,7 +13,7 @@ import logging
 import re
 from typing import Generator
 
-from scrapers.utils import parse_posted_date
+from scrapers.utils import USER_AGENT, FetchResult, ScrapeError, parse_posted_date
 
 log = logging.getLogger(__name__)
 
@@ -244,22 +244,6 @@ PLAYWRIGHT_TARGETS = [
 ]
 
 # ---------------------------------------------------------------------------
-# Relevance pre-filter (same spirit as greenhouse.py EXCLUDE_TITLE_KEYWORDS)
-# ---------------------------------------------------------------------------
-
-RELEVANT_PATTERNS = re.compile(
-    r"(data\s+engineer|ml\s+engineer|machine\s+learning|quantitative|"
-    r"quant\s+researcher|quant\s+developer|quant\s+analyst|quant\s+strat|"
-    r"platform\s+engineer|data\s+scientist|data\s+platform|data\s+infra|"
-    r"software\s+engineer|sre|reliability|devops|"
-    r"data\s+analyst|analytics\s+engineer|research\s+engineer|applied\s+scientist|"
-    r"systematic\s+researcher|trading\s+engineer|low\s+latency|"
-    r"financial\s+engineer|risk\s+engineer|execution\s+engineer|"
-    r"portfolio\s+analyst|algorithmic\s+trader|electronic\s+trading|strats)",
-    re.IGNORECASE,
-)
-
-# ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
 
@@ -282,84 +266,107 @@ def _make_external_id(company_name: str, title: str, url: str) -> str:
 # ---------------------------------------------------------------------------
 
 
-def scrape_playwright_company(target: dict) -> list[dict]:
+def fetch_playwright_company(target: dict) -> FetchResult:
     """Scrape one company's career page using Playwright.
 
-    Returns a list of raw job dicts (not yet scored).
-    Raises ImportError if playwright is not installed.
+    Raises ScrapeError when the browser cannot start or the page fails to
+    load. Returns complete=False when no postings were extracted: an empty
+    result from a rendered page is more likely a render failure than an
+    empty board. Raises ImportError if playwright is not installed.
     """
     from playwright.sync_api import sync_playwright  # noqa: PLC0415
 
+    name = target["name"]
     jobs: list[dict] = []
 
-    with sync_playwright() as pw:
-        browser = pw.chromium.launch(headless=True)
-        page = browser.new_page()
+    try:
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch(headless=True)
+            try:
+                context = browser.new_context(user_agent=USER_AGENT)
+                page = context.new_page()
+                page.goto(target["url"], timeout=30_000, wait_until="networkidle")
+                page.wait_for_timeout(2_000)  # let JS finish rendering
+
+                containers = page.query_selector_all(target["job_container"])
+                if not containers:
+                    log.warning("[%s] No job containers found with selector: %s",
+                                name, target["job_container"])
+
+                for container in containers:
+                    job = _extract_job(container, target)
+                    if job:
+                        jobs.append(job)
+            finally:
+                browser.close()
+    except ScrapeError:
+        raise
+    except Exception as exc:
+        raise ScrapeError(f"Playwright [{name}] failed: {exc}",
+                          company=name, ats="playwright") from exc
+
+    log.info("[%s] scraped %d jobs", name, len(jobs))
+    return FetchResult(jobs, complete=bool(jobs))
+
+
+def _extract_job(container, target: dict) -> dict | None:
+    """Build one job dict from a listing element; None if it has no title."""
+    try:
+        title_el = container.query_selector(target["title_selector"])
+        title = (title_el.inner_text().strip() if title_el else "").strip()
+        if not title:
+            return None
+
+        link_el = container.query_selector(target["link_selector"])
+        href = ""
+        if link_el:
+            href = link_el.get_attribute("href") or ""
+            if href.startswith("/"):
+                from urllib.parse import urlparse  # noqa: PLC0415
+                parsed = urlparse(target["url"])
+                href = f"{parsed.scheme}://{parsed.netloc}{href}"
+
+        job_url = href or target["url"]
+
+        # Try to lift a posted date from the card's visible text. Custom
+        # portals rarely surface a structured field, but many render
+        # "N days ago" or "2026-04-12" next to the title.
         try:
-            page.goto(target["url"], timeout=30_000, wait_until="networkidle")
-            page.wait_for_timeout(2_000)  # let JS finish rendering
+            card_text = container.inner_text() or ""
+        except Exception:
+            card_text = ""
 
-            containers = page.query_selector_all(target["job_container"])
-            if not containers:
-                log.warning("[%s] No job containers found with selector: %s",
-                            target["name"], target["job_container"])
+        return {
+            "external_id": _make_external_id(target["name"], title, job_url),
+            "title": title,
+            "company": target["name"],
+            "location": "",
+            "department": "",
+            "description": title,  # full description requires a second page load
+            "url": job_url,
+            "ats": target["ats"],
+            "tier": target["tier"],
+            "is_remote": 0,
+            "posted_at": parse_posted_date(card_text),
+            "ats_published_at": None,
+            "salary_min": 0,
+            "salary_max": 0,
+        }
+    except Exception as exc:
+        log.warning("[%s] listing parse error: %s", target.get("name", "?"), exc)
+        return None
 
-            for container in containers:
-                # Extract title
-                title_el = container.query_selector(target["title_selector"])
-                title = (title_el.inner_text().strip() if title_el else "").strip()
-                if not title:
-                    continue
 
-                # Pre-filter by relevance before constructing full record
-                if not RELEVANT_PATTERNS.search(title):
-                    continue
+def scrape_playwright_company(target: dict) -> list[dict]:
+    """Scrape one company's career page; a failed page yields an empty list.
 
-                # Extract URL
-                link_el = container.query_selector(target["link_selector"])
-                href = ""
-                if link_el:
-                    href = link_el.get_attribute("href") or ""
-                    if href.startswith("/"):
-                        from urllib.parse import urlparse  # noqa: PLC0415
-                        parsed = urlparse(target["url"])
-                        href = f"{parsed.scheme}://{parsed.netloc}{href}"
-
-                job_url = href or target["url"]
-                ext_id = _make_external_id(target["name"], title, job_url)
-
-                # Try to lift a posted date from the card's visible text.
-                # Custom portals rarely surface a structured field, but many
-                # render "N days ago" or "2026-04-12" next to the title.
-                try:
-                    card_text = container.inner_text() or ""
-                except Exception:
-                    card_text = ""
-                posted_at = parse_posted_date(card_text)
-
-                jobs.append({
-                    "external_id": ext_id,
-                    "title": title,
-                    "company": target["name"],
-                    "location": "Remote / On-site",
-                    "department": "",
-                    "description": title,  # full description requires a second page load
-                    "url": job_url,
-                    "ats": target["ats"],
-                    "tier": target["tier"],
-                    "is_remote": 0,
-                    "posted_at": posted_at,
-                    "salary_min": 0,
-                    "salary_max": 0,
-                })
-
-        except Exception as exc:
-            log.error("[%s] Playwright error: %s", target["name"], exc)
-        finally:
-            browser.close()
-
-    log.info("[%s] scraped %d relevant jobs", target["name"], len(jobs))
-    return jobs
+    Raises ImportError if playwright is not installed.
+    """
+    try:
+        return fetch_playwright_company(target).jobs
+    except ScrapeError as exc:
+        log.error("[%s] Playwright error: %s", target["name"], exc)
+        return []
 
 
 def scrape_all_playwright(targets: list[dict] | None = None) -> list[dict]:

@@ -2,12 +2,81 @@
 Shared utilities for all ATS scrapers.
 """
 
+import html
+import logging
+import os
 import re
 import time
-import logging
+from dataclasses import dataclass, field
 from datetime import datetime, timezone, timedelta
+from html.parser import HTMLParser
+from typing import Callable, TypeVar
+
+import requests
+
+import version
 
 log = logging.getLogger(__name__)
+
+T = TypeVar("T")
+
+
+class ScrapeError(Exception):
+    """A fetch failed. Never means "the board is empty"."""
+
+    def __init__(self, message: str, *, company: str = "", ats: str = "",
+                 status: int | None = None):
+        super().__init__(message)
+        self.company = company
+        self.ats = ats
+        self.status = status
+
+
+@dataclass
+class FetchResult:
+    jobs: list[dict] = field(default_factory=list)
+    # False when the scraper knows it did not read the whole board.
+    complete: bool = True
+    total_reported: int | None = None
+
+
+def _build_user_agent() -> str:
+    override = os.environ.get("JOBSCOUT_USER_AGENT")
+    if override:
+        return override
+    return f"JobScout/{version.VERSION} (+https://github.com/narendranathe/job-scout)"
+
+
+USER_AGENT = _build_user_agent()
+
+
+def http_request(method: str, url: str, *, company: str = "", ats: str = "",
+                 timeout: float = 20, **kwargs) -> requests.Response:
+    """Single HTTP entry point for the API scrapers.
+
+    Sets the User-Agent and raises ScrapeError on a network error or a status
+    of 400 or more. The status is kept on the error.
+    """
+    headers = dict(kwargs.pop("headers", None) or {})
+    headers["User-Agent"] = USER_AGENT
+    try:
+        resp = requests.request(method, url, headers=headers, timeout=timeout, **kwargs)
+    except requests.RequestException as e:
+        raise ScrapeError(f"{ats or 'http'} [{company}] request failed: {e}",
+                          company=company, ats=ats) from e
+    if resp.status_code >= 400:
+        raise ScrapeError(f"{ats or 'http'} [{company}] HTTP {resp.status_code} for {url}",
+                          company=company, ats=ats, status=resp.status_code)
+    return resp
+
+
+def response_json(resp, *, company: str = "", ats: str = ""):
+    """Decode a JSON body; a body that is not JSON is a failed fetch."""
+    try:
+        return resp.json()
+    except ValueError as e:
+        raise ScrapeError(f"{ats} [{company}] response was not JSON: {e}",
+                          company=company, ats=ats, status=getattr(resp, "status_code", None)) from e
 
 # Date-extraction patterns. Ordered by specificity so an absolute date
 # in the same blob beats a relative offset (e.g. "Posted 2025-04-15 · 99 days ago").
@@ -90,12 +159,71 @@ def is_remote(location: str, title: str, description: str) -> bool:
     return any(kw in combined for kw in REMOTE_KEYWORDS)
 
 
-def strip_html(html: str) -> str:
-    """Remove HTML tags and decode common entities."""
-    text = re.sub(r"<[^>]+>", " ", html)
-    text = re.sub(r"&[a-zA-Z]+;|&#\d+;", " ", text)
-    text = re.sub(r"\s+", " ", text)
-    return text.strip()
+_BLOCK_TAGS = {"p", "div", "br", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "tr", "section"}
+_SKIP_TAGS = {"script", "style"}
+_EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
+
+
+class _TextExtractor(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.parts: list[str] = []
+        self._skip = 0
+
+    def handle_starttag(self, tag, attrs):
+        if tag in _SKIP_TAGS:
+            self._skip += 1
+        elif tag == "li":
+            self.parts.append("\n- ")
+        elif tag in _BLOCK_TAGS:
+            self.parts.append("\n")
+
+    def handle_startendtag(self, tag, attrs):
+        if tag in _SKIP_TAGS:
+            return
+        self.handle_starttag(tag, attrs)
+
+    def handle_endtag(self, tag):
+        if tag in _SKIP_TAGS:
+            self._skip = max(0, self._skip - 1)
+        elif tag in _BLOCK_TAGS:  # li ends without a break; the next li starts one
+            self.parts.append("\n")
+
+    def handle_data(self, data):
+        if not self._skip:
+            self.parts.append(data)
+
+
+def html_to_text(raw: str | None, cap: int | None = 8000) -> str:
+    """Turn (possibly escaped) HTML into readable plain text.
+
+    Unescapes until stable (Greenhouse sends escaped HTML), strips tags while
+    keeping paragraph and list structure, redacts email addresses and
+    truncates to ``cap`` characters (``None`` means no cap).
+    """
+    if not raw:
+        return ""
+    text = raw
+    for _ in range(3):
+        unescaped = html.unescape(text)
+        if unescaped == text:
+            break
+        text = unescaped
+    parser = _TextExtractor()
+    # Whatever "&" is left after unescaping is literal; hide it from the parser.
+    parser.feed(text.replace("&", "&amp;"))
+    parser.close()
+    text = "".join(parser.parts).replace("\xa0", " ")
+    text = re.sub(r"[ \t]+", " ", text)
+    text = re.sub(r" ?\n ?", "\n", text)
+    text = re.sub(r"\n{3,}", "\n\n", text).strip()
+    text = _EMAIL_RE.sub("[email]", text)
+    if cap is not None:
+        text = text[:cap]
+    return text
+
+
+strip_html = html_to_text  # backwards-compatible alias
 
 
 # Range separator: hyphen, en-dash, em-dash, or "to"
@@ -203,3 +331,26 @@ def scrape_with_retry(fn, company_name: str, max_attempts: int = 3, base_delay: 
                         company_name, attempt + 1, e, delay)
             time.sleep(delay)
     return []
+
+
+def fetch_with_retry(fn: Callable[[], T], company_name: str, max_attempts: int = 3,
+                     base_delay: float = 2.0) -> T:
+    """Call fn() with exponential backoff, re-raising the last ScrapeError.
+
+    Retries network errors (status None), 429 and 5xx. Any other 4xx is raised
+    at once. Errors that are not ScrapeError are not retried.
+    """
+    for attempt in range(max_attempts):
+        try:
+            return fn()
+        except ScrapeError as e:
+            retryable = e.status is None or e.status == 429 or e.status >= 500
+            if not retryable or attempt == max_attempts - 1:
+                log.error("x %s - fetch failed after %d attempt(s): %s",
+                          company_name, attempt + 1, e)
+                raise
+            delay = base_delay * (2 ** attempt)
+            log.warning("x %s - attempt %d failed (%s), retrying in %.0fs",
+                        company_name, attempt + 1, e, delay)
+            time.sleep(delay)
+    raise ScrapeError(f"{company_name}: no attempts made", company=company_name)  # max_attempts < 1
