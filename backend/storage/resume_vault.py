@@ -853,7 +853,11 @@ def _tokenize(text: str) -> list[str]:
         "using", "used", "use", "including", "across", "per",
     }
     words = re.findall(r"[a-z][a-z0-9+#.-]{1,30}", text.lower())
-    return [w for w in words if w not in STOP]
+    # A sentence-final word comes out of the regex as "aws." and a dangling
+    # dash as "spark-". Trim them so the word matches its plain form. Inner
+    # dots and dashes ("node.js", "scikit-learn") stay.
+    tokens = (w.rstrip(".-") for w in words)
+    return [w for w in tokens if len(w) >= 2 and w not in STOP]
 
 
 def _build_tfidf(docs: list[list[str]]) -> list[dict[str, float]]:
@@ -1001,6 +1005,23 @@ def compare_resumes(
     }
 
 
+# Weights for the single resume-vs-job fit number shown in the dashboard.
+SKILL_WEIGHT = 0.6
+TFIDF_WEIGHT = 0.4
+
+
+def combined_fit_score(skill_fraction: float, tfidf_similarity: float) -> float:
+    """Combine skill match (0..1) and TF-IDF similarity (0..1) into one 0..1 score.
+
+    60% skill match + 40% TF-IDF. Every place that reports a fit score calls
+    this, so the per-card chip and the best-match ranking cannot drift apart.
+    TF-IDF similarity between a resume and a job post is low in practice
+    (about 0.02 to 0.27), so the combined score rarely goes above 0.7.
+    """
+    score = SKILL_WEIGHT * skill_fraction + TFIDF_WEIGHT * tfidf_similarity
+    return round(min(1.0, max(0.0, score)), 4)
+
+
 def compare_resume_to_job(
     version_key: str,
     job_description: str,
@@ -1049,8 +1070,11 @@ def compare_resume_to_job(
     resume_terms = set(tokens_resume)
     keyword_gaps = sorted(job_terms - resume_terms)[:30]
 
+    skill_fraction = len(matched) / max(len(job_skills), 1)
+    combined = combined_fit_score(skill_fraction, sim)
+
     # Fit interpretation
-    match_pct = round(len(matched) / max(len(job_skills), 1) * 100)
+    match_pct = round(skill_fraction * 100)
     if match_pct >= 80:
         fit = f"Strong fit ({match_pct}% skill match)"
     elif match_pct >= 60:
@@ -1061,6 +1085,7 @@ def compare_resume_to_job(
         fit = f"Weak fit ({match_pct}% skill match) — consider different version"
 
     return {
+        "combined_score": combined,
         "tfidf_similarity": sim,
         "skill_match_pct": match_pct,
         "fit": fit,
@@ -1114,9 +1139,8 @@ def find_best_resume_for_job(
         missing = job_skills - resume_skills
         sim = round(_cosine_sim(tfidf_vecs[i], job_vec), 4)
 
-        # Combined score: 60% skill match + 40% TF-IDF
         skill_pct = len(matched) / max(len(job_skills), 1)
-        combined = round(0.6 * skill_pct + 0.4 * sim, 4)
+        combined = combined_fit_score(skill_pct, sim)
 
         results.append({
             "version_key": v["version_key"],
