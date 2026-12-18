@@ -1723,9 +1723,9 @@ export default function App() {
     } else {
       // Default browse: salary/date as selected, or relevance with dream-company boost
       j.sort((a,b) => {
-        // Platinum always sorts first within any sort mode
-        if (isPlatinum(a) && !isPlatinum(b)) return -1;
-        if (!isPlatinum(a) && isPlatinum(b)) return 1;
+        // No hard "platinum first" rule: the platinum tier list changes with the
+        // market, so Platinum jobs rank by score. They already carry the +8%
+        // boost from the backend, and the Company Tier slider scales it.
         if (so==="salary") return (b.salary_max||0)-(a.salary_max||0);
         if (so==="date")   return new Date(b.effective_date||b.posted_at||0)-new Date(a.effective_date||a.posted_at||0);
         // Relevance sort: dream company gets +0.06 invisible boost so they surface first
