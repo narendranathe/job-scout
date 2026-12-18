@@ -1,7 +1,7 @@
 """Shared backend configuration — environment-driven constants.
 
-Extracted from server.py (CLAUDE.md tech-debt #2 — server.py monolith
-split). Module-leaf by design: anything else can import from here, but
+Extracted from server.py to split up the server.py monolith.
+Module-leaf by design: anything else can import from here, but
 this module imports only from the stdlib. Keeps the dependency graph
 acyclic so new route blueprints don't have to ``import server``.
 

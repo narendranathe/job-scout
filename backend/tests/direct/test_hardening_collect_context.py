@@ -1,4 +1,4 @@
-"""PRD #161 slice 1: the candidate travels in CollectContext (no config workaround)."""
+"""The candidate travels in CollectContext (no config workaround)."""
 
 import json
 from datetime import datetime, timezone

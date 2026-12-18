@@ -17,7 +17,7 @@ function _VaultRow({ f, t, isOpen, isDefault, det, onToggle, onDelete, onSetDefa
   const labelStyle = {fontSize:12,color:t.txM,fontWeight:600,textTransform:"uppercase",letterSpacing:".06em",marginBottom:6,display:"block"};
   const btnSecondary = {padding:"7px 14px",borderRadius:8,border:`1px solid ${t.bd}`,background:"transparent",color:t.txS,fontSize:13,fontWeight:500,cursor:"pointer",fontFamily:"inherit"};
   const btnDanger = {padding:"7px 14px",borderRadius:8,border:`1px solid ${t.er}40`,background:`${t.er}10`,color:t.er,fontSize:13,fontWeight:500,cursor:"pointer",fontFamily:"inherit"};
-  // Set-as-default: outlined → click → ★ Default pill once selected. The
+  // Set-as-default: outlined → click → Default pill once selected. The
   // active variant is intentionally disabled — clicking it again would be
   // a no-op POST.
   const btnDefault = {padding:"7px 12px",borderRadius:8,border:`1px solid ${t.ac}50`,background:`${t.ac}10`,color:t.ac,fontSize:13,fontWeight:600,cursor:"pointer",fontFamily:"inherit"};
@@ -35,7 +35,7 @@ function _VaultRow({ f, t, isOpen, isDefault, det, onToggle, onDelete, onSetDefa
             {isDefault && (
               <span title="This resume drives the Resume Match % chip on job cards"
                 style={{fontSize:10,padding:"2px 7px",borderRadius:5,background:t.ac,color:"#fff",fontWeight:800,letterSpacing:".05em",textTransform:"uppercase"}}>
-                ★ Default
+                Default
               </span>
             )}
           </div>
@@ -50,13 +50,13 @@ function _VaultRow({ f, t, isOpen, isDefault, det, onToggle, onDelete, onSetDefa
             <button type="button" style={btnDefaultActive}
               aria-label={`${f.version_key} is the current default resume`}
               disabled>
-              ★ Default
+              Default
             </button>
           ) : (
             <button type="button" style={btnDefault}
               aria-label={`Set ${f.version_key} as the default resume`}
               onClick={() => onSetDefault && onSetDefault(f.version_key)}>
-              ☆ Set as default
+              Set as default
             </button>
           )}
           <button type="button" style={btnSecondary}
@@ -77,7 +77,7 @@ function _VaultRow({ f, t, isOpen, isDefault, det, onToggle, onDelete, onSetDefa
           {!det || det.__loading ? (
             <div style={{color:t.txM,fontStyle:"italic",fontSize:13}}>Loading details...</div>
           ) : det.error ? (
-            <div style={{color:t.er,fontSize:13}}>❌ {det.error}</div>
+            <div style={{color:t.er,fontSize:13}}>Error: {det.error}</div>
           ) : (
             <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(200px,1fr))",gap:12}}>
               <div>

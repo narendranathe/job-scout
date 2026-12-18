@@ -76,7 +76,7 @@ def api_upload_resume_version_pdf():
         if not file.filename.lower().endswith(".pdf"):
             return jsonify({"error": "Only PDF files are supported"}), 400
 
-        # Standardized on pypdf (CLAUDE.md tech-debt #3): one PDF library
+        # Standardized on pypdf: one PDF library
         # across the whole project. Same extractor as the vault uses on disk.
         try:
             from storage.resume_vault import extract_text_from_pdf_bytes

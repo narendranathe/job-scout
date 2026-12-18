@@ -12,7 +12,7 @@ The wizard picker (``GET /api/role-taxonomy``) returns this list verbatim.
 stays bit-exact identical (snapshot pinned by
 ``tests/test_role_taxonomy_regression.py``).
 
-Schema for each entry (flat per PRD Q5):
+Schema for each entry (flat structure):
 
     {
       "key": str,           # snake_case stable identifier

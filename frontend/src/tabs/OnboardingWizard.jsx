@@ -1,16 +1,14 @@
 /**
  * OnboardingWizard — the first-run setup flow.
  *
- * PRD #89. This file ships Slice 2 (Steps 1-4 fully built, Steps 5-7
- * placeholders that Slice 3 fills in). Renders as a full-page blocking
+ * Renders as a full-page blocking
  * component when App.jsx's onboarding probe routes here.
  *
  * State is a useReducer (see ../lib/wizard.js). Back-button preserves
- * everything; final commit happens on step 4 (Slice 2 interim per PRD
- * §2.7) or step 7 (Slice 3 final).
+ * everything; the profile is committed once, on step 7.
  *
  * Layout: centred card on a backdrop, scrollable when content overflows.
- * Mobile: works at 375px wide (PRD acceptance criterion).
+ * Mobile: works at 375px wide (acceptance criterion).
  */
 import { useEffect, useMemo, useReducer, useState } from "react";
 
@@ -26,8 +24,7 @@ import {
 } from "../lib/wizard.js";
 import { ChipCloud } from "../components/ChipCloud.jsx";
 import { StepProgress } from "../components/StepProgress.jsx";
-// Slice 3 step components — replace the Step5/6 placeholders that
-// shipped with Slice 2.
+// Step 5 and 6 components.
 import { PdfDropzone } from "../components/PdfDropzone.jsx";
 import { PinSetup } from "../components/PinSetup.jsx";
 import { BulkUploadHelpCard } from "../components/BulkUploadHelpCard.jsx";
@@ -59,16 +56,16 @@ export function OnboardingWizard({ mode = "light", onComplete, onSkip }) {
   }, []);
 
   // ── Step gating ──────────────────────────────────────────────────
-  // PRD G2 hard requirement: at least one role selected before step 2 can
+  // Hard requirement: at least one role selected before step 2 can
   // advance. Custom roles count too — a user who typed "Robotics Engineer"
   // hasn't picked from the taxonomy but has expressed intent.
   const canAdvanceStep2 =
     state.roles.length > 0 || state.customRoles.length > 0;
 
-  // ── Step-7 final commit (Slice 3) ───────────────────────────────
-  // Slice 2 committed at the end of step 4; Slice 3 moves the commit
-  // to step 7 so default_resume_version + skip_pin_acknowledged are
-  // included in the same POST. Step 4 now just advances to step 5.
+  // ── Step-7 final commit ───────────────────────────────
+  // The commit happens once, at step 7, so default_resume_version and
+  // skip_pin_acknowledged are included in the same POST. Step 4 just
+  // advances to step 5.
   const finalCommit = async () => {
     dispatch({ type: "SAVE_START" });
     try {
@@ -106,7 +103,7 @@ export function OnboardingWizard({ mode = "light", onComplete, onSkip }) {
   };
 
   // Skip path from Step 1 — sets onboarded_at to the sentinel "preview".
-  // Slice 4 enforces the read-only mode; here we just persist the marker
+  // The dashboard enforces the read-only mode; here we just persist the marker
   // so the wizard doesn't re-fire on next reload.
   const skipWizard = async () => {
     dispatch({ type: "SAVE_START" });
@@ -326,7 +323,7 @@ export function OnboardingWizard({ mode = "light", onComplete, onSkip }) {
             <p style={sub}>
               Pick from the roster JobScout already scrapes, or type any
               name to track it. Typed names trigger alerts when matching
-              jobs surface (Slice 4 wires the maintainer ping for
+              jobs surface (the maintainer is pinged for
               not-yet-scraped names).
             </p>
             <ChipCloud
@@ -487,7 +484,7 @@ export function OnboardingWizard({ mode = "light", onComplete, onSkip }) {
           </>
         )}
 
-        {/* ─── Step 5: Resume Vault (Slice 3) ─── */}
+        {/* ─── Step 5: Resume Vault ─── */}
         {state.step === 5 && (
           <>
             <h1 style={heading}>Add a resume</h1>
@@ -531,7 +528,7 @@ export function OnboardingWizard({ mode = "light", onComplete, onSkip }) {
           </>
         )}
 
-        {/* ─── Step 6: PIN (Slice 3) ─── */}
+        {/* ─── Step 6: PIN ─── */}
         {state.step === 6 && (
           <>
             <h1 style={heading}>Set a PIN</h1>

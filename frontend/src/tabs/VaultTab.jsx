@@ -43,13 +43,13 @@ export function VaultTab({ state }) {
 
       {!RENDER_API && (
         <div style={{...cardStyle,borderColor:`${t.er}40`,background:`${t.er}08`,color:t.er}}>
-          ⚠️ No Render API configured. Set VITE_RENDER_URL in your .env file.
+          Warning: No Render API configured. Set VITE_RENDER_URL in your .env file.
         </div>
       )}
 
       {vaultError && (
         <div style={{...cardStyle,borderColor:`${t.er}40`,background:`${t.er}08`,color:t.er}}>
-          ❌ {vaultError}
+          Error: {vaultError}
         </div>
       )}
 
@@ -68,7 +68,7 @@ export function VaultTab({ state }) {
           {defaultResumeVersion ? (
             <>
               <span style={{fontSize:14,fontFamily:"monospace",color:t.ac,fontWeight:700}}>
-                ★ {defaultResumeVersion}
+                Default: {defaultResumeVersion}
               </span>
               <span style={{fontSize:12,color:t.txM}}>
                 — drives the "Resume Match %" chip on each job card
@@ -193,7 +193,7 @@ export function VaultTab({ state }) {
         {vaultCmpResult && (
           <div style={{marginTop:18,padding:16,background:t.bgS,borderRadius:10,border:`1px solid ${t.bd}`}}>
             {vaultCmpResult.error ? (
-              <div style={{color:t.er,fontWeight:600}}>❌ {vaultCmpResult.error}</div>
+              <div style={{color:t.er,fontWeight:600}}>Error: {vaultCmpResult.error}</div>
             ) : (
               <>
                 <div style={{display:"flex",alignItems:"center",gap:14,marginBottom:14,flexWrap:"wrap"}}>

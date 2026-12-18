@@ -80,8 +80,8 @@ function _JobCard({
   // Job-fit chip: only rendered when a default resume is configured AND a
   // score has been (or is being) fetched for THIS card. Three visual
   // states, each visually distinct:
-  //  - loading:  "📄 …" on muted background
-  //  - error:    "⚠️ —" on warning-tinted background (separate from loading
+  //  - loading:  "Match …" on muted background
+  //  - error:    "N/A" on warning-tinted background (separate from loading
   //              so a stuck request doesn't look like an in-flight one)
   //  - scored:   color + emoji + percent + (tone) label
   //
@@ -98,7 +98,7 @@ function _JobCard({
           role="status"
           style={{padding:"3px 7px",borderRadius:6,background:`${t.txM}15`,border:`1px solid ${t.txM}30`,
             fontSize:11,fontWeight:700,color:t.txM,whiteSpace:"nowrap"}}>
-          📄 …
+          Match …
         </span>
       );
     }
@@ -108,7 +108,7 @@ function _JobCard({
           aria-label={`Resume match: error${jobFit.error ? ` — ${jobFit.error}` : ""}`}
           style={{padding:"3px 7px",borderRadius:6,background:`${t.wm}15`,border:`1px solid ${t.wm}40`,
             fontSize:11,fontWeight:700,color:t.wm,whiteSpace:"nowrap"}}>
-          ⚠️ —
+          N/A
         </span>
       );
     }
@@ -135,7 +135,7 @@ function _JobCard({
               <span style={{fontSize:17,fontWeight:700,color:t.tx,fontFamily:"'Playfair Display',serif"}}>{j.title}</span>
               {isApplied && <Pill ch={ST_LABEL.applied} c={ST_COLOR.applied} t={t}/>}
               <Pill ch={catLbl} c={t.bl} t={t}/>
-              <Pill ch={`${ats.i} ${ats.l}`} c={ats.c} t={t}/>
+              <Pill ch={ats.l} c={ats.c} t={t}/>
             </div>
             <div className="job-meta" style={{...JC_STYLES.metaRow, color:t.txS}}>
               <span style={{fontWeight:700}}>{j.company}</span>
@@ -144,16 +144,16 @@ function _JobCard({
                 <span style={{fontSize:11,fontWeight:700,padding:"2px 7px",borderRadius:4,
                   background:"#b8860b18",color:"#b8860b",border:"1px solid #b8860b40",
                   whiteSpace:"nowrap",letterSpacing:".02em"}}>
-                  ★ Dream #{dreamRank}
+                  Dream #{dreamRank}
                 </span>
               )}
               <span>{j._loc.display||"—"}</span>
-              {j._loc.state && <span style={{color:t.bl,fontWeight:600}}>📍 {j._loc.state}</span>}
-              {j._loc.isRemote && <span style={{color:t.ok,fontWeight:700}}>🏠 Remote</span>}
+              {j._loc.state && <span style={{color:t.bl,fontWeight:600}}>{j._loc.state}</span>}
+              {j._loc.isRemote && <span style={{color:t.ok,fontWeight:700}}>Remote</span>}
               {j.salary_max>0 && <span style={{color:t.wm,fontWeight:700}}>{fmtSal(j.salary_min)}–{fmtSal(j.salary_max)}</span>}
               {j.posted_at && <span style={{color:t.txM}}>{timeAgo(j.posted_at)}</span>}
-              {j.sponsorship && <span title="JD mentions visa sponsorship" style={{color:t.vi,fontWeight:700}}>🛂</span>}
-              {(j.rare_skill_hits||[]).length>0 && <span title={`Rare skills: ${j.rare_skill_hits.join(", ")}`} style={{color:t.vi,fontWeight:700}}>🎯 {j.rare_skill_hits.length}</span>}
+              {j.sponsorship && <span title="JD mentions visa sponsorship" style={{color:t.vi,fontWeight:700}}>H1B</span>}
+              {(j.rare_skill_hits||[]).length>0 && <span title={`Rare skills: ${j.rare_skill_hits.join(", ")}`} style={{color:t.vi,fontWeight:700}}>Rare {j.rare_skill_hits.length}</span>}
             </div>
           </div>
         </div>
@@ -201,7 +201,7 @@ function _JobCard({
           })()}
           <div style={JC_STYLES.skillsRow}>
             {(j.matched_skills||[]).map(s => <Pill key={s} ch={s} t={t} big/>)}
-            {(j.sponsorship||likelySponsor(j)) && <Pill ch="🛂 Likely H1B" c={t.vi} t={t} big/>}
+            {(j.sponsorship||likelySponsor(j)) && <Pill ch="Likely H1B" c={t.vi} t={t} big/>}
           </div>
           {j.description && (
             <p style={{fontSize:15,color:t.txS,lineHeight:1.85,maxHeight:160,overflow:"hidden",margin:"10px 0"}}>
@@ -211,13 +211,13 @@ function _JobCard({
           {coHistory && coHistory.length > 0 && (
             <div style={{margin:"12px 0",padding:"12px 16px",borderRadius:10,background:`${t.wm}10`,border:`1px solid ${t.wm}30`}}>
               <div style={{fontSize:12,fontWeight:700,color:t.wm,textTransform:"uppercase",letterSpacing:".06em",marginBottom:8}}>
-                📋 Your history at {j.company}
+                Your history at {j.company}
               </div>
               {coHistory.map((a, i) => (
                 <div key={i} style={{display:"flex",gap:10,alignItems:"center",padding:"5px 0",borderBottom:i<coHistory.length-1?`1px solid ${t.bd}`:"none",flexWrap:"wrap",fontSize:13}}>
                   <span style={{color:t.txS,flex:1,minWidth:120}}>{a.title}</span>
                   {a.applied_at && <span style={{color:t.txM}}>{timeAgo(a.applied_at)}</span>}
-                  {a.resume_version && <span style={{color:t.ac,fontWeight:600}}>📄 {a.resume_version}</span>}
+                  {a.resume_version && <span style={{color:t.ac,fontWeight:600}}>Resume: {a.resume_version}</span>}
                   <span style={{fontWeight:700,color:ST_COLOR[a.status]||t.txM,padding:"2px 8px",borderRadius:5,background:`${ST_COLOR[a.status]||t.txM}18`,fontSize:12}}>
                     {a.status.charAt(0).toUpperCase()+a.status.slice(1)}
                   </span>
@@ -234,7 +234,7 @@ function _JobCard({
               onClick={e => { e.stopPropagation(); onMarkApplied(j); }}
               style={JC_STYLES.appliedBtn}
             >
-              ✓ Applied
+              Applied
             </button>
             {(() => {
               const loading = bm?.loading;
@@ -247,7 +247,7 @@ function _JobCard({
                     background:loading?`${t.vi}10`:`${t.vi}18`,color:t.vi,
                     fontSize:13,fontWeight:700,cursor:loading?"wait":"pointer",fontFamily:"inherit",
                     transition:"all .15s",whiteSpace:"nowrap",opacity:loading?0.7:1,minHeight:36}}>
-                  {loading?"Matching…":(bm?.data?"↻ Refresh Match":"📄 Find Best Resume")}
+                  {loading?"Matching…":(bm?.data?"↻ Refresh Match":"Find Best Resume")}
                 </button>
               );
             })()}
@@ -286,7 +286,7 @@ function _JobCard({
               <div onClick={stopProp}
                 style={{marginTop:14,padding:"14px 16px",borderRadius:10,background:`${t.vi}08`,border:`1px solid ${t.vi}40`}}>
                 <div style={{fontSize:12,fontWeight:700,color:t.vi,textTransform:"uppercase",letterSpacing:".06em",marginBottom:10}}>
-                  📄 Top {bm.data.rankings.length} resume matches · {bm.data.count} in vault
+                  Top {bm.data.rankings.length} resume matches · {bm.data.count} in vault
                 </div>
                 <div style={{display:"flex",flexDirection:"column",gap:8}}>
                   {bm.data.rankings.map((rk, idx) => {
@@ -310,7 +310,7 @@ function _JobCard({
                             <span style={{fontSize:13,fontWeight:800,color:t.vi,minWidth:38,textAlign:"right"}}>{pct}%</span>
                           </div>
                           <span title={`${matchedCount} matched skills · ${skillPct}% skill overlap`} style={{fontSize:12,color:t.txM,fontWeight:600}}>
-                            🎯 {matchedCount} · {skillPct}%
+                            {matchedCount} · {skillPct}%
                           </span>
                           <button
                             type="button"
@@ -334,7 +334,7 @@ function _JobCard({
                                 disabled={dlLoading}
                                 onClick={() => { if (!dlLoading) onDownloadResumePdf(rk.version_key, fallbackName); }}
                                 style={{padding:"8px 12px",borderRadius:6,border:`1px solid ${dlError?t.wm:t.ok}60`,background:dlError?`${t.wm}15`:`${t.ok}15`,color:dlError?t.wm:t.ok,fontSize:12,fontWeight:700,cursor:dlLoading?"wait":"pointer",fontFamily:"inherit",minHeight:32,opacity:dlLoading?0.7:1,whiteSpace:"nowrap"}}>
-                                {dlLoading?"Downloading…":(dlError?"⚠ Retry":"📥 PDF")}
+                                {dlLoading?"Downloading…":(dlError?"Retry":"PDF")}
                               </button>
                             );
                           })()}
@@ -344,7 +344,7 @@ function _JobCard({
                             role="alert"
                             aria-live="polite"
                             style={{marginTop:6,fontSize:11,color:t.wm,fontWeight:600,lineHeight:1.4,wordBreak:"break-word"}}>
-                            ⚠ {pdfState[rk.version_key].error}
+                            Error: {pdfState[rk.version_key].error}
                           </div>
                         )}
                         {isRowOpen && (

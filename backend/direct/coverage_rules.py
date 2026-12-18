@@ -1,4 +1,4 @@
-"""Coverage rules for PRD #160: partial listings, suspicious emptiness, verification
+"""Coverage rules: partial listings, suspicious emptiness, verification
 results, compliance drift and the ToS review clock.
 
 Everything here is pure (no network, no database writes, no clock of its own):

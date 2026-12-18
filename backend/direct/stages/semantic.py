@@ -113,7 +113,7 @@ class SemanticStage(Stage):
 
     # ------------------------------------------------------------ provenance
     def _mark_title_only(self, ctx: StageContext, live: list[PipelineRole], embedder_id: str) -> None:
-        """PRD #158: a role scored with an empty / very short description says so.
+        """A role scored with an empty / very short description says so.
 
         The marker is a reason (``SEM_TITLE_ONLY``) so it is persisted, shown in the
         digest and carried by every exporter that carries reason codes.  It never

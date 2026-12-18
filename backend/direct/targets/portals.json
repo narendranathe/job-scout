@@ -266,7 +266,7 @@
         "robots": "not checked (no request made)",
         "tos": "unreviewed",
         "enabled": true,
-        "note": "triage 2026-12-17 (PRD #160): was a playwright target with no collector; reported as a gap with the careers URL, not collected"
+        "note": "triage 2026-12-17: was a playwright target with no collector; reported as a gap with the careers URL, not collected"
       },
       "_decision": "unsupported"
     },
@@ -285,7 +285,7 @@
         "robots": "not checked (no request made)",
         "tos": "unreviewed",
         "enabled": true,
-        "note": "triage 2026-12-17 (PRD #160): was a playwright target with no collector; reported as a gap with the careers URL, not collected"
+        "note": "triage 2026-12-17: was a playwright target with no collector; reported as a gap with the careers URL, not collected"
       },
       "_decision": "unsupported"
     },
@@ -304,7 +304,7 @@
         "robots": "not checked (no request made)",
         "tos": "unreviewed",
         "enabled": true,
-        "note": "triage 2026-12-17 (PRD #160): was a playwright target with no collector; reported as a gap with the careers URL, not collected"
+        "note": "triage 2026-12-17: was a playwright target with no collector; reported as a gap with the careers URL, not collected"
       },
       "_decision": "unsupported"
     },
@@ -323,7 +323,7 @@
         "robots": "not checked (no request made)",
         "tos": "unreviewed",
         "enabled": true,
-        "note": "triage 2026-12-17 (PRD #160): was a playwright target with no collector; reported as a gap with the careers URL, not collected"
+        "note": "triage 2026-12-17: was a playwright target with no collector; reported as a gap with the careers URL, not collected"
       },
       "_decision": "unsupported"
     },
@@ -342,7 +342,7 @@
         "robots": "not checked (no request made)",
         "tos": "unreviewed",
         "enabled": true,
-        "note": "triage 2026-12-17 (PRD #160): was a playwright target with no collector; reported as a gap with the careers URL, not collected"
+        "note": "triage 2026-12-17: was a playwright target with no collector; reported as a gap with the careers URL, not collected"
       },
       "_decision": "unsupported"
     },
@@ -361,7 +361,7 @@
         "robots": "not checked (no request made)",
         "tos": "unreviewed",
         "enabled": true,
-        "note": "triage 2026-12-17 (PRD #160): was a playwright target with no collector; reported as a gap with the careers URL, not collected"
+        "note": "triage 2026-12-17: was a playwright target with no collector; reported as a gap with the careers URL, not collected"
       },
       "_decision": "unsupported"
     },
@@ -380,7 +380,7 @@
         "robots": "not checked (no request made)",
         "tos": "unreviewed",
         "enabled": true,
-        "note": "triage 2026-12-17 (PRD #160): was a playwright target with no collector; reported as a gap with the careers URL, not collected"
+        "note": "triage 2026-12-17: was a playwright target with no collector; reported as a gap with the careers URL, not collected"
       },
       "_decision": "unsupported"
     },
@@ -399,7 +399,7 @@
         "robots": "not checked (no request made)",
         "tos": "unreviewed",
         "enabled": true,
-        "note": "triage 2026-12-17 (PRD #160): was a playwright target with no collector; reported as a gap with the careers URL, not collected"
+        "note": "triage 2026-12-17: was a playwright target with no collector; reported as a gap with the careers URL, not collected"
       },
       "_decision": "unsupported"
     },
@@ -418,7 +418,7 @@
         "robots": "not checked (no request made)",
         "tos": "unreviewed",
         "enabled": true,
-        "note": "triage 2026-12-17 (PRD #160): was a playwright target with no collector; reported as a gap with the careers URL, not collected"
+        "note": "triage 2026-12-17: was a playwright target with no collector; reported as a gap with the careers URL, not collected"
       },
       "_decision": "unsupported"
     },
@@ -437,7 +437,7 @@
         "robots": "not checked (no request made)",
         "tos": "unreviewed",
         "enabled": true,
-        "note": "triage 2026-12-17 (PRD #160): was a playwright target with no collector; reported as a gap with the careers URL, not collected"
+        "note": "triage 2026-12-17: was a playwright target with no collector; reported as a gap with the careers URL, not collected"
       },
       "_decision": "unsupported"
     },
@@ -456,7 +456,7 @@
         "robots": "fetched 2026-12-17: allows job pages, disallows */apply and widget paths; Sitemap line present",
         "tos": "unreviewed",
         "enabled": true,
-        "note": "triage 2026-12-17 (PRD #160): was a playwright target with no collector; reported as a gap with the careers URL, not collected"
+        "note": "triage 2026-12-17: was a playwright target with no collector; reported as a gap with the careers URL, not collected"
       },
       "_decision": "unsupported"
     },
@@ -475,7 +475,7 @@
         "robots": "fetched 2026-12-17: Disallow:/search-jobs/ only",
         "tos": "unreviewed",
         "enabled": true,
-        "note": "triage 2026-12-17 (PRD #160): was a playwright target with no collector; reported as a gap with the careers URL, not collected"
+        "note": "triage 2026-12-17: was a playwright target with no collector; reported as a gap with the careers URL, not collected"
       },
       "_decision": "unsupported"
     },
@@ -494,7 +494,7 @@
         "robots": "disallowed: careers-sig.icims.com robots.txt is Disallow: / for all agents (fetched 2026-12-17)",
         "tos": "manual-only",
         "enabled": true,
-        "note": "triage 2026-12-17 (PRD #160): was a playwright target with no collector; iCIMS terms (icims.com, modified 2024-04-01) bar robots and spiders on the iCIMS website; the tenant robots.txt forbids all paths"
+        "note": "triage 2026-12-17: was a playwright target with no collector; iCIMS terms (icims.com, modified 2024-04-01) bar robots and spiders on the iCIMS website; the tenant robots.txt forbids all paths"
       },
       "_decision": "manual-only"
     },
@@ -513,7 +513,7 @@
         "robots": "not checked (no request made)",
         "tos": "unreviewed",
         "enabled": true,
-        "note": "triage 2026-12-17 (PRD #160): was a playwright target with no collector; reported as a gap with the careers URL, not collected"
+        "note": "triage 2026-12-17: was a playwright target with no collector; reported as a gap with the careers URL, not collected"
       },
       "_decision": "unsupported"
     },
@@ -532,7 +532,7 @@
         "robots": "boards-api.greenhouse.io robots.txt fetched 2026-12-17 (see verified.json hosts)",
         "tos": "unreviewed",
         "enabled": true,
-        "note": "triage 2026-12-17 (PRD #160): was a playwright target with no collector; the candidate Greenhouse probe did not give a usable feed, so it is reported as a gap with the careers URL"
+        "note": "triage 2026-12-17: was a playwright target with no collector; the candidate Greenhouse probe did not give a usable feed, so it is reported as a gap with the careers URL"
       },
       "_decision": "unsupported"
     },
@@ -551,7 +551,7 @@
         "robots": "boards-api.greenhouse.io robots.txt fetched 2026-12-17 (see verified.json hosts)",
         "tos": "unreviewed",
         "enabled": true,
-        "note": "triage 2026-12-17 (PRD #160): was a playwright target with no collector; the candidate Greenhouse probe did not give a usable feed, so it is reported as a gap with the careers URL"
+        "note": "triage 2026-12-17: was a playwright target with no collector; the candidate Greenhouse probe did not give a usable feed, so it is reported as a gap with the careers URL"
       },
       "_decision": "unsupported"
     }

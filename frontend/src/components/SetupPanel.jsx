@@ -6,7 +6,7 @@
  * JSON and disable every admin/vault button. Instead we render this
  * panel as a blocking screen so the user can paste their Render URL +
  * optional API token once, save to localStorage, and the page reloads
- * with everything wired. Also reachable from the header "⚙️" button
+ * with everything wired. Also reachable from the header "Settings" button
  * for editing later.
  *
  * Props:
@@ -56,13 +56,13 @@ export function SetupPanel({ mode, onClose, t }) {
     const trimmed = url.trim().replace(/\/+$/, "");
     try {
       const r = await fetch(`${trimmed}/ping`, { signal: AbortSignal.timeout(8000) });
-      if (r.ok) setProbeResult({ ok: true, msg: `✅ Reachable (HTTP ${r.status})` });
-      else setProbeResult({ ok: false, msg: `⚠️ Got HTTP ${r.status} — server is up but /ping didn't return 200` });
+      if (r.ok) setProbeResult({ ok: true, msg: `Reachable (HTTP ${r.status})` });
+      else setProbeResult({ ok: false, msg: `Warning: Got HTTP ${r.status} — server is up but /ping didn't return 200` });
     } catch (ex) {
       const m = ex?.name === "TimeoutError" || /timed out/i.test(ex?.message||"")
         ? "Timed out — Render free-tier dynos sleep after 15 min. Wait ~30s and retry."
         : `Network error: ${ex.message || ex}`;
-      setProbeResult({ ok: false, msg: `❌ ${m}` });
+      setProbeResult({ ok: false, msg: `Error: ${m}` });
     } finally { setBusy(false); }
   };
 
@@ -84,11 +84,11 @@ export function SetupPanel({ mode, onClose, t }) {
       <form onSubmit={save} style={card}>
         <div style={{display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:6}}>
           <h2 id="setup-title" style={{margin:0, fontSize:20, fontWeight:700, fontFamily:"'Playfair Display',serif"}}>
-            {mode === "settings" ? "⚙️ Server Settings" : "🔌 Connect to your JobScout server"}
+            {mode === "settings" ? "Server Settings" : "Connect to your JobScout server"}
           </h2>
           {mode === "settings" && (
             <button type="button" onClick={onClose} aria-label="Close settings"
-              style={{...btn, background:"transparent", color:t.txM, padding:"4px 10px"}}>✕</button>
+              style={{...btn, background:"transparent", color:t.txM, padding:"4px 10px"}}>X</button>
           )}
         </div>
         <p style={{margin:"0 0 18px", fontSize:13, color:t.txM, lineHeight:1.5}}>
@@ -119,7 +119,7 @@ export function SetupPanel({ mode, onClose, t }) {
 
         {error && (
           <div role="alert" style={{marginTop:14, padding:"10px 12px", borderRadius:8, background:`${t.er}15`, color:t.er, fontSize:13}}>
-            ⚠️ {error}
+            Warning: {error}
           </div>
         )}
 

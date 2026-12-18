@@ -1,4 +1,4 @@
-"""PRD #158 slice 3: ``python -m direct check-models`` (offline, with fakes) and the opt-in real-model test."""
+"""``python -m direct check-models`` (offline, with fakes) and the opt-in real-model test."""
 
 import json
 
@@ -248,6 +248,6 @@ def test_docs_describe_the_offline_path():
     from pathlib import Path
 
     text = (Path(__file__).resolve().parents[3] / "docs" / "direct-sourcing.md").read_text("utf-8")
-    section = text[text.index("## Honest scoring (PRD #158)"):]
+    section = text[text.index("## Honest scoring"):]
     for needle in ("FASTEMBED_CACHE_PATH", "check-models --offline", "HF_HUB_OFFLINE", "-m real_models"):
         assert needle in section

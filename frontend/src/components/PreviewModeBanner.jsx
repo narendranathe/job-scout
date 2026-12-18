@@ -1,7 +1,7 @@
 /**
  * PreviewModeBanner — top-of-page notice that the user is in preview mode.
  *
- * PRD #89 Slice 4 §4.2. Renders when the wizard's Step-1 skip path set
+ * Renders when the wizard's Step-1 skip path set
  * onboarded_at = "preview". Persists across every page load until the
  * user completes proper setup.
  *
@@ -40,7 +40,7 @@ export function PreviewModeBanner({ t, profile }) {
       }}
     >
       <span>
-        👀 Preview mode — you can browse but can't save changes until you
+        Preview mode — you can browse but can't save changes until you
         complete setup.
       </span>
       <button

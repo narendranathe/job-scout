@@ -1,4 +1,4 @@
-"""PRD #161 slice 2: per-call max_attempts and a public robots_allows()."""
+"""Per-call max_attempts and a public robots_allows()."""
 
 from direct.http import PoliteClient
 from direct.testing import FakeClock, FakeTransport, Reply

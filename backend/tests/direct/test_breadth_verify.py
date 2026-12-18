@@ -1,4 +1,4 @@
-"""PRD #160 slice 2: ``verify-targets`` probes, budget, politeness, stale marking, schema."""
+"""``verify-targets`` probes, budget, politeness, stale marking, schema."""
 
 from __future__ import annotations
 

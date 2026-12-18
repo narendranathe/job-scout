@@ -1,4 +1,4 @@
-"""PRD #159 slice 6: ``import-registry --dry-run`` reports counts, unmatched rows and title-only examples."""
+"""``import-registry --dry-run`` reports counts, unmatched rows and title-only examples."""
 
 from __future__ import annotations
 

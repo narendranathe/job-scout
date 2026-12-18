@@ -1,13 +1,13 @@
 """Relevance scoring regression test for the taxonomy refactor.
 
-PRD #89 Slice 1 acceptance criterion:
+Acceptance criterion:
 
 > Relevance regression test: snapshot 100 jobs before refactor, score
 > drift ≤ ±0.02 per job after.
 
 The role taxonomy refactor moved ROLE_ALIASES out of company_rules into
 config/role_taxonomy. ROLE_ALIASES is only used by the resume filename
-parser — relevance.py never reads it — but the PRD asks for an explicit
+parser — relevance.py never reads it — but we want an explicit
 guard so a future refactor that DOES touch relevance.py's title heuristics
 won't sneak through.
 
@@ -25,7 +25,7 @@ import pytest
 from core.relevance import RelevanceEngine
 
 
-# Drift tolerance per PRD. Wider than 0.0001 because future relevance
+# Agreed drift tolerance. Wider than 0.0001 because future relevance
 # tweaks (e.g. weight rebalancing) may want to land independently from
 # the taxonomy refactor — but tight enough that a wholesale scoring
 # change would still trip this guard.
@@ -67,7 +67,7 @@ _DESC_TEMPLATES = [
 
 def _synthesise_jobs(n: int = 100) -> list[dict]:
     """Deterministic synthetic job list — seeded for reproducibility."""
-    rng = random.Random(20260517)  # PRD date
+    rng = random.Random(20260517)  # fixed seed
     jobs = []
     for i in range(n):
         title = rng.choice(_TITLES)
@@ -100,7 +100,7 @@ def jobs():
 def baseline(jobs):
     """Compute the current relevance scores once and treat them as truth.
 
-    We don't pin a JSON snapshot here because the PRD's intent is to
+    We don't pin a JSON snapshot here because the intent is to
     catch *drift across the refactor*, not to freeze scoring forever.
     Running the engine twice (here and below) inside the same test
     process means the assertion is "the engine is deterministic AND the
@@ -149,7 +149,7 @@ def test_scoring_unaffected_by_role_taxonomy_module(baseline, jobs):
 
 
 def test_snapshot_size_matches_pr_d_requirement(jobs):
-    """PRD asks for ≥ 100 jobs."""
+    """The snapshot needs at least 100 jobs."""
     assert len(jobs) >= 100
 
 

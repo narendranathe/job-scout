@@ -1,8 +1,7 @@
 import { currentAccessToken } from './supabase'
 
 /**
- * API URL + auth-token helpers — extracted from App.jsx (CLAUDE.md
- * tech-debt #1, App.jsx split).
+ * API URL + auth-token helpers — extracted from App.jsx.
  *
  * Pure module: no React, no DOM mutation, only localStorage reads.
  * Everything here can be unit-tested in isolation if we ever add JSDOM-
@@ -25,7 +24,7 @@ export const STATIC_URL = "./api-data.json";
  * Trailing slashes are stripped so callers can `${RENDER_API}/api/...`
  * without worrying about double slashes.
  */
-// Exported (PR 5/N) so SetupPanel can read the current value without
+// Exported so SetupPanel can read the current value without
 // re-implementing the localStorage probe. Internal-leading underscore
 // kept to mark this as "low-level — most callers want RENDER_API instead".
 export const _readApiUrl = () => {

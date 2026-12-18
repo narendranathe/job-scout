@@ -41,7 +41,7 @@ COVERAGE_STATUSES = frozenset(
     }
 )
 
-#: ``partial`` (PRD #160): a truncated listing (cap hit / mid-way failure) that still returned
+#: ``partial``: a truncated listing (cap hit / mid-way failure) that still returned
 #: roles.  It is a failure for alarms and NEVER closes roles (only ``ok`` does).
 #: Coverage statuses that mean "the collector did its job".
 COVERAGE_OK_STATUSES = frozenset({"ok", "empty"})

@@ -554,7 +554,7 @@ def dump_json(doc: Mapping[str, Any]) -> str:
 def write_coverage(doc: Mapping[str, Any], path: Union[str, os.PathLike], *, mode: Optional[str] = None) -> Path:
     """Write ``doc`` atomically; refuses a document over the size limit.
 
-    ``mode`` as in :func:`direct.exporters.shards.write_role_shards` (PRD #159): a
+    ``mode`` as in :func:`direct.exporters.shards.write_role_shards`: a
     public destination gets the allow-listed projection (no funnel, verdict totals
     or flags); a ``private`` write to a public path raises ``PublicationError``.
     """

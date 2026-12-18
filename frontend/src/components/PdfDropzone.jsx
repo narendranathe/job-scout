@@ -1,7 +1,7 @@
 /**
  * PdfDropzone — drag-and-drop PDF upload with editable parsed metadata.
  *
- * PRD #89 Slice 3, Step 5 (Path A: "I have one resume to start").
+ * Step 5 (Path A: "I have one resume to start").
  *
  * Flow:
  *   1. User drops/picks a PDF
@@ -87,7 +87,7 @@ export function PdfDropzone({ t, apiBase, authHeaders, csrfToken, onUploaded }) 
       setEditCompany(parsed.company || "");
       setEditRole(parsed.role || "");
       // File.lastModified is the mtime when the user picked the file,
-      // which matches the PRD's "default to file's lastModified" rule.
+      // so the submitted date defaults to the file's lastModified.
       const mod = new Date(f.lastModified || Date.now());
       setSubmittedAt(mod.toISOString().slice(0, 10));
       setStage("preview");
@@ -199,7 +199,7 @@ export function PdfDropzone({ t, apiBase, authHeaders, csrfToken, onUploaded }) 
           color: t.tx,
         }}
       >
-        ✅ Saved <strong>{editCompany}</strong>
+        Saved <strong>{editCompany}</strong>
         {editRole ? ` — ${editRole}` : ""} to your vault.
         <div style={{ marginTop: 8, fontSize: 12, color: t.txM }}>
           This is now your default resume for job-match scoring.
@@ -240,7 +240,7 @@ export function PdfDropzone({ t, apiBase, authHeaders, csrfToken, onUploaded }) 
             marginBottom: 14,
           }}
         >
-          <span style={{ fontSize: 22 }}>📄</span>
+          <span style={{ fontSize: 13, fontWeight: 700 }}>PDF</span>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div
               style={{
@@ -371,7 +371,6 @@ export function PdfDropzone({ t, apiBase, authHeaders, csrfToken, onUploaded }) 
           if (e.key === "Enter" || e.key === " ") inputRef.current?.click();
         }}
       >
-        <div style={{ fontSize: 38, marginBottom: 8 }}>📤</div>
         <div style={{ fontWeight: 600, color: t.tx, marginBottom: 4 }}>
           Drop a PDF here, or click to pick one
         </div>

@@ -1,7 +1,7 @@
 /**
  * LoginScreen — full-page PIN entry for returning users.
  *
- * PRD #89 Slice 4 §4.1. Rendered by App.jsx when:
+ * Rendered by App.jsx when:
  *   - /api/profile reports has_pin == true
  *   - AND no valid jobscout_session cookie is detected client-side
  *

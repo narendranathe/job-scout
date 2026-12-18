@@ -1,4 +1,4 @@
-"""PRD #161 slice 6: a SQLite-level read-only opener used by every MCP read tool."""
+"""A SQLite-level read-only opener used by every MCP read tool."""
 
 import sqlite3
 from pathlib import Path

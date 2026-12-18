@@ -1,4 +1,4 @@
-"""Safe real-profile mode (PRD #159): publication guard, secret profile, encrypted state.
+"""Safe real-profile mode: publication guard, secret profile, encrypted state.
 
 * :mod:`direct.safe.guard`           which paths are public, and the refusal to write private data there
 * :mod:`direct.safe.secret_profile`  the candidate profile from a CI secret (runtime temp file, mode 0600)

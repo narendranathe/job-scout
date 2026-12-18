@@ -347,7 +347,7 @@ Coverage JSON (stored in `runs.coverage`):
  flags: {candidate_is_example, degraded: ["component: reason", ...],
          run: {flag: scalar},    # scalar ctx.run_flags, e.g. rerank=skipped, semantic_mode=lane_only
          compliance?: {robots_drift, tos_review_stale, tos_unreviewed, verification_stale}},
-                                 # PRD #160, only when targets/verified.json has something to say
+                                 # only when targets/verified.json has something to say
  request_counts: {host: n}, stages_run: [...],
  errors: [{kind: collector|stage|import|coverage_status|role, ...}],
  summary: {targets, status_counts, roles_seen, new_roles, new_pass, verdict_counts, duration_ms}}
@@ -672,7 +672,7 @@ python -m direct status --db /tmp/examplehub.db
    `candidate.local.json` the run uses the placeholder profile and prints a
    note (`flags.candidate_is_example` in coverage).
 
-## 12. Foundation hardening (PRD #161) - additive, nothing above changed for existing callers
+## 12. Foundation hardening - additive, nothing above changed for existing callers
 
 * **Candidate in the collector context.** `CollectContext.candidate` (default
   `None`) is the run's `Candidate`; `run_sweep` fills it. Read lane titles from

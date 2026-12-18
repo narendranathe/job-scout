@@ -1,4 +1,4 @@
-"""PRD #160 slice 4: robots.txt drift, the ToS review clock, and their alarms."""
+"""Robots.txt drift, the ToS review clock, and their alarms."""
 
 from __future__ import annotations
 

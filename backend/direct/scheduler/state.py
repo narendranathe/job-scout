@@ -120,7 +120,7 @@ def record_delivery(conn: Optional[sqlite3.Connection], kind: str, channel: str,
 
 
 # --------------------------------------------------------------------------- #
-# Protected state persistence (PRD #159)
+# Protected state persistence
 #
 # What leaves the runner (cache, artifact) is the *staging directory*.  With the
 # placeholder profile the state may be saved as is (nothing about the owner is in

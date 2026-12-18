@@ -33,7 +33,7 @@ export function Chips({options,selected,onChange,t,label,pinned}) {
                 background:on?t.acL:isPinned?t.wmL+"40":"transparent",
                 color:on?t.ac:t.txS,fontSize:13,fontWeight:on?700:isPinned?600:400,
                 cursor:"pointer",fontFamily:"inherit",transition:"all .15s"}}>
-              {isPinned&&!on?"★ ":""}{o.label}{o.count!=null?` (${o.count})`:""}
+              {isPinned&&!on?"* ":""}{o.label}{o.count!=null?` (${o.count})`:""}
             </button>
           );
         })}

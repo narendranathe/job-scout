@@ -1,4 +1,4 @@
-"""PRD #160 slice 1: the ``partial`` status and the empty-board rule.
+"""The ``partial`` status and the empty-board rule.
 
 Offline and deterministic: scripted collectors, injected clock, synthetic data.
 """

@@ -1,6 +1,6 @@
 """Tests for the canonical role taxonomy + the derived ROLE_ALIASES dict.
 
-PRD #89 Slice 1. The taxonomy is the single source of truth for:
+The taxonomy is the single source of truth for:
 
 * The wizard's role-picker (consumed via GET /api/role-taxonomy)
 * Resume filename parsing (storage/company_rules.ROLE_ALIASES)
@@ -20,7 +20,7 @@ from config.role_taxonomy import (
 
 
 def test_taxonomy_has_at_least_8_roles():
-    """PRD acceptance criterion: ≥ 8 roles in the taxonomy."""
+    """Acceptance criterion: at least 8 roles in the taxonomy."""
     assert len(ROLES) >= 8
 
 

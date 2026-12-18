@@ -1,4 +1,4 @@
-"""PRD #161 slices 4 and 5: reasons for every verdict; atomic stages (savepoint per stage)."""
+"""Reasons for every verdict; atomic stages (savepoint per stage)."""
 
 from datetime import datetime, timedelta, timezone
 

@@ -6,11 +6,11 @@ import { ageLabel } from "../lib/directApi.js";
 import { toneColor } from "./CoverageParts.jsx";
 
 const LEVELS = {
-  red: { icon: "⛔", title: "Coverage problems need attention", tone: "bad" },
-  amber: { icon: "⚠", title: "Coverage is partly degraded", tone: "warn" },
-  green: { icon: "✓", title: "Coverage is healthy", tone: "ok" },
+  red: { icon: "X", title: "Coverage problems need attention", tone: "bad" },
+  amber: { icon: "!", title: "Coverage is partly degraded", tone: "warn" },
+  green: { icon: "OK", title: "Coverage is healthy", tone: "ok" },
 };
-const SEV = { critical: { icon: "⛔", label: "critical", tone: "bad" }, warning: { icon: "⚠", label: "warning", tone: "warn" },
+const SEV = { critical: { icon: "X", label: "critical", tone: "bad" }, warning: { icon: "!", label: "warning", tone: "warn" },
   info: { icon: "ℹ", label: "info", tone: "muted" } };
 const KIND = { new_failure: "Newly failing", count_drop: "Count dropped", tenant_migrated: "Tenant moved", token_404: "Dead board token",
   failing: "Still failing", stale_run: "Stale sweep", no_runs: "No sweep recorded" };

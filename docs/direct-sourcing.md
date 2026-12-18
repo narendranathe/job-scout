@@ -287,7 +287,7 @@ wiring that artifact into the Pages build is a maintainer follow-up (see
   without them.
 * **R7** Tests are offline (recorded, trimmed fixtures plus `FakeTransport`).
 
-## Foundation and MCP hardening (PRD #161)
+## Foundation and MCP hardening
 
 Closes the known foundation gaps of the first release without changing existing
 behaviour; the contract details are in `backend/direct/CONTRACT.md`, section 12.
@@ -319,7 +319,7 @@ tolerant and unverified against the real file; Ollama rerank was never run live.
 ## Safe real-profile mode, publication stance and first-run doctor
 
 The repository is public. This section is the stance and the tooling that keeps a real
-candidate profile usable without leaking it (PRD #159; code in `backend/direct/safe/`).
+candidate profile usable without leaking it (code in `backend/direct/safe/`).
 The default is conservative: a scheduled run with no secrets scores a placeholder
 profile and publishes nothing candidate-derived.
 
@@ -396,7 +396,7 @@ content ever printed (dry run, stdout, local use); a real import still prints co
 only. Run it before the first digest: title-only entries re-surface when a posting
 words the title differently.
 
-## Coverage breadth and rot-proofing (PRD #160)
+## Coverage breadth and rot-proofing
 
 Code: `backend/direct/coverage_rules.py` (all rule logic), hooks of one line each in
 `pipeline.py` and `scheduler/alarms.py`. Tests: `backend/tests/direct/test_breadth_*.py`.
@@ -507,7 +507,7 @@ and `tos` before relying on them.
   so they are still unverified; re-run `verify-targets --only workday` from another
   network or on another day. Rate-limited results are re-checked on the next run.
 
-## Honest scoring (PRD #158)
+## Honest scoring
 
 Scores are only as good as what they were computed from. This section covers how a
 stored score says how it was produced, and the tools that check and calibrate the

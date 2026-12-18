@@ -1,4 +1,4 @@
-"""Tests for the bytes-based PDF text extractor — CLAUDE.md tech-debt #3.
+"""Tests for the bytes-based PDF text extractor.
 
 Standardizing on pypdf (the vault module already used it) and retiring
 pdfplumber (used only by server.api_upload_resume_version_pdf). The
@@ -78,7 +78,7 @@ def test_extract_from_missing_file_returns_empty(tmp_path, caplog):
 
 
 def test_pdfplumber_no_longer_imported_anywhere():
-    """Regression guard for CLAUDE.md tech-debt #3 (standardize on pypdf).
+    """Regression guard: the project standardizes on pypdf.
 
     If anyone re-introduces pdfplumber to the project, this test fails so
     we have an explicit decision point before the project goes back to two
@@ -98,7 +98,7 @@ def test_pdfplumber_no_longer_imported_anywhere():
                 or stripped.startswith("from pdfplumber")):
                 offenders.append(f"{py.relative_to(backend_root)}: {stripped}")
     assert not offenders, (
-        "pdfplumber was retired in favor of pypdf (CLAUDE.md tech-debt #3). "
-        "If you genuinely need it back, update CLAUDE.md and remove this test. "
+        "pdfplumber was retired in favor of pypdf. "
+        "If you genuinely need it back, remove this test. "
         "Offending imports:\n  " + "\n  ".join(offenders)
     )

@@ -45,18 +45,18 @@ export function RareTab({ state }) {
                       <LogoImg name={j.company} size={28} t={t}/>
                       <span style={{fontSize:16,fontWeight:700,color:t.tx,fontFamily:"'Playfair Display',serif"}}>{j.title}</span>
                       <span style={{fontSize:13,color:t.txM}}>· {j.company}</span>
-                      <span style={{fontSize:11,color:ats.c,fontWeight:700}}>{ats.i} {ats.l}</span>
-                      {j.sponsorship && <span title="JD mentions visa sponsorship" style={{color:t.vi,fontWeight:700,fontSize:13}}>🛂</span>}
+                      <span style={{fontSize:11,color:ats.c,fontWeight:700}}>{ats.l}</span>
+                      {j.sponsorship && <span title="JD mentions visa sponsorship" style={{color:t.vi,fontWeight:700,fontSize:13}}>H1B</span>}
                     </div>
                     <div style={{display:"flex",gap:6,flexWrap:"wrap",marginTop:8}}>
                       {j.rare_skill_hits.map(s => (
                         <span key={s} style={{padding:"4px 10px",borderRadius:8,background:`${t.vi}15`,color:t.vi,fontSize:12,fontWeight:700,border:`1px solid ${t.vi}40`}}>
-                          🎯 {s}
+                          {s}
                         </span>
                       ))}
                     </div>
                     <div style={{display:"flex",gap:14,flexWrap:"wrap",fontSize:12,color:t.txM,marginTop:10}}>
-                      {j._loc.isRemote ? <span style={{color:t.ok,fontWeight:600}}>🏠 Remote</span> : <span>{j._loc.display||"—"}</span>}
+                      {j._loc.isRemote ? <span style={{color:t.ok,fontWeight:600}}>Remote</span> : <span>{j._loc.display||"—"}</span>}
                       {j.salary_max>0 && <span style={{color:t.wm,fontWeight:600}}>{fmtSal(j.salary_min)}–{fmtSal(j.salary_max)}</span>}
                       {j.posted_at && <span>{timeAgo(j.posted_at)}</span>}
                     </div>
@@ -78,7 +78,7 @@ export function RareTab({ state }) {
             <div style={{textAlign:"center",padding:"18px 0",display:"flex",flexDirection:"column",alignItems:"center",gap:10}}>
               <span style={{color:t.txM,fontSize:14}}>
                 {visibleRareCount >= rareJobs.length
-                  ? `Showing all ${rareJobs.length} rare-skill job${rareJobs.length !== 1 ? "s" : ""} ✓`
+                  ? `Showing all ${rareJobs.length} rare-skill job${rareJobs.length !== 1 ? "s" : ""}`
                   : `Showing ${visibleRareCount} of ${rareJobs.length} rare-skill jobs`}
               </span>
               {visibleRareCount < rareJobs.length && (

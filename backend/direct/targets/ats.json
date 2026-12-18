@@ -2039,7 +2039,7 @@
         "robots": "unknown: see verified.json hosts (robots.txt hash recorded by verify-targets)",
         "tos": "unreviewed",
         "enabled": true,
-        "note": "triage 2026-12-17 (PRD #160): was a playwright target with no collector; candidate slug; openai.com/careers is the employer site, board token unconfirmed. Not live-verified by the triage step itself; verify-targets 2026-12-17: HTTP 200, 895 postings (verify-targets)"
+        "note": "triage 2026-12-17: was a playwright target with no collector; candidate slug; openai.com/careers is the employer site, board token unconfirmed. Not live-verified by the triage step itself; verify-targets 2026-12-17: HTTP 200, 895 postings (verify-targets)"
       },
       "_status": "verified"
     },
@@ -2055,7 +2055,7 @@
         "robots": "unknown: see verified.json hosts (robots.txt hash recorded by verify-targets)",
         "tos": "unreviewed",
         "enabled": true,
-        "note": "triage 2026-12-17 (PRD #160): was a playwright target with no collector; candidate slug suggested by an aggregator listing; board token unconfirmed. Not live-verified by the triage step itself; verify-targets 2026-12-17: HTTP 200, 185 postings (verify-targets)"
+        "note": "triage 2026-12-17: was a playwright target with no collector; candidate slug suggested by an aggregator listing; board token unconfirmed. Not live-verified by the triage step itself; verify-targets 2026-12-17: HTTP 200, 185 postings (verify-targets)"
       },
       "_status": "verified"
     },
@@ -2071,7 +2071,7 @@
         "robots": "unknown: see verified.json hosts (robots.txt hash recorded by verify-targets)",
         "tos": "unreviewed",
         "enabled": true,
-        "note": "triage 2026-12-17 (PRD #160): was a playwright target with no collector; public postings found at job-boards.greenhouse.io/doordashusa (a second board, doordashinternational, exists and is not covered). Not live-verified by the triage step itself; verify-targets 2026-12-17: HTTP 200, 402 postings (verify-targets)"
+        "note": "triage 2026-12-17: was a playwright target with no collector; public postings found at job-boards.greenhouse.io/doordashusa (a second board, doordashinternational, exists and is not covered). Not live-verified by the triage step itself; verify-targets 2026-12-17: HTTP 200, 402 postings (verify-targets)"
       },
       "_status": "verified"
     },
@@ -2087,7 +2087,7 @@
         "robots": "unknown: see verified.json hosts (robots.txt hash recorded by verify-targets)",
         "tos": "unreviewed",
         "enabled": true,
-        "note": "triage 2026-12-17 (PRD #160): was a playwright target with no collector; public postings found at boards.greenhouse.io/wehrtyou. Not live-verified by the triage step itself; verify-targets 2026-12-17: HTTP 200, 81 postings (verify-targets)"
+        "note": "triage 2026-12-17: was a playwright target with no collector; public postings found at boards.greenhouse.io/wehrtyou. Not live-verified by the triage step itself; verify-targets 2026-12-17: HTTP 200, 81 postings (verify-targets)"
       },
       "_status": "verified"
     },
@@ -2103,7 +2103,7 @@
         "robots": "unknown: see verified.json hosts (robots.txt hash recorded by verify-targets)",
         "tos": "unreviewed",
         "enabled": true,
-        "note": "triage 2026-12-17 (PRD #160): was a playwright target with no collector; an aggregator says roles are read from a Greenhouse board; token unconfirmed. Not live-verified by the triage step itself; verify-targets 2026-12-17: HTTP 200, 58 postings (verify-targets)"
+        "note": "triage 2026-12-17: was a playwright target with no collector; an aggregator says roles are read from a Greenhouse board; token unconfirmed. Not live-verified by the triage step itself; verify-targets 2026-12-17: HTTP 200, 58 postings (verify-targets)"
       },
       "_status": "verified"
     },
@@ -2119,7 +2119,7 @@
         "robots": "unknown: see verified.json hosts (robots.txt hash recorded by verify-targets)",
         "tos": "unreviewed",
         "enabled": true,
-        "note": "triage 2026-12-17 (PRD #160): was a playwright target with no collector; public postings found at boards.greenhouse.io/wizinc (a wizprivate board also exists and is not covered). Not live-verified by the triage step itself; verify-targets 2026-12-17: HTTP 200, 84 postings (verify-targets)"
+        "note": "triage 2026-12-17: was a playwright target with no collector; public postings found at boards.greenhouse.io/wizinc (a wizprivate board also exists and is not covered). Not live-verified by the triage step itself; verify-targets 2026-12-17: HTTP 200, 84 postings (verify-targets)"
       },
       "_status": "verified"
     },
@@ -2135,7 +2135,7 @@
         "robots": "unknown: see verified.json hosts (robots.txt hash recorded by verify-targets)",
         "tos": "unreviewed",
         "enabled": true,
-        "note": "triage 2026-12-17 (PRD #160): was a playwright target with no collector; public postings found at job-boards.greenhouse.io/bridgewater89 (a bwaltpostings board also exists and is not covered). Not live-verified by the triage step itself; verify-targets 2026-12-17: HTTP 200, 14 postings (verify-targets)"
+        "note": "triage 2026-12-17: was a playwright target with no collector; public postings found at job-boards.greenhouse.io/bridgewater89 (a bwaltpostings board also exists and is not covered). Not live-verified by the triage step itself; verify-targets 2026-12-17: HTTP 200, 14 postings (verify-targets)"
       },
       "_status": "verified"
     },
@@ -2151,7 +2151,7 @@
         "robots": "unknown: see verified.json hosts (robots.txt hash recorded by verify-targets)",
         "tos": "unreviewed",
         "enabled": true,
-        "note": "triage 2026-12-17 (PRD #160): was a playwright target with no collector; public postings found at job-boards.greenhouse.io/imc (an EU board at job-boards.eu.greenhouse.io/imc exists and is not covered). Not live-verified by the triage step itself; verify-targets 2026-12-17: HTTP 200, 137 postings (verify-targets)"
+        "note": "triage 2026-12-17: was a playwright target with no collector; public postings found at job-boards.greenhouse.io/imc (an EU board at job-boards.eu.greenhouse.io/imc exists and is not covered). Not live-verified by the triage step itself; verify-targets 2026-12-17: HTTP 200, 137 postings (verify-targets)"
       },
       "_status": "verified"
     },
@@ -2167,7 +2167,7 @@
         "robots": "unknown: see verified.json hosts (robots.txt hash recorded by verify-targets)",
         "tos": "unreviewed",
         "enabled": true,
-        "note": "triage 2026-12-17 (PRD #160): was a playwright target with no collector; public board embed found at boards.greenhouse.io/embed/job_board?for=aqr. Not live-verified by the triage step itself; verify-targets 2026-12-17: HTTP 200, 48 postings (verify-targets)"
+        "note": "triage 2026-12-17: was a playwright target with no collector; public board embed found at boards.greenhouse.io/embed/job_board?for=aqr. Not live-verified by the triage step itself; verify-targets 2026-12-17: HTTP 200, 48 postings (verify-targets)"
       },
       "_status": "verified"
     },
@@ -2183,7 +2183,7 @@
         "robots": "unknown: see verified.json hosts (robots.txt hash recorded by verify-targets)",
         "tos": "unreviewed",
         "enabled": true,
-        "note": "triage 2026-12-17 (PRD #160): was a playwright target with no collector; public postings found at job-boards.greenhouse.io/flowtraders. Not live-verified by the triage step itself; verify-targets 2026-12-17: HTTP 200, 39 postings (verify-targets)"
+        "note": "triage 2026-12-17: was a playwright target with no collector; public postings found at job-boards.greenhouse.io/flowtraders. Not live-verified by the triage step itself; verify-targets 2026-12-17: HTTP 200, 39 postings (verify-targets)"
       },
       "_status": "verified"
     },
@@ -2199,7 +2199,7 @@
         "robots": "unknown: see verified.json hosts (robots.txt hash recorded by verify-targets)",
         "tos": "unreviewed",
         "enabled": true,
-        "note": "triage 2026-12-17 (PRD #160): was a playwright target with no collector; an aggregator says roles are read from a Greenhouse board; token unconfirmed. Not live-verified by the triage step itself; verify-targets 2026-12-17: HTTP 200, 217 postings (verify-targets)"
+        "note": "triage 2026-12-17: was a playwright target with no collector; an aggregator says roles are read from a Greenhouse board; token unconfirmed. Not live-verified by the triage step itself; verify-targets 2026-12-17: HTTP 200, 217 postings (verify-targets)"
       },
       "_status": "verified"
     },
@@ -2218,7 +2218,7 @@
         "robots": "unknown: see verified.json hosts",
         "tos": "unreviewed",
         "enabled": true,
-        "note": "triage 2026-12-17 (PRD #160): was a playwright target with no collector; Workday tenant and board name are a guess from the common Salesforce pattern . Not live-verified by the triage step itself; verify-targets 2026-12-17: HTTP 200, 1434 postings (Workday often answers 429 from shared IPs)"
+        "note": "triage 2026-12-17: was a playwright target with no collector; Workday tenant and board name are a guess from the common Salesforce pattern . Not live-verified by the triage step itself; verify-targets 2026-12-17: HTTP 200, 1434 postings (Workday often answers 429 from shared IPs)"
       },
       "_status": "verified"
     }

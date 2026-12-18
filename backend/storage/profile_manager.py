@@ -107,8 +107,7 @@ def init_profile_tables(db_path: str = DB_PATH):
 
     Idempotent migration: also adds the ``default_resume_version`` column to
     rows from older DBs that pre-date the job-fit chip feature (Issue #39),
-    and the five onboarding-wizard columns added by PRD #89 Slice 1.
-    CREATE TABLE handles fresh installs; ALTER TABLE handles in-place
+    and the five onboarding-wizard columns added by CREATE TABLE handles fresh installs; ALTER TABLE handles in-place
     upgrades. The ALTER is wrapped in try/except because SQLite has no
     IF NOT EXISTS for ADD COLUMN — the second app boot will raise
     OperationalError, which we swallow.
@@ -248,7 +247,7 @@ def update_profile(user_id: str = "legacy", updates: dict = None, db_path: str =
     would mean the dashboard fires job-fit calls that 404 forever.
     Passing ``None`` or empty string clears the default (no chip on cards).
 
-    Onboarding-wizard fields (added in PRD #89 Slice 1):
+    Onboarding-wizard fields (added with the onboarding wizard):
 
     * ``tracked_companies`` — list[str] of company names the user wants
       surfaced in alerts even if they're not yet in ``config/companies.py``

@@ -209,7 +209,7 @@ export function ChipCloud({
                     aria-pressed={isSelected}
                   >
                     {isSelected && (
-                      <span style={{ fontSize: 11, opacity: 0.9 }}>✓</span>
+                      <span style={{ fontSize: 11, opacity: 0.9 }}>+</span>
                     )}
                     <span>{o.label}</span>
                     {o.sublabel && (

@@ -1,7 +1,7 @@
 /**
  * BulkUploadHelpCard — "I have many resumes" panel (Path B of Step 5).
  *
- * PRD #89 Slice 3. Static informational card that shows the user how to
+ * Static informational card that shows the user how to
  * point ``backend/tools/bulk_upload_to_render.py`` at THIS dashboard's
  * Render URL + their API token. We inline the values dynamically so
  * the user doesn't have to translate placeholders.
@@ -44,7 +44,7 @@ export function BulkUploadHelpCard({ t, apiBase, apiToken, onRefresh }) {
     `$env:JOBSCOUT_API_URL    = "${apiBase || "<dashboard URL>"}"`,
     `$env:JOBSCOUT_API_SECRET = ${tokenPlaceholder}`,
     `python -m tools.bulk_upload_to_render --source-dir "<your folder>" \\`,
-    `    --exclude '(?i)^(?:jayanth|lankipalli|naru_kiran|sai_maruthi|siva\\s+chandan)'`,
+    `    --exclude '^Draft_'`,
   ].join("\n");
 
   return (
@@ -102,7 +102,7 @@ export function BulkUploadHelpCard({ t, apiBase, apiToken, onRefresh }) {
             fontFamily: "inherit",
           }}
         >
-          {busy ? "Checking…" : "🔄 Refresh vault"}
+          {busy ? "Checking…" : "Refresh vault"}
         </button>
         {count !== null && (
           <span style={{ color: t.txM, fontSize: 12 }}>

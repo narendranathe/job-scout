@@ -15,7 +15,7 @@ import os
 
 ALERT_THRESHOLDS = {
     "default": 0.70,
-    # tier=0 in companies.py is mapped to 'platinum' in main.py; matches CLAUDE.md
+    # tier=0 in companies.py is mapped to 'platinum' in main.py
     # ("relevance_score >= 0.40 for dream companies").
     "platinum": 0.40,
     "tier1": 0.55,

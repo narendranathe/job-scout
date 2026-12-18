@@ -1,7 +1,7 @@
 /**
  * PinSetup — 4-to-8-digit PIN entry + confirm, OR skip with consent.
  *
- * PRD #89 Slice 3, Step 6.
+ * Step 6 of the onboarding wizard.
  *
  * Two flows:
  *
@@ -276,7 +276,7 @@ export function PinSetup({
               marginBottom: 14,
             }}
           >
-            ⚠️ Without a PIN, anyone who knows the dashboard URL can
+            Without a PIN, anyone who knows the dashboard URL can
             change your roles, dream companies, and resume vault.
           </div>
           <label

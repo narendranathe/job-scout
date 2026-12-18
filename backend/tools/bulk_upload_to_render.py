@@ -11,7 +11,7 @@ Usage (PowerShell):
     $env:JOBSCOUT_API_URL = "https://your-app.onrender.com"
     $env:JOBSCOUT_API_SECRET = "your_secret"
     python -m tools.bulk_upload_to_render `
-        --source-dir "C:\\Users\\naren\\OneDrive\\Desktop\\Resume Easy"
+        --source-dir "~/resumes"
 
 Flags:
     --dry-run            Parse + plan only, send nothing.
@@ -34,12 +34,10 @@ from pathlib import Path
 
 import requests
 
-# Recommended exclude regex for the bulk of "noise" files in
-# C:\Users\naren\OneDrive\Desktop\Resume Easy. Surfaced via --help; not
-# applied by default so this stays a generic tool.
-RECOMMENDED_EXCLUDE = (
-    r"(?i)^(?:jayanth|lankipalli|naru_kiran|sai_maruthi|siva\s+chandan)"
-)
+# Example exclude regex for files you do not want uploaded (for instance
+# draft copies). Surfaced via --help; not applied by default so this stays
+# a generic tool.
+RECOMMENDED_EXCLUDE = r"(?i)^Draft_"
 
 # Make ``storage.resume_vault`` importable when run as a script.
 _HERE = Path(__file__).resolve().parent

@@ -23,7 +23,7 @@ export function MRow({l,v,c,t}) {
 export function Chk({done,label,detail,t}) {
   return (
     <div style={{display:"flex",alignItems:"flex-start",gap:12}}>
-      <span style={{fontSize:18,marginTop:1}}>{done?"✅":"⬜"}</span>
+      <span style={{fontSize:12,fontWeight:700,marginTop:3,minWidth:42,color:done?t.ok:t.txM}}>{done?"Done":"To do"}</span>
       <div>
         <div style={{fontSize:15,fontWeight:600,color:done?t.ok:t.txM}}>{label}</div>
         <div style={{fontSize:13,color:t.txM,marginTop:3}}>{detail}</div>

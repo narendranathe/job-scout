@@ -1,4 +1,4 @@
-"""PRD #159 slice 5: ``python -m direct doctor`` (offline, read-only, value-free, tested exit codes)."""
+"""``python -m direct doctor`` (offline, read-only, value-free, tested exit codes)."""
 
 from __future__ import annotations
 

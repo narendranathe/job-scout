@@ -1,4 +1,4 @@
-"""PRD #158 slice 2: under the cap, lane-title roles are fetched first (then tier, then age)."""
+"""Under the cap, lane-title roles are fetched first (then tier, then age)."""
 
 from direct.models import NormalizedRole, PipelineRole, Target
 from direct.stages.detail_fetch import DetailFetchStage, fetch_priority

@@ -1,4 +1,4 @@
-"""Shared helpers for the PRD #159 (safe real-profile mode) tests.  Contains no tests.
+"""Shared helpers for the safe real-profile mode tests.  Contains no tests.
 
 Every "candidate fact" here is an obviously fake sentinel string, so a leak is a
 plain substring match.  The synthetic profile is ``fixtures/safe/candidate_sentinel.json``.

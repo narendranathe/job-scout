@@ -1,4 +1,4 @@
-"""PRD #160 slices 2-4: the tracked targets/verified.json (live results, robots hosts, ToS review dates)."""
+"""The tracked targets/verified.json (live results, robots hosts, ToS review dates)."""
 
 from __future__ import annotations
 

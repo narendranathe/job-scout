@@ -1,4 +1,4 @@
-"""PRD #158 slice 5: ``python -m direct calibrate`` - thresholds from synthetic labels (offline)."""
+"""``python -m direct calibrate`` - thresholds from synthetic labels (offline)."""
 
 import json
 import logging

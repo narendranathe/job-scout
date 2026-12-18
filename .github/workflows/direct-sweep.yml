@@ -24,7 +24,7 @@
 #
 #  Secrets.  The three alert secrets (DISCORD_WEBHOOK_URL, TELEGRAM_BOT_TOKEN,
 #  TELEGRAM_CHAT_ID) reach the digest and alarms steps and nowhere else.  Two more
-#  exist for a REAL candidate profile on the runner (PRD #159), both optional:
+#  exist for a REAL candidate profile on the runner, both optional:
 #    DIRECT_CANDIDATE_JSON_B64  base64 of candidate.local.json (`base64 -w0 candidate.local.json`).
 #                               Decoded in memory by the doctor step and written to a
 #                               0600 temp file by the "Materialize candidate profile" step,
@@ -70,7 +70,7 @@
 #
 #  Both stores hold the STAGING directory (.direct-staging), never the working
 #  database (.direct-state).  What the staging directory may contain is decided by
-#  `python -m direct.safe.state_cli` (PRD #159):
+#  `python -m direct.safe.state_cli`:
 #    placeholder profile                        plain direct.db (nothing about the owner)
 #    real profile + DIRECT_STATE_PASSPHRASE     direct.db.enc, ciphertext only
 #    real profile, no passphrase (or no openssl) NOTHING is saved and the critical

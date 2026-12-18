@@ -1,4 +1,4 @@
-"""The ``import-registry --dry-run`` report (PRD #159, slice 6).
+"""The ``import-registry --dry-run`` report.
 
 Before the first digest the owner wants to know whether the apply registry /
 Notion export was understood: how many rows were usable, which rows were not,

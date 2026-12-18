@@ -1,4 +1,4 @@
-"""Threshold calibration from the owner's labels (PRD #158, slice 5).
+"""Threshold calibration from the owner's labels.
 
 Input: the labels written by ``python -m direct label`` (keep / maybe / skip) joined
 with the scores the semantic stage stored.  Output: a proposed ``thresholds.pass``

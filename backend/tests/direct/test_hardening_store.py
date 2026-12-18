@@ -1,4 +1,4 @@
-"""PRD #161 slice 3: store.delete_kv and the lease length stored with the claim.
+"""Store.delete_kv and the lease length stored with the claim.
 
 Includes the migration test: a database built by #157's schema module (kept
 verbatim as ``fixtures/hardening/schema_pr157.py.txt``) is upgraded without

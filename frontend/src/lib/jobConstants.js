@@ -8,17 +8,17 @@
  */
 
 /**
- * ATS metadata: per-platform display label, color, and icon. Used by
+ * ATS metadata: per-platform display label and color. Used by
  * JobCard chips and the ATS-distribution chart in Analytics.
  */
 export const ATS_META = {
-  greenhouse:      {l:"Greenhouse",    c:"#3D8B6E",i:"🌿"},
-  lever:           {l:"Lever",         c:"#6B5B8D",i:"⚡"},
-  ashby:           {l:"Ashby",         c:"#C0776E",i:"💎"},
-  smartrecruiters: {l:"SmartRecr.",    c:"#5B7B8D",i:"🎯"},
-  bamboohr:        {l:"BambooHR",      c:"#73B761",i:"🎋"},
-  workday:         {l:"Workday",       c:"#E86339",i:"💼"},
-  unknown:         {l:"Other",         c:"#7A7A7A",i:"📄"},
+  greenhouse:      {l:"Greenhouse",    c:"#3D8B6E"},
+  lever:           {l:"Lever",         c:"#6B5B8D"},
+  ashby:           {l:"Ashby",         c:"#C0776E"},
+  smartrecruiters: {l:"SmartRecr.",    c:"#5B7B8D"},
+  bamboohr:        {l:"BambooHR",      c:"#73B761"},
+  workday:         {l:"Workday",       c:"#E86339"},
+  unknown:         {l:"Other",         c:"#7A7A7A"},
 };
 
 /**
@@ -62,9 +62,9 @@ export const EMPTY_ARR = Object.freeze([]);
  * alone. Screen readers and color-blind users see the same information.
  */
 export function jobFitTone(pct, t) {
-  if (pct >= 75) return { fg: t.ok, bg: `${t.ok}18`, bd: `${t.ok}40`, label: "Strong",   icon: "🟢" };
-  if (pct >= 50) return { fg: t.wm, bg: `${t.wm}18`, bd: `${t.wm}40`, label: "Moderate", icon: "🟡" };
-  return            { fg: t.er, bg: `${t.er}18`, bd: `${t.er}40`, label: "Weak",     icon: "🔴" };
+  if (pct >= 75) return { fg: t.ok, bg: `${t.ok}18`, bd: `${t.ok}40`, label: "Strong",   icon: "High" };
+  if (pct >= 50) return { fg: t.wm, bg: `${t.wm}18`, bd: `${t.wm}40`, label: "Moderate", icon: "Mid" };
+  return            { fg: t.er, bg: `${t.er}18`, bd: `${t.er}40`, label: "Weak",     icon: "Low" };
 }
 
 /**
@@ -74,7 +74,7 @@ export function jobFitTone(pct, t) {
  * matching backend migration.
  */
 export const ST_COLOR = {saved:"#4A7C9F",applied:"#3D8B6E",interview:"#C4A77D",offer:"#2D5A4A",rejected:"#B85450"};
-export const ST_LABEL = {saved:"🔖 Save",applied:"✅ Applied",interview:"📞 Interview",offer:"🎉 Offer",rejected:"✗ Pass"};
+export const ST_LABEL = {saved:"Save",applied:"Applied",interview:"Interview",offer:"Offer",rejected:"Pass"};
 
 /**
  * "Platinum" tier check — jobs scraped from Tier 0 dream companies are

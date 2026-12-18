@@ -1,6 +1,6 @@
 """Tests for the 5 onboarding-wizard columns added to user_profile.
 
-PRD #89 Slice 1. The migration must be idempotent (running init twice
+The migration must be idempotent (running init twice
 should not raise), and the new columns must survive a get/update/get
 round-trip with the right Python types.
 """

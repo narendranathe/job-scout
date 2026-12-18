@@ -18,7 +18,7 @@ REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..")
 WORKFLOW = os.path.join(REPO, ".github", "workflows", "direct-sweep.yml")
 EXISTING = os.path.join(REPO, ".github", "workflows", "scrape-and-deploy.yml")
 ALLOWED_SECRETS = {"DISCORD_WEBHOOK_URL", "TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID",
-                   "DIRECT_CANDIDATE_JSON_B64", "DIRECT_STATE_PASSPHRASE"}   # the last two: PRD #159, pinned in test_safe_workflow.py
+                   "DIRECT_CANDIDATE_JSON_B64", "DIRECT_STATE_PASSPHRASE"}   # the last two are for safe real-profile mode, pinned in test_safe_workflow.py
 SAFE_MODE_STEPS = {"Doctor (preflight)", "Materialize candidate profile", "Restore state (decrypt)", "Save state (encrypt)"}
 
 

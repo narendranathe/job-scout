@@ -1,4 +1,4 @@
-"""PRD #159 slice 6: ``python -m direct init`` writes candidate.local.json (0600), asks hidden questions with
+"""``python -m direct init`` writes candidate.local.json (0600), asks hidden questions with
 getpass and prints no candidate value back (sentinel tests)."""
 
 from __future__ import annotations

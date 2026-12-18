@@ -7,7 +7,7 @@ Routes that share the user-profile storage layer:
     POST /api/resume       — paste resume text, extract skills, persist
     POST /api/verify-pin   — check dashboard PIN (deprecated; kept for back-compat)
     POST /api/set-pin      — change dashboard PIN (auth-gated)
-    POST /api/login        — PIN → signed session cookie + CSRF token (PRD #89 Slice 1)
+    POST /api/login        — PIN → signed session cookie + CSRF token
     POST /api/logout       — clear the session cookie
 
 All write paths gate via ``routes._auth.require_auth`` which accepts
@@ -99,7 +99,7 @@ def api_update_profile():
 
     Side effect: when ``tracked_companies`` adds names that aren't in
     ``config/companies.py``, fire a rate-limited Discord ping to the
-    maintainer (PRD #89 Slice 4 / Q1). Failure to ping is swallowed —
+    maintainer (unscraped-company tracking). Failure to ping is swallowed —
     it's a notification, not a correctness invariant.
     """
     if request.method == "OPTIONS":
@@ -252,7 +252,7 @@ def api_login():
     the security note below.
 
     Why this is safe for the onboarding wizard: the wizard's PinSetup
-    component (PRD #89 Slice 3, step 6) first calls ``POST /api/set-pin``
+    component (step 6) first calls ``POST /api/set-pin``
     using whatever auth the early steps relied on (Bearer token when
     ``API_SECRET`` is set, dev-mode passthrough when it isn't) and only
     then calls ``POST /api/login`` with the freshly created PIN. By the

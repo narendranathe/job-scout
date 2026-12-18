@@ -1,6 +1,6 @@
 """Tests for /api/vault/parse-filename — the wizard's drag-drop preview.
 
-PRD #89 Slice 3. Three things must hold:
+Three things must hold:
 
 1. No auth required (the wizard runs this before login).
 2. Returns the same shape as ``parse_resume_filename()``.

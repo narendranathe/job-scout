@@ -224,7 +224,7 @@ not retried by another route.
 3. Not collectable: `ats = "portal_unsupported"`, `params.status` `restricted`
    or `unsupported`, a reason and the careers search URL.
 
-## 5. ATS vendors, second pass (2026-12-17, PRD #160 slice 5)
+## 5. ATS vendors, second pass (2026-12-17)
 
 Decision first, code second: each vendor below got a dated robots.txt and terms check
 *before* any collector would have been written. **Outcome: five documented decisions, zero
@@ -283,7 +283,7 @@ checked (Citi 2026-12-16, BlackRock 2026-12-17). Decision: **manual-only** for t
 endpoint, no collector. BlackRock is a `portal_unsupported` gap; the sitemap route needs a
 human review of BlackRock's terms first.
 
-### 5.6 Live-request log (PRD #160, budget 150)
+### 5.6 Live-request log (budget 150)
 
 137 transport calls were made through `PoliteClient` in total (robots.txt fetches and the
 two proxy-refused attempts included): 9 for this section and the first probe (two

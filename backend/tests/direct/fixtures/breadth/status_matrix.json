@@ -1,5 +1,5 @@
 {
-  "_comment": "One row per coverage status (PRD #160 slice 1). collector_status/detail/roles are what a scripted collector returns on the SECOND and THIRD sweep after a first ok sweep stored roles A and B; expected_status is what the pipeline records; closes says whether role B (absent from the roles list) is closed after those two sweeps. Only an ok board may close roles. Synthetic data only.",
+  "_comment": "One row per coverage status . collector_status/detail/roles are what a scripted collector returns on the SECOND and THIRD sweep after a first ok sweep stored roles A and B; expected_status is what the pipeline records; closes says whether role B (absent from the roles list) is closed after those two sweeps. Only an ok board may close roles. Synthetic data only.",
   "rows": [
     {"collector_status": "ok", "detail": "pages=1; roles=1", "roles": ["A"], "expected_status": "ok", "closes": true},
     {"collector_status": "ok", "detail": "pages=1; roles=0", "roles": [], "expected_status": "empty", "closes": false},

@@ -24,7 +24,7 @@ COMPANIES = [
     # ═══════════════════════════════════════
 
     # ── Quant/HFT (Playwright scrapers — see scrapers/playwright_scraper.py) ──
-    # These companies have no public ATS API. Scraped via Playwright in Slice 3.
+    # These companies have no public ATS API. Scraped via Playwright.
     # Listed here for config completeness; main.py skips ats=playwright in API loop.
     {"name": "Jane Street",          "ats": "playwright", "slug": "janestreet",    "tier": 0},
     {"name": "Two Sigma",            "ats": "playwright", "slug": "twosigma",      "tier": 0},
@@ -237,7 +237,7 @@ COMPANIES = [
     {"name": "Target",          "ats": "workday", "slug": "target",        "wd_instance": "wd1", "wd_board": "TGT_External",    "tier": 3},
     {"name": "Deloitte",        "ats": "workday", "slug": "deloitte",      "wd_instance": "wd5", "wd_board": "DeloitteCareers", "tier": 3},
 
-    # ── Workday expansion (CLAUDE.md tech-debt #6): bumping coverage 9 → 15 ──
+    # ── Workday expansion: coverage bumped from 9 to 15 companies ──
     # Picked Fortune 500 employers with active Data Engineering / ML hiring
     # that aren't already on the list under another ATS. URL format triples
     # below were sourced from each company's public careers portal. The

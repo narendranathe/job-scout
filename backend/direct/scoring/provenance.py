@@ -1,4 +1,4 @@
-"""How a stored score was produced (PRD #158): description present or title-only,
+"""How a stored score was produced: description present or title-only,
 which embedder, whether reranked.
 
 The semantic stage persists the reason ``semantic.SEM_TITLE_ONLY`` when a role was

@@ -15,16 +15,16 @@ const Box = ({ t, tone, icon, testId, children }) => {
 export function CoverageNotices({ t, doc, schemaNewer, source, feedCap }) {
   const items = [];
   if (schemaNewer) items.push(
-    <Box key="schema" t={t} tone="warn" icon="⚠" testId="cov-warn-schema">
+    <Box key="schema" t={t} tone="warn" icon="!" testId="cov-warn-schema">
       This coverage file uses a newer schema (v{doc.schema_version}) than the dashboard understands; some sections may be missing.
     </Box>);
   if (doc.flags.candidate_is_example) items.push(
-    <Box key="example" t={t} tone="warn" icon="⚠" testId="cov-warn-example">
+    <Box key="example" t={t} tone="warn" icon="!" testId="cov-warn-example">
       <strong>Example profile in use.</strong> The last sweep scored roles against the placeholder profile, so verdicts do not reflect a real candidate.
       Create <code>backend/direct/candidate.local.json</code> (gitignored).
     </Box>);
   if (doc.flags.degraded.length) items.push(
-    <Box key="degraded" t={t} tone="warn" icon="⚠" testId="cov-warn-degraded">
+    <Box key="degraded" t={t} tone="warn" icon="!" testId="cov-warn-degraded">
       <strong>Degraded components.</strong> Results are less precise until these recover:
       <ul style={{ margin: "4px 0 0 18px" }}>{doc.flags.degraded.map((d) => <li key={d}>{d}</li>)}</ul>
     </Box>);
@@ -33,7 +33,7 @@ export function CoverageNotices({ t, doc, schemaNewer, source, feedCap }) {
       The coverage file hit its size limit: {doc.targets_omitted || 0} healthy targets were left out of the table (problems are always kept).
     </Box>);
   if (feedCap && feedCap.hidden > 0) items.push(
-    <Box key="cap" t={t} tone="warn" icon="⚠" testId="cov-feedcap">
+    <Box key="cap" t={t} tone="warn" icon="!" testId="cov-feedcap">
       <strong>Feed cap:</strong> {feedCap.total} active jobs tracked, only {feedCap.shown} shown in the Jobs feed.
       {" "}{feedCap.hidden} are invisible there. Direct PASS/MAYBE roles are listed without that cap.
     </Box>);
