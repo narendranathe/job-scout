@@ -13,6 +13,14 @@ import pytest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
+
+@pytest.fixture(autouse=True)
+def _fictional_vault_names(monkeypatch):
+    """Parse and write vault filenames with a fictional owner name."""
+    monkeypatch.setenv("VAULT_OWNER_PREFIX", "Jordan")
+    monkeypatch.setenv("VAULT_NAME_PREFIXES", "Jordan_Lee_,Lee_Jordan_,JordanLee,Jordan_,Jordan")
+    monkeypatch.setenv("VAULT_ROLE_FIRST_PREFIXES", "Jo_,Jo")
+
 SECRET = "test-secret-xyz"
 
 
@@ -49,7 +57,7 @@ def test_parse_filename_no_auth_required(client):
     """No Authorization header → still 200. Key acceptance criterion."""
     resp = client.post(
         "/api/vault/parse-filename",
-        json={"filename": "Narendranath_GS_DE.pdf"},
+        json={"filename": "Jordan_GS_DE.pdf"},
     )
     assert resp.status_code == 200, (
         f"unauthenticated request rejected: {resp.status_code} "
@@ -60,7 +68,7 @@ def test_parse_filename_no_auth_required(client):
 def test_parse_filename_returns_company_and_role(client):
     resp = client.post(
         "/api/vault/parse-filename",
-        json={"filename": "Narendranath_GS_DE.pdf"},
+        json={"filename": "Jordan_GS_DE.pdf"},
     )
     data = resp.get_json()
     assert data["company"] == "Goldman Sachs"
@@ -70,7 +78,7 @@ def test_parse_filename_returns_company_and_role(client):
 def test_parse_filename_returns_expected_keys(client):
     resp = client.post(
         "/api/vault/parse-filename",
-        json={"filename": "Narendranath_Meta_MLE.pdf"},
+        json={"filename": "Jordan_Meta_MLE.pdf"},
     )
     data = resp.get_json()
     for k in ("original_filename", "company", "role", "version_key",
@@ -119,7 +127,7 @@ def test_parse_filename_with_bearer_token_also_works(client):
     """Bearer auth shouldn't be rejected either — the gate is just open."""
     resp = client.post(
         "/api/vault/parse-filename",
-        json={"filename": "Narendranath_Meta_MLE.pdf"},
+        json={"filename": "Jordan_Meta_MLE.pdf"},
         headers={"Authorization": f"Bearer {SECRET}"},
     )
     assert resp.status_code == 200
@@ -170,7 +178,7 @@ def test_parse_filename_exception_returns_400_not_500(client, monkeypatch):
     )
     resp = client.post(
         "/api/vault/parse-filename",
-        json={"filename": "Narendranath_GS_DE.pdf"},
+        json={"filename": "Jordan_GS_DE.pdf"},
     )
     assert resp.status_code == 400, (
         f"expected 400 from trapped exception, got {resp.status_code}: "
@@ -216,7 +224,7 @@ def test_parse_filename_exception_does_not_leak_partial_parse(client, monkeypatc
     )
     resp = client.post(
         "/api/vault/parse-filename",
-        json={"filename": "Narendranath_GS_DE.pdf"},
+        json={"filename": "Jordan_GS_DE.pdf"},
     )
     body = resp.get_json()
     # The structured 400 may echo the original filename back (helpful
@@ -240,7 +248,7 @@ def test_parse_filename_semaphore_releases_after_success(client):
     for i in range(10):
         resp = client.post(
             "/api/vault/parse-filename",
-            json={"filename": f"Narendranath_GS_DE_{i}.pdf"},
+            json={"filename": f"Jordan_GS_DE_{i}.pdf"},
         )
         assert resp.status_code == 200, (
             f"semaphore appears to be leaking — call {i} got "
@@ -290,7 +298,7 @@ def test_parse_filename_concurrency_cap_rejects_with_503(client):
     try:
         resp = client.post(
             "/api/vault/parse-filename",
-            json={"filename": "Narendranath_GS_DE.pdf"},
+            json={"filename": "Jordan_GS_DE.pdf"},
         )
         assert resp.status_code == 503, (
             f"expected 503 when cap saturated, got {resp.status_code}"
@@ -315,7 +323,7 @@ def test_parse_filename_cap_recovers_after_release(client):
     vault_routes._parse_filename_semaphore.acquire(blocking=False)
     resp = client.post(
         "/api/vault/parse-filename",
-        json={"filename": "Narendranath_GS_DE.pdf"},
+        json={"filename": "Jordan_GS_DE.pdf"},
     )
     assert resp.status_code == 503
 
@@ -325,7 +333,7 @@ def test_parse_filename_cap_recovers_after_release(client):
     # 3) Should be 200 again.
     resp = client.post(
         "/api/vault/parse-filename",
-        json={"filename": "Narendranath_GS_DE.pdf"},
+        json={"filename": "Jordan_GS_DE.pdf"},
     )
     assert resp.status_code == 200
 
@@ -348,7 +356,7 @@ def test_parse_filename_bad_body_does_not_consume_slot(client):
 
     resp = client.post(
         "/api/vault/parse-filename",
-        json={"filename": "Narendranath_GS_DE.pdf"},
+        json={"filename": "Jordan_GS_DE.pdf"},
     )
     assert resp.status_code == 200, (
         "validation rejects appear to be consuming the concurrency slot"

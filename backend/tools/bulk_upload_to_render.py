@@ -3,7 +3,7 @@
 Run this from your laptop (NOT inside the Render container) to walk a local
 folder of PDFs and POST each one to ``/api/vault/upload``. Filenames are
 parsed with the same ``parse_resume_filename`` logic the server uses, so
-``Narendranath_GS_data.pdf`` is registered as ``Goldman Sachs / Data Engineer``.
+``Jordan_GS_data.pdf`` is registered as ``Goldman Sachs / Data Engineer``.
 
 Usage (PowerShell):
 
@@ -156,7 +156,7 @@ def main(argv: list[str] | None = None) -> int:
         help=(
             "Regex matched (case-insensitive, via .search) against each "
             "filename; matches are skipped. Recommended for the "
-            "Resume Easy folder: "
+            "a large folder of mixed files: "
             + RECOMMENDED_EXCLUDE
         ),
     )

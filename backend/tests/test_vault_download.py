@@ -23,6 +23,14 @@ import pytest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 
+@pytest.fixture(autouse=True)
+def _fictional_vault_names(monkeypatch):
+    """Parse and write vault filenames with a fictional owner name."""
+    monkeypatch.setenv("VAULT_OWNER_PREFIX", "Jordan")
+    monkeypatch.setenv("VAULT_NAME_PREFIXES", "Jordan_Lee_,Lee_Jordan_,JordanLee,Jordan_,Jordan")
+    monkeypatch.setenv("VAULT_ROLE_FIRST_PREFIXES", "Jo_,Jo")
+
+
 # Smallest valid PDF header — the route doesn't parse beyond the magic
 # bytes, so anything starting with %PDF- is fine for the download path.
 _VALID_PDF = b"%PDF-1.4\n%fake content for download test\n"
@@ -108,14 +116,14 @@ def test_download_pdf_happy_path(client_no_secret):
     """Valid version_key → 200, application/pdf, attachment Content-Disposition."""
     c, vault_dir = client_no_secret
     # Seed a PDF whose parsed filename → version_key "meta_ml".
-    _seed_vault(vault_dir, "Narendranath_Meta_ML.pdf")
+    _seed_vault(vault_dir, "Jordan_Meta_ML.pdf")
 
     resp = c.get("/api/vault/version/meta_ml/pdf")
     assert resp.status_code == 200, resp.get_data(as_text=True)
     assert resp.headers["Content-Type"].startswith("application/pdf")
     cd = resp.headers.get("Content-Disposition", "")
     assert "attachment" in cd.lower()
-    assert "Narendranath_Meta_ML.pdf" in cd
+    assert "Jordan_Meta_ML.pdf" in cd
     # The streamed body is the file we wrote.
     assert resp.data.startswith(b"%PDF-")
     assert resp.data == _VALID_PDF
@@ -125,7 +133,7 @@ def test_download_pdf_returns_actual_bytes(client_no_secret):
     """Body must be the exact bytes on disk, not a JSON wrapper."""
     c, vault_dir = client_no_secret
     payload = b"%PDF-1.4\n" + b"BINARY-MARKER-XYZ" + b"\n%%EOF"
-    _seed_vault(vault_dir, "Narendranath_Stripe.pdf", pdf_bytes=payload)
+    _seed_vault(vault_dir, "Jordan_Stripe.pdf", pdf_bytes=payload)
 
     resp = c.get("/api/vault/version/stripe/pdf")
     assert resp.status_code == 200
@@ -171,7 +179,7 @@ def test_download_pdf_traversal_keys_rejected(client_no_secret, bad_key):
     c, vault_dir = client_no_secret
     # Seed a real file so a successful traversal would actually find
     # something to leak.
-    _seed_vault(vault_dir, "Narendranath_Meta.pdf")
+    _seed_vault(vault_dir, "Jordan_Meta.pdf")
 
     resp = c.get(f"/api/vault/version/{bad_key}/pdf")
     assert resp.status_code in (400, 404), (
@@ -206,7 +214,7 @@ def test_download_pdf_symlink_escape_refused(tmp_path, monkeypatch):
         f.write(b"%PDF-1.4\nSECRET-OUTSIDE-VAULT\n")
 
     # Symlink inside the vault → secret outside the vault.
-    symlink_path = os.path.join(vault_dir, "pdf", "Narendranath_Evil.pdf")
+    symlink_path = os.path.join(vault_dir, "pdf", "Jordan_Evil.pdf")
     try:
         os.symlink(secret_path, symlink_path)
     except (OSError, NotImplementedError):
@@ -237,7 +245,7 @@ def test_download_pdf_symlink_escape_refused(tmp_path, monkeypatch):
 def test_download_pdf_requires_auth_when_secret_set(client_with_secret):
     """API_SECRET set, no Authorization header → 401, even for valid key."""
     c, vault_dir = client_with_secret
-    _seed_vault(vault_dir, "Narendranath_Meta.pdf")
+    _seed_vault(vault_dir, "Jordan_Meta.pdf")
 
     resp = c.get("/api/vault/version/meta/pdf")
     assert resp.status_code == 401
@@ -247,7 +255,7 @@ def test_download_pdf_requires_auth_when_secret_set(client_with_secret):
 def test_download_pdf_with_bearer_returns_200(client_with_secret):
     """API_SECRET set, correct Bearer token → 200 + PDF body."""
     c, vault_dir = client_with_secret
-    _seed_vault(vault_dir, "Narendranath_Meta.pdf")
+    _seed_vault(vault_dir, "Jordan_Meta.pdf")
 
     resp = c.get(
         "/api/vault/version/meta/pdf",
@@ -261,7 +269,7 @@ def test_download_pdf_with_bearer_returns_200(client_with_secret):
 def test_download_pdf_wrong_bearer_returns_401(client_with_secret):
     """API_SECRET set, wrong Bearer token → 401."""
     c, vault_dir = client_with_secret
-    _seed_vault(vault_dir, "Narendranath_Meta.pdf")
+    _seed_vault(vault_dir, "Jordan_Meta.pdf")
 
     resp = c.get(
         "/api/vault/version/meta/pdf",

@@ -1,9 +1,13 @@
 """
-Your personal profile — the relevance engine scores every scraped job against this.
+Defaults for the legacy keyword scorer and the dream-job alerts.
 
-Edit these to match your actual skills and preferences.
-Skills are extracted from your resume automatically when you POST to /api/resume,
-but the values here act as permanent defaults that always apply.
+This file is a neutral template. Search ranking uses the profile graph built by
+``python backend/cli.py profile import``; the values here only feed
+``core/relevance.py`` (the legacy keyword scorer) and the alerts.
+
+Edit them to match your own skills and preferences. Skills are extracted from
+your resume when you POST to /api/resume, but the values here act as permanent
+defaults that always apply.
 """
 
 # Niche AI/LLM-tooling terms. Surfaced as a separate UI lane (not a score boost)
@@ -43,7 +47,7 @@ PROFILE = {
         "pytorch", "tensorflow", "scikit-learn",
         "tableau", "powerbi", "looker",
         "flink", "kinesis", "data mesh",
-        # Quant/HFT skills — relevant for Jane Street, Two Sigma, Citadel etc.
+        # Quant and low-latency trading skills
         "numpy", "pandas", "scipy", "quantitative", "statistical modeling",
         "backtesting", "systematic", "low latency", "c++", "java",
         "distributed systems", "high performance", "real-time",
@@ -51,11 +55,9 @@ PROFILE = {
     ],
 
     # ── Preferred locations (10% of score) ─────────────────────────────
-    # Remote + TX cities are primary. NYC/Chicago added for quant firms.
-    "preferred_locations": [
-        "remote", "dallas", "tx", "texas", "austin", "plano",
-        "new york", "nyc", "new york city", "chicago",
-    ],
+    # Substrings matched against a job's location. Remote jobs always match.
+    # Add the cities or states you would work in, e.g. "new york", "chicago".
+    "preferred_locations": ["Remote"],
 
     # ── Experience level keywords (10% of score) ────────────────────────
     # You're targeting senior+ roles — these boost the score
@@ -65,8 +67,9 @@ PROFILE = {
     ],
 
     # ── H1B / visa sponsorship ──────────────────────────────────────────
-    # True = sponsorship signal boosts score; "no sponsorship" penalizes
-    "needs_sponsorship": True,
+    # True = sponsorship signal boosts score; "no sponsorship" penalizes.
+    # Off by default; turn it on if you need visa sponsorship.
+    "needs_sponsorship": False,
 
     # ── Minimum relevance score to store ────────────────────────────────
     # Jobs below this are filtered out entirely (saves DB space)
@@ -79,22 +82,13 @@ PROFILE = {
 
     # ── Dream companies ──────────────────────────────────────────────────
     # These are set via DREAM_COMPANIES env var on Render.
-    # Kept here as documentation of intent — the notifier reads env var.
+    # The names below are examples only; the notifier reads the env var.
     "_dream_companies_reference": [
         "Anthropic", "OpenAI", "Stripe", "Databricks", "Snowflake",
-        "Goldman Sachs", "Walmart", "Apple", "NVIDIA", "Google",
-        "Microsoft", "Disney", "Citadel", "Citadel Securities", "AQR Capital",
-        "Hudson River Trading", "Jane Street", "Two Sigma", "Jump Trading",
-        "SIG", "IMC Trading", "Bridgewater Associates", "Flow Traders",
-        "Tower Research Capital", "Millennium Management",
-        "Point72", "Optiver", "Virtu Financial", "PIMCO",
-        "Netflix", "Meta", "Spotify", "Fidelity", "Uber",
-        "Bloomberg", "Morgan Stanley", "BlackRock", "DoorDash", "Amazon",
-        "Salesforce", "JP Morgan Chase",
     ],
 
     # ── Dream role keywords ──────────────────────────────────────────────
-    # Kept here as documentation — notifier reads DREAM_ROLE_KEYWORDS env var
+    # Examples only; the notifier reads the DREAM_ROLE_KEYWORDS env var
     "_dream_roles_reference": [
         "data engineer", "senior data engineer", "sr data engineer",
         "ml engineer", "ai engineer", "analytics engineer", "analytical engineer",

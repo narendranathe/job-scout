@@ -8,8 +8,10 @@ The taxonomy is the single source of truth for:
 
 If the taxonomy changes shape, the wizard picker breaks. If a role's
 abbrev list changes silently, the filename parser drifts and every
-"Naren_GS_DE.pdf" stops parsing. The snapshot tests below pin both.
+"Jo_GS_DE.pdf" stops parsing. The snapshot tests below pin both.
 """
+import pytest
+
 from config.role_taxonomy import (
     ROLES,
     role_by_key,
@@ -17,6 +19,14 @@ from config.role_taxonomy import (
     all_abbrevs,
     alias_map,
 )
+
+
+@pytest.fixture(autouse=True)
+def _fictional_vault_names(monkeypatch):
+    """Parse and write vault filenames with a fictional owner name."""
+    monkeypatch.setenv("VAULT_OWNER_PREFIX", "Jordan")
+    monkeypatch.setenv("VAULT_NAME_PREFIXES", "Jordan_Lee_,Lee_Jordan_,JordanLee,Jordan_,Jordan")
+    monkeypatch.setenv("VAULT_ROLE_FIRST_PREFIXES", "Jo_,Jo")
 
 
 def test_taxonomy_has_at_least_8_roles():
@@ -137,10 +147,10 @@ def test_resume_filename_parser_still_works():
     role fields coming back wrong.
     """
     from storage.resume_vault import parse_resume_filename
-    parsed = parse_resume_filename("Narendranath_GS_DE.pdf")
+    parsed = parse_resume_filename("Jordan_GS_DE.pdf")
     assert parsed["company"] == "Goldman Sachs"
     assert parsed["role"] == "Data Engineer"
 
-    parsed = parse_resume_filename("Narendranath_Meta_MLE.pdf")
+    parsed = parse_resume_filename("Jordan_Meta_MLE.pdf")
     assert parsed["company"] == "Meta"
     assert parsed["role"] == "ML Engineer"

@@ -25,7 +25,7 @@ Usage:
     python vault_cli.py stats
 
     # Parse a filename to see how it's interpreted
-    python vault_cli.py parse "Narendranath_GS_data.pdf"
+    python vault_cli.py parse "Jordan_GS_data.pdf"
 """
 
 import argparse

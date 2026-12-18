@@ -13,6 +13,14 @@ import pytest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 
+@pytest.fixture(autouse=True)
+def _fictional_vault_names(monkeypatch):
+    """Parse and write vault filenames with a fictional owner name."""
+    monkeypatch.setenv("VAULT_OWNER_PREFIX", "Jordan")
+    monkeypatch.setenv("VAULT_NAME_PREFIXES", "Jordan_Lee_,Lee_Jordan_,JordanLee,Jordan_,Jordan")
+    monkeypatch.setenv("VAULT_ROLE_FIRST_PREFIXES", "Jo_,Jo")
+
+
 @pytest.fixture
 def client(tmp_path, monkeypatch):
     """Flask test client with isolated DB + isolated vault directory."""
@@ -71,7 +79,7 @@ def _seed_version(client, version_key="goldman_sachs_data",
     pdf_path = None
     if create_pdf:
         if pdf_filename is None:
-            pdf_filename = f"Narendranath_{version_key}.pdf"
+            pdf_filename = f"Jordan_{version_key}.pdf"
             assert parse_resume_filename(pdf_filename)["version_key"] == version_key, (
                 f"Test fixture mismatch: {pdf_filename!r} parses to "
                 f"{parse_resume_filename(pdf_filename)['version_key']!r}, "
@@ -162,7 +170,7 @@ def test_delete_db_row_only_when_pdf_missing(client):
 def test_delete_pdf_only_when_db_row_missing(client):
     """PDF on disk but no DB row → 200, file gone."""
     version_key = "goldman_sachs_data"
-    fname = f"Narendranath_{version_key}.pdf"
+    fname = f"Jordan_{version_key}.pdf"
     pdf_path = os.path.join(client._test_vault_dir, "pdf", fname)
     with open(pdf_path, "wb") as f:
         f.write(b"%PDF-1.4\nfake\n%%EOF\n")
@@ -345,7 +353,7 @@ def test_delete_symlink_target_outside_vault_is_refused(client, tmp_path):
     vault_dir = client._test_vault_dir
     pdf_dir = os.path.join(vault_dir, "pdf")
     # Use a filename that parses to a clean version_key.
-    symlink_name = "Narendranath_symlink_attack.pdf"
+    symlink_name = "Jordan_symlink_attack.pdf"
     symlink_path = os.path.join(pdf_dir, symlink_name)
 
     try:

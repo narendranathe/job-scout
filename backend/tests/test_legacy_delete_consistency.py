@@ -19,6 +19,14 @@ import pytest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 
+@pytest.fixture(autouse=True)
+def _fictional_vault_names(monkeypatch):
+    """Parse and write vault filenames with a fictional owner name."""
+    monkeypatch.setenv("VAULT_OWNER_PREFIX", "Jordan")
+    monkeypatch.setenv("VAULT_NAME_PREFIXES", "Jordan_Lee_,Lee_Jordan_,JordanLee,Jordan_,Jordan")
+    monkeypatch.setenv("VAULT_ROLE_FIRST_PREFIXES", "Jo_,Jo")
+
+
 @pytest.fixture
 def client(tmp_path, monkeypatch):
     """Flask test client with isolated DB + isolated vault directory.
@@ -77,7 +85,7 @@ def _seed_version(client, version_key="goldman_sachs_data"):
     conn.commit()
     conn.close()
 
-    pdf_filename = f"Narendranath_{version_key}.pdf"
+    pdf_filename = f"Jordan_{version_key}.pdf"
     parsed = parse_resume_filename(pdf_filename)["version_key"]
     assert parsed == version_key, (
         f"Test fixture mismatch: {pdf_filename!r} parses to {parsed!r}, "
@@ -138,7 +146,7 @@ def test_legacy_delete_response_shape_matches_vault_delete(client):
     assert body["db_row_deleted"] is True
     assert body["pdf_deleted"] is True
     assert body["text_deleted"] is True
-    assert body["pdf_filename"] == "Narendranath_meta_ml.pdf"
+    assert body["pdf_filename"] == "Jordan_meta_ml.pdf"
     # No absolute paths leaked.
     assert "pdf_path" not in body
     assert "text_path" not in body
