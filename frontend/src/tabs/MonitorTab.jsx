@@ -10,7 +10,8 @@
 import { ScrapeProgressBar } from "../components/ScrapeProgressBar.jsx";
 import { MRow, Chk } from "../components/MRow.jsx";
 import { timeAgo } from "../lib/format.js";
-import { RENDER_API } from "../lib/api.js";
+import { apiAvailable, apiBase } from "../lib/api.js";
+import { repoUrl } from "../lib/repo.js";
 
 export function MonitorTab({ state }) {
   const {
@@ -26,12 +27,15 @@ export function MonitorTab({ state }) {
     resetOnboardingLoading, resetOnboardingMsg, runResetOnboarding,
   } = state;
 
+  const api = apiAvailable();
+  const repo = repoUrl();
+
   return (
     <div className="two-col">
       {/* System Health */}
       <div style={{background:t.cd,borderRadius:14,padding:24,border:`1px solid ${t.bd}`,boxShadow:t.shS}}>
         <h3 style={{margin:"0 0 20px",fontSize:13,color:t.txM,fontWeight:700,textTransform:"uppercase",letterSpacing:".08em"}}>System Health</h3>
-        <MRow l="Data Source"    v={source==="render"?"Render (Live)":source==="static"?"Static":"Static Only"} c={source==="render"?t.ok:t.wm} t={t}/>
+        <MRow l="Data Source"    v={source==="api"?"API (Live)":source==="static"?"Static":"Static Only"} c={source==="api"?t.ok:t.wm} t={t}/>
         <MRow l="Last Refresh"   v={lastUpdated?timeAgo(lastUpdated):"—"} c={t.ac} t={t}/>
         {health && <>
           <MRow l="Server Status"  v={health.status==="idle"?"Idle":"⏳ Scraping..."} c={health.status==="scraping"?t.wm:t.ok} t={t}/>
@@ -43,9 +47,9 @@ export function MonitorTab({ state }) {
           <MRow l="Companies"      v={health.companies_tracked||0}             c={t.ac} t={t}/>
           {health.last_error && <MRow l="Last Error" v={health.last_error} c={t.er} t={t}/>}
         </>}
-        {!health && RENDER_API && (
+        {!health && api && (
           <div style={{fontSize:14,color:t.txM,padding:"12px 0"}}>
-            Render not responding — may be cold-starting (~30s). Check back shortly.
+            The API is not responding. If it runs on a free host it may be cold-starting (about 30s). Check back shortly.
           </div>
         )}
       </div>
@@ -55,21 +59,21 @@ export function MonitorTab({ state }) {
         <h3 style={{margin:"0 0 20px",fontSize:13,color:t.txM,fontWeight:700,textTransform:"uppercase",letterSpacing:".08em"}}>Manual Triggers</h3>
         <div style={{display:"flex",flexDirection:"column",gap:14}}>
 
-          {/* Render scrape button */}
+          {/* Scrape button */}
           <div style={{padding:18,borderRadius:12,background:t.bgS,border:`1px solid ${t.bd}`}}>
-            <div style={{fontSize:15,fontWeight:700,color:t.tx,marginBottom:6}}>Trigger Render Scrape</div>
+            <div style={{fontSize:15,fontWeight:700,color:t.tx,marginBottom:6}}>Trigger Scrape</div>
             <div style={{fontSize:13,color:t.txM,marginBottom:14}}>
-              Kick off an immediate full scrape on the Render server. Takes ~2–3 minutes.
-              {!RENDER_API && <span style={{color:t.er}}> (Set VITE_RENDER_URL to enable)</span>}
+              Kick off an immediate full scrape on the server. Takes ~2–3 minutes.
+              {!api && <span style={{color:t.er}}> (API not available in static mode)</span>}
             </div>
             {barVisible ? (
               <ScrapeProgressBar snap={scrapeProgress} t={t} />
             ) : (
-              <button onClick={triggerScrape} disabled={!RENDER_API}
+              <button onClick={triggerScrape} disabled={!api}
                 style={{padding:"11px 22px",borderRadius:9,border:"none",
-                  background:RENDER_API?t.gP:`${t.txM}20`,
-                  color:RENDER_API?"#fff":t.txM,
-                  fontSize:14,fontWeight:700,cursor:RENDER_API?"pointer":"not-allowed",
+                  background:api?t.gP:`${t.txM}20`,
+                  color:api?"#fff":t.txM,
+                  fontSize:14,fontWeight:700,cursor:api?"pointer":"not-allowed",
                   fontFamily:"inherit",transition:"all .15s"}}>
                 ▶ Run Scrape Now
               </button>
@@ -86,13 +90,13 @@ export function MonitorTab({ state }) {
             <div style={{fontSize:15,fontWeight:700,color:t.tx,marginBottom:6}}>Doctor</div>
             <div style={{fontSize:13,color:t.txM,marginBottom:14}}>
               Run server health probes: DB connectivity, scraper imports, recent scrape success, env vars, vault dirs, disk space.
-              {!RENDER_API && <span style={{color:t.er}}> (Set VITE_RENDER_URL to enable)</span>}
+              {!api && <span style={{color:t.er}}> (API not available in static mode)</span>}
             </div>
-            <button onClick={runDoctor} disabled={doctorLoading||!RENDER_API}
+            <button onClick={runDoctor} disabled={doctorLoading||!api}
               style={{padding:"11px 22px",borderRadius:9,border:"none",
-                background:doctorLoading?t.bgS:(RENDER_API?t.gP:`${t.txM}20`),
-                color:doctorLoading||!RENDER_API?t.txM:"#fff",
-                fontSize:14,fontWeight:700,cursor:doctorLoading||!RENDER_API?"not-allowed":"pointer",
+                background:doctorLoading?t.bgS:(api?t.gP:`${t.txM}20`),
+                color:doctorLoading||!api?t.txM:"#fff",
+                fontSize:14,fontWeight:700,cursor:doctorLoading||!api?"not-allowed":"pointer",
                 fontFamily:"inherit",transition:"all .15s"}}>
               {doctorLoading?"⏳ Running checks…":"▶ Run Doctor"}
             </button>
@@ -136,24 +140,24 @@ export function MonitorTab({ state }) {
             <div style={{fontSize:15,fontWeight:700,color:t.tx,marginBottom:6}}>Purge Stale Jobs</div>
             <div style={{fontSize:13,color:t.txM,marginBottom:14}}>
               Permanently delete inactive jobs (is_active=0) older than the threshold below. Refuses to run during an active scrape.
-              {!RENDER_API && <span style={{color:t.er}}> (Set VITE_RENDER_URL to enable)</span>}
+              {!api && <span style={{color:t.er}}> (API not available in static mode)</span>}
             </div>
             <div style={{display:"flex",alignItems:"center",gap:12,marginBottom:12,flexWrap:"wrap"}}>
               <label htmlFor="purge-days" style={{fontSize:13,color:t.txS,fontWeight:600}}>Days inactive:</label>
               <input id="purge-days" type="number" min="1" step="1" value={purgeDays}
                 onChange={e=>setPurgeDays(e.target.value)}
-                disabled={purgeLoading||!RENDER_API}
+                disabled={purgeLoading||!api}
                 style={{width:80,padding:"7px 10px",borderRadius:7,border:`1px solid ${t.bd}`,
                   background:t.cd,color:t.tx,fontSize:14,fontFamily:"inherit"}}/>
               <span style={{fontSize:12,color:t.txM}}>
                 = {Number(purgeDays)>0 ? Number(purgeDays)*24 : 0}h threshold
               </span>
             </div>
-            <button onClick={runPurgeStale} disabled={purgeLoading||!RENDER_API}
+            <button onClick={runPurgeStale} disabled={purgeLoading||!api}
               style={{padding:"11px 22px",borderRadius:9,border:"none",
-                background:purgeLoading?t.bgS:(RENDER_API?"#DC2626":`${t.txM}20`),
-                color:purgeLoading||!RENDER_API?t.txM:"#fff",
-                fontSize:14,fontWeight:700,cursor:purgeLoading||!RENDER_API?"not-allowed":"pointer",
+                background:purgeLoading?t.bgS:(api?"#DC2626":`${t.txM}20`),
+                color:purgeLoading||!api?t.txM:"#fff",
+                fontSize:14,fontWeight:700,cursor:purgeLoading||!api?"not-allowed":"pointer",
                 fontFamily:"inherit",transition:"all .15s"}}>
               {purgeLoading?"⏳ Purging…":"Purge Now"}
             </button>
@@ -174,13 +178,13 @@ export function MonitorTab({ state }) {
             <div style={{fontSize:13,color:t.txM,marginBottom:14}}>
               Re-run skill extraction over every resume version after updating regex patterns.
               Non-destructive — only the extracted_skills column is rewritten.
-              {!RENDER_API && <span style={{color:t.er}}> (Set VITE_RENDER_URL to enable)</span>}
+              {!api && <span style={{color:t.er}}> (API not available in static mode)</span>}
             </div>
-            <button onClick={runReextract} disabled={reextractLoading||!RENDER_API}
+            <button onClick={runReextract} disabled={reextractLoading||!api}
               style={{padding:"11px 22px",borderRadius:9,border:"none",
-                background:reextractLoading?t.bgS:(RENDER_API?t.gP:`${t.txM}20`),
-                color:reextractLoading||!RENDER_API?t.txM:"#fff",
-                fontSize:14,fontWeight:700,cursor:reextractLoading||!RENDER_API?"not-allowed":"pointer",
+                background:reextractLoading?t.bgS:(api?t.gP:`${t.txM}20`),
+                color:reextractLoading||!api?t.txM:"#fff",
+                fontSize:14,fontWeight:700,cursor:reextractLoading||!api?"not-allowed":"pointer",
                 fontFamily:"inherit",transition:"all .15s"}}>
               {reextractLoading?"⏳ Re-extracting…":"▶ Re-extract Skills"}
             </button>
@@ -197,13 +201,13 @@ export function MonitorTab({ state }) {
             <div style={{fontSize:15,fontWeight:700,color:t.tx,marginBottom:6}}>Clear DB Cache</div>
             <div style={{fontSize:13,color:t.txM,marginBottom:14}}>
               Run <code style={{fontFamily:"monospace",fontSize:12,background:t.cd,padding:"1px 5px",borderRadius:4}}>VACUUM</code> on the SQLite database to reclaim freelist space. Holds an exclusive lock — refuses during active scrapes.
-              {!RENDER_API && <span style={{color:t.er}}> (Set VITE_RENDER_URL to enable)</span>}
+              {!api && <span style={{color:t.er}}> (API not available in static mode)</span>}
             </div>
-            <button onClick={runClearCache} disabled={vacuumLoading||!RENDER_API}
+            <button onClick={runClearCache} disabled={vacuumLoading||!api}
               style={{padding:"11px 22px",borderRadius:9,border:"none",
-                background:vacuumLoading?t.bgS:(RENDER_API?"#DC2626":`${t.txM}20`),
-                color:vacuumLoading||!RENDER_API?t.txM:"#fff",
-                fontSize:14,fontWeight:700,cursor:vacuumLoading||!RENDER_API?"not-allowed":"pointer",
+                background:vacuumLoading?t.bgS:(api?"#DC2626":`${t.txM}20`),
+                color:vacuumLoading||!api?t.txM:"#fff",
+                fontSize:14,fontWeight:700,cursor:vacuumLoading||!api?"not-allowed":"pointer",
                 fontFamily:"inherit",transition:"all .15s"}}>
               {vacuumLoading?"⏳ Vacuuming…":"Run VACUUM"}
             </button>
@@ -223,13 +227,13 @@ export function MonitorTab({ state }) {
             <div style={{fontSize:13,color:t.txM,marginBottom:14}}>
               Rebuild the TF-IDF index from every .txt file in resume_vault/text/.
               Use after bulk-importing new PDFs.
-              {!RENDER_API && <span style={{color:t.er}}> (Set VITE_RENDER_URL to enable)</span>}
+              {!api && <span style={{color:t.er}}> (API not available in static mode)</span>}
             </div>
-            <button onClick={runReindex} disabled={reindexLoading||!RENDER_API}
+            <button onClick={runReindex} disabled={reindexLoading||!api}
               style={{padding:"11px 22px",borderRadius:9,border:"none",
-                background:reindexLoading?t.bgS:(RENDER_API?t.gP:`${t.txM}20`),
-                color:reindexLoading||!RENDER_API?t.txM:"#fff",
-                fontSize:14,fontWeight:700,cursor:reindexLoading||!RENDER_API?"not-allowed":"pointer",
+                background:reindexLoading?t.bgS:(api?t.gP:`${t.txM}20`),
+                color:reindexLoading||!api?t.txM:"#fff",
+                fontSize:14,fontWeight:700,cursor:reindexLoading||!api?"not-allowed":"pointer",
                 fontFamily:"inherit",transition:"all .15s"}}>
               {reindexLoading?"⏳ Rebuilding index…":"▶ Rebuild Index"}
             </button>
@@ -247,13 +251,13 @@ export function MonitorTab({ state }) {
             <div style={{fontSize:13,color:t.txM,marginBottom:14}}>
               Clear the onboarded_at flag and re-show the wizard on next page load.
               Does not delete your roles, companies, or vault.
-              {!RENDER_API && <span style={{color:t.er}}> (Set VITE_RENDER_URL to enable)</span>}
+              {!api && <span style={{color:t.er}}> (API not available in static mode)</span>}
             </div>
-            <button onClick={runResetOnboarding} disabled={resetOnboardingLoading||!RENDER_API}
+            <button onClick={runResetOnboarding} disabled={resetOnboardingLoading||!api}
               style={{padding:"11px 22px",borderRadius:9,border:"none",
-                background:resetOnboardingLoading?t.bgS:(RENDER_API?t.gP:`${t.txM}20`),
-                color:resetOnboardingLoading||!RENDER_API?t.txM:"#fff",
-                fontSize:14,fontWeight:700,cursor:resetOnboardingLoading||!RENDER_API?"not-allowed":"pointer",
+                background:resetOnboardingLoading?t.bgS:(api?t.gP:`${t.txM}20`),
+                color:resetOnboardingLoading||!api?t.txM:"#fff",
+                fontSize:14,fontWeight:700,cursor:resetOnboardingLoading||!api?"not-allowed":"pointer",
                 fontFamily:"inherit",transition:"all .15s"}}>
               {resetOnboardingLoading?"⏳ Resetting…":"▶ Reset onboarding"}
             </button>
@@ -265,20 +269,22 @@ export function MonitorTab({ state }) {
             )}
           </div>
 
-          {/* GitHub Actions button */}
-          <div style={{padding:18,borderRadius:12,background:t.bgS,border:`1px solid ${t.bd}`}}>
-            <div style={{fontSize:15,fontWeight:700,color:t.tx,marginBottom:6}}>Trigger GitHub Actions</div>
-            <div style={{fontSize:13,color:t.txM,marginBottom:14}}>
-              Run a full scrape via GitHub Actions (all 120+ companies). Deploy to GitHub Pages after.
+          {/* GitHub Actions button: only when the repository URL is configured */}
+          {repo && (
+            <div style={{padding:18,borderRadius:12,background:t.bgS,border:`1px solid ${t.bd}`}}>
+              <div style={{fontSize:15,fontWeight:700,color:t.tx,marginBottom:6}}>Trigger GitHub Actions</div>
+              <div style={{fontSize:13,color:t.txM,marginBottom:14}}>
+                Run a full scrape via GitHub Actions (all 120+ companies). Deploy to GitHub Pages after.
+              </div>
+              <a href={`${repo}/actions/workflows/scrape-and-deploy.yml`}
+                target="_blank" rel="noopener noreferrer"
+                style={{display:"inline-block",padding:"11px 22px",borderRadius:9,
+                  background:"#24292f",color:"#fff",fontSize:14,fontWeight:700,
+                  textDecoration:"none",transition:"opacity .15s"}}>
+                Open GitHub Actions →
+              </a>
             </div>
-            <a href="https://github.com/narendranathe/job-scout/actions/workflows/scrape-and-deploy.yml"
-              target="_blank" rel="noopener noreferrer"
-              style={{display:"inline-block",padding:"11px 22px",borderRadius:9,
-                background:"#24292f",color:"#fff",fontSize:14,fontWeight:700,
-                textDecoration:"none",transition:"opacity .15s"}}>
-              Open GitHub Actions →
-            </a>
-          </div>
+          )}
 
           {/* Auto-refresh */}
           <div style={{padding:14,borderRadius:10,background:`${t.ok}08`,border:`1px solid ${t.ok}20`,display:"flex",justifyContent:"space-between",alignItems:"center"}}>
@@ -292,8 +298,8 @@ export function MonitorTab({ state }) {
       <div style={{background:t.cd,borderRadius:14,padding:24,border:`1px solid ${t.bd}`,boxShadow:t.shS}}>
         <h3 style={{margin:"0 0 20px",fontSize:13,color:t.txM,fontWeight:700,textTransform:"uppercase",letterSpacing:".08em"}}>Pipeline Status</h3>
         <div style={{display:"flex",flexDirection:"column",gap:14}}>
-          <Chk done={!!RENDER_API}         label="Render URL configured"    detail={RENDER_API||"Set VITE_RENDER_URL in .env"} t={t}/>
-          <Chk done={source==="render"}    label="Render API responding"    detail={source==="render"?"Live data flowing":"Using static fallback"} t={t}/>
+          <Chk done={api}                  label="API configured"           detail={api?(apiBase()||"Same origin (this site)"):"Static mode: no API"} t={t}/>
+          <Chk done={source==="api"}       label="API responding"           detail={source==="api"?"Live data flowing":"Using static fallback"} t={t}/>
           <Chk done={!!health}             label="Health endpoint reachable" detail={health?`${health.total_cycles} cycles completed`:"Waiting..."} t={t}/>
           <Chk done={health?.total_cycles>0} label="First scrape completed" detail={health?.last_scrape_at?`Last: ${timeAgo(health.last_scrape_at)}`:"Pending"} t={t}/>
           <Chk done={allJobs.length>0}     label="Jobs flowing to dashboard" detail={`${allJobs.length} jobs loaded`} t={t}/>
@@ -301,7 +307,7 @@ export function MonitorTab({ state }) {
         <div style={{marginTop:20,padding:14,background:t.bgS,borderRadius:10,border:`1px solid ${t.bd}`}}>
           <div style={{fontSize:12,fontWeight:700,color:t.txM,marginBottom:8,textTransform:"uppercase",letterSpacing:".06em"}}>Data Flow</div>
           <div style={{fontSize:13,color:t.txS,lineHeight:2.2}}>
-            <span style={{color:t.ok}}>●</span> Render: Tier 1 (24 cos) → every 5 min (active hours)<br/>
+            <span style={{color:t.ok}}>●</span> Server: Tier 1 (24 cos) → every 5 min (active hours)<br/>
             <span style={{color:t.wm}}>●</span> Actions: 120+ companies → 9×/day (skip 12am–5:30am CST)<br/>
             <span style={{color:t.bl}}>●</span> Dashboard auto-refresh → every 2 min
           </div>

@@ -16,15 +16,16 @@
  *
  * Props:
  *   t:           theme tokens
- *   apiBase:     RENDER_API
  *   onLoggedIn(csrf): called after a successful POST /api/login
  */
 import { useEffect, useState } from "react";
+import { apiUrl } from "../lib/api.js";
+import { FONT_DISPLAY } from "../lib/theme.js";
 
 const MAX_ATTEMPTS = 3;
 const COOLDOWN_MS = 10_000;
 
-export function LoginScreen({ t, apiBase, onLoggedIn }) {
+export function LoginScreen({ t, onLoggedIn }) {
   const [pin, setPin] = useState("");
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -52,7 +53,7 @@ export function LoginScreen({ t, apiBase, onLoggedIn }) {
     }
     setBusy(true);
     try {
-      const r = await fetch(`${apiBase}/api/login`, {
+      const r = await fetch(apiUrl("/api/login"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
@@ -146,7 +147,7 @@ export function LoginScreen({ t, apiBase, onLoggedIn }) {
           <div
             style={{
               fontSize: 30,
-              fontFamily: "'Playfair Display', serif",
+              fontFamily: FONT_DISPLAY,
               color: t.ac,
               margin: 0,
             }}
@@ -230,7 +231,7 @@ export function LoginScreen({ t, apiBase, onLoggedIn }) {
             }}
           >
             The PIN is stored as a pbkdf2 hash and cannot be recovered.
-            To reset it, you need shell access to the Render container or
+            To reset it, you need shell access to the server or
             to call <code>POST /api/admin/reset-pin</code> with the
             <code>API_SECRET</code> Bearer token. See the admin docs.
           </div>

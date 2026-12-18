@@ -14,6 +14,8 @@
  * mounts this unconditionally; the component self-decides whether to
  * appear.
  */
+import { setupPath } from "../lib/wizard.js";
+
 export function MissingPinBanner({ t, profile }) {
   if (!profile) return null;
   if (profile.has_pin) return null;
@@ -22,7 +24,7 @@ export function MissingPinBanner({ t, profile }) {
   const goSetPin = () => {
     if (typeof window === "undefined") return;
     const u = new URL(window.location.href);
-    u.pathname = "/setup";
+    u.pathname = setupPath(import.meta.env.BASE_URL);
     u.searchParams.set("force", "1");
     u.searchParams.set("step", "6"); // hint; OnboardingWizard will honour later
     window.location.href = u.toString();

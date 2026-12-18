@@ -1,25 +1,22 @@
 /**
- * First-run server setup panel.
+ * Server settings panel.
  *
- * When RENDER_API is "" (fresh browser, no env var, nothing in
- * localStorage) the dashboard would silently show stale GitHub-Pages
- * JSON and disable every admin/vault button. Instead we render this
- * panel as a blocking screen so the user can paste their Render URL +
- * optional API token once, save to localStorage, and the page reloads
- * with everything wired. Also reachable from the header "Settings" button
- * for editing later.
+ * Opened from the header "Settings" button. It lets the user point the
+ * dashboard at an API on another origin and paste an optional API token,
+ * both stored in this browser only. Leaving the URL blank means "use the
+ * API on this site's own origin", which is the default.
  *
  * Props:
- *   - mode: "blocking" (no URL yet) | "settings" (re-opened from header)
- *   - onClose: only meaningful in "settings" mode
+ *   - onClose: close the panel without saving
  *   - t: theme tokens
  */
 import { useState } from "react";
 
-import { _readApiUrl, DEFAULT_RENDER_URL, apiToken } from "../lib/api.js";
+import { _readApiUrl, apiToken } from "../lib/api.js";
+import { FONT_DISPLAY } from "../lib/theme.js";
 
-export function SetupPanel({ mode, onClose, t }) {
-  const [url, setUrl] = useState(() => _readApiUrl() || DEFAULT_RENDER_URL);
+export function SetupPanel({ onClose, t }) {
+  const [url, setUrl] = useState(() => _readApiUrl());
   const [token, setToken] = useState(() => apiToken());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -28,10 +25,10 @@ export function SetupPanel({ mode, onClose, t }) {
   const save = (e) => {
     e?.preventDefault?.();
     const trimmed = url.trim().replace(/\/+$/, "");
-    if (!trimmed) { setError("Render URL is required"); return; }
-    if (!/^https?:\/\//.test(trimmed)) { setError("URL must start with http:// or https://"); return; }
+    if (trimmed && !/^https?:\/\//.test(trimmed)) { setError("URL must start with http:// or https://"); return; }
     try {
-      window.localStorage.setItem("jobscout_api_url", trimmed);
+      if (trimmed) window.localStorage.setItem("jobscout_api_url", trimmed);
+      else window.localStorage.removeItem("jobscout_api_url");
       const tk = token.trim();
       if (tk) window.localStorage.setItem("vault_token", tk);
       else window.localStorage.removeItem("vault_token");
@@ -43,7 +40,7 @@ export function SetupPanel({ mode, onClose, t }) {
   };
 
   const disconnect = () => {
-    if (!window.confirm("Disconnect and clear stored URL + token? You'll fall back to the static GitHub Pages snapshot.")) return;
+    if (!window.confirm("Clear the saved URL and token? The dashboard will use the API on this site again.")) return;
     try {
       window.localStorage.removeItem("jobscout_api_url");
       window.localStorage.removeItem("vault_token");
@@ -55,12 +52,12 @@ export function SetupPanel({ mode, onClose, t }) {
     setBusy(true); setError(""); setProbeResult(null);
     const trimmed = url.trim().replace(/\/+$/, "");
     try {
-      const r = await fetch(`${trimmed}/ping`, { signal: AbortSignal.timeout(8000) });
+      const r = await fetch(`${trimmed}/api/health`, { signal: AbortSignal.timeout(8000) });
       if (r.ok) setProbeResult({ ok: true, msg: `Reachable (HTTP ${r.status})` });
-      else setProbeResult({ ok: false, msg: `Warning: Got HTTP ${r.status} — server is up but /ping didn't return 200` });
+      else setProbeResult({ ok: false, msg: `Warning: Got HTTP ${r.status} from ${trimmed || "this site"}/api/health` });
     } catch (ex) {
       const m = ex?.name === "TimeoutError" || /timed out/i.test(ex?.message||"")
-        ? "Timed out — Render free-tier dynos sleep after 15 min. Wait ~30s and retry."
+        ? "Timed out. A server on a free host may be asleep; wait about 30s and retry."
         : `Network error: ${ex.message || ex}`;
       setProbeResult({ ok: false, msg: `Error: ${m}` });
     } finally { setBusy(false); }
@@ -83,26 +80,23 @@ export function SetupPanel({ mode, onClose, t }) {
     <div style={overlay} role="dialog" aria-modal="true" aria-labelledby="setup-title">
       <form onSubmit={save} style={card}>
         <div style={{display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:6}}>
-          <h2 id="setup-title" style={{margin:0, fontSize:20, fontWeight:700, fontFamily:"'Playfair Display',serif"}}>
-            {mode === "settings" ? "Server Settings" : "Connect to your JobScout server"}
+          <h2 id="setup-title" style={{margin:0, fontSize:20, fontWeight:700, fontFamily:FONT_DISPLAY}}>
+            Server Settings
           </h2>
-          {mode === "settings" && (
-            <button type="button" onClick={onClose} aria-label="Close settings"
-              style={{...btn, background:"transparent", color:t.txM, padding:"4px 10px"}}>X</button>
-          )}
+          <button type="button" onClick={onClose} aria-label="Close settings"
+            style={{...btn, background:"transparent", color:t.txM, padding:"4px 10px"}}>X</button>
         </div>
         <p style={{margin:"0 0 18px", fontSize:13, color:t.txM, lineHeight:1.5}}>
-          {mode === "settings"
-            ? "Update the Render URL or paste a fresh API token. Saving reloads the page."
-            : "Paste your Render backend URL so the dashboard can fetch live data and enable admin actions. Stored locally in your browser — never sent anywhere except to the URL you enter."}
+          Leave the URL blank to use the API on this site. Set it only if your backend runs somewhere else.
+          Stored locally in your browser and never sent anywhere except to the URL you enter. Saving reloads the page.
         </p>
 
-        <label htmlFor="setup-url" style={label}>Render URL</label>
+        <label htmlFor="setup-url" style={label}>API URL</label>
         <input id="setup-url" type="url" value={url} onChange={e=>setUrl(e.target.value)}
-          placeholder="https://jobscout-api.onrender.com" autoFocus required
+          placeholder="Leave blank to use this site" autoFocus
           style={input} />
         <div style={{marginTop:8, display:"flex", gap:10, alignItems:"center", flexWrap:"wrap"}}>
-          <button type="button" onClick={testConnection} disabled={busy || !url.trim()}
+          <button type="button" onClick={testConnection} disabled={busy}
             style={{...btn, background:`${t.ac}18`, color:t.ac, border:`1px solid ${t.ac}40`}}>
             {busy ? "Testing…" : "Test connection"}
           </button>
@@ -112,7 +106,7 @@ export function SetupPanel({ mode, onClose, t }) {
         </div>
 
         <div style={{marginTop:18}}>
-          <label htmlFor="setup-token" style={label}>API token <span style={{color:t.txM, fontWeight:400, textTransform:"none", letterSpacing:0}}>(optional — only if you've set API_SECRET on Render)</span></label>
+          <label htmlFor="setup-token" style={label}>API token <span style={{color:t.txM, fontWeight:400, textTransform:"none", letterSpacing:0}}>(optional — only if you've set API_SECRET on the server)</span></label>
           <input id="setup-token" type="password" value={token} onChange={e=>setToken(e.target.value)}
             placeholder="leave blank if API_SECRET is not set" autoComplete="off" style={input} />
         </div>
@@ -124,16 +118,14 @@ export function SetupPanel({ mode, onClose, t }) {
         )}
 
         <div style={{marginTop:22, display:"flex", gap:10, alignItems:"center", flexWrap:"wrap", justifyContent:"flex-end"}}>
-          {mode === "settings" && _readApiUrl() && (
+          {_readApiUrl() && (
             <button type="button" onClick={disconnect}
               style={{...btn, background:"transparent", color:t.er, border:`1px solid ${t.er}40`, marginRight:"auto"}}>
               Disconnect
             </button>
           )}
-          {mode === "settings" && (
-            <button type="button" onClick={onClose}
-              style={{...btn, background:"transparent", color:t.txM, border:`1px solid ${t.bd}`}}>Cancel</button>
-          )}
+          <button type="button" onClick={onClose}
+            style={{...btn, background:"transparent", color:t.txM, border:`1px solid ${t.bd}`}}>Cancel</button>
           <button type="submit" disabled={busy}
             style={{...btn, background:t.gP || t.ac, color:"#fff"}}>
             Save &amp; reload

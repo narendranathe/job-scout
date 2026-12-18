@@ -1,10 +1,11 @@
 import { useState, useMemo, useEffect, useCallback, useRef, memo } from "react";
-// API + auth helpers extracted to lib/api.js (1/N of the App.jsx split).
-// Same constants, same behavior — only the location changes. Existing
-// `${RENDER_API}/...` template strings work unchanged.
-import { DEFAULT_RENDER_URL, STATIC_URL, RENDER_API, apiToken, authHeaders } from "./lib/api.js";
-// Theme tokens (light + dark palettes) extracted to lib/theme.js.
-import { TH } from "./lib/theme.js";
+// API helpers live in lib/api.js: apiUrl() builds every request URL and
+// apiAvailable() is false only in static mode.
+import { STATIC_URL, apiAvailable, apiUrl, apiTarget, authHeaders } from "./lib/api.js";
+// Theme tokens (light + dark palettes) and font stacks live in lib/theme.js.
+import { TH, FONT_DISPLAY, FONT_BODY } from "./lib/theme.js";
+// Recency window measured from the data's own export time.
+import { isWithinWindow } from "./lib/recency.js";
 // Display formatting helpers extracted to lib/format.js.
 import { fmtSal, timeAgo } from "./lib/format.js";
 // Small presentational components.
@@ -18,7 +19,7 @@ import { SetupPanel } from "./components/SetupPanel.jsx";
 // blocks the dashboard until the user completes it (or skips into
 // read-only preview mode).
 import { OnboardingWizard } from "./tabs/OnboardingWizard.jsx";
-import { detectOnboardingState } from "./lib/wizard.js";
+import { detectOnboardingState, isSetupPath } from "./lib/wizard.js";
 // Permanent banner shown when the user skipped PIN setup during the
 // wizard. Self-decides whether to render based on profile.
 import { MissingPinBanner } from "./components/MissingPinBanner.jsx";
@@ -58,7 +59,7 @@ import { RareTab } from "./tabs/RareTab.jsx";
 import { TrackerTab } from "./tabs/TrackerTab.jsx";
 import { VaultTab } from "./tabs/VaultTab.jsx";
 import { JobsTab } from "./tabs/JobsTab.jsx";
-import { supabase } from './lib/supabase'
+import { supabase, authEnabled } from './lib/supabase'
 import LoginPage from './components/LoginPage'
 import UserChip from './components/UserChip'
 import { ProfileTab } from './tabs/ProfileTab'
@@ -191,31 +192,11 @@ function searchRank(job, ql) {
 }
 
 /* ═══ Data hook — dual source ═══ */
-/* RENDER_API resolves in this order so users never have to touch .env:
- *   1. localStorage key "jobscout_api_url" (set via the in-app Settings panel)
- *   2. VITE_RENDER_URL build-time env var (legacy / power users)
- *   3. "" → SetupPanel renders on first load and blocks the dashboard until
- *      the user pastes their Render URL (prefilled with the project default).
- * The value is read once at module load; the Save action calls location.reload()
- * so every existing `${RENDER_API}/...` template string keeps working.
+/* The API base comes from lib/api.js (saved setting, then VITE_API_URL, then
+ * the page's own origin), so there is nothing to configure for the common
+ * case of a backend served from the same origin. When the API answers with
+ * jobs they win; otherwise the hook falls back to the static data file.
  */
-// DEFAULT_RENDER_URL / RENDER_API / STATIC_URL imported from lib/api.js (above).
-
-/* ───── Vault auth helpers ───────────────────────────────────────────
- * When the backend has API_SECRET set, every /api/vault/* call must
- * carry ``Authorization: Bearer <token>``. We read the token from
- * localStorage (key "vault_token") so the user can set it once via
- * DevTools — a proper login UI is tracked as a follow-up.
- *
- * apiToken()    — safe read, returns "" outside browser
- * authHeaders() — spreadable into ``headers: { ... }`` only when a
- *                 token exists, so calls in dev (no API_SECRET) work
- *                 unchanged.
- */
-// apiToken / authHeaders imported from lib/api.js (top of file).
-
-// SetupPanel moved to ./components/SetupPanel.jsx.
-
 
 function useJobData() {
   const [data,setData]             = useState(null);
@@ -225,35 +206,42 @@ function useJobData() {
   const [health,setHealth]         = useState(null);
   const [lastUpdated,setLastUpdated] = useState(null);
   const m = useRef(true);
+  // "api" | "static" | "static-only" once data has loaded. The refetch timer
+  // reads it so a static snapshot, which cannot change, is not polled.
+  const sourceRef = useRef(null);
 
   const fetchData = useCallback(async () => {
-    if (RENDER_API) {
+    const staticSource = apiAvailable() ? "static" : "static-only";
+    if (apiAvailable()) {
       try {
-        const r = await fetch(`${RENDER_API}/api/data`,{cache:"no-cache",signal:AbortSignal.timeout(8000)});
+        const r = await fetch(apiUrl("/api/data"),{cache:"no-cache",signal:AbortSignal.timeout(8000)});
         if (r.ok) {
           const j = await r.json();
           if (m.current && j.jobs?.length > 0) {
-            setData(j); setSource("render"); setLastUpdated(j.exported_at||null);
+            sourceRef.current = "api";
+            setData(j); setSource("api"); setLastUpdated(j.exported_at||null);
             setLoading(false); setError(null); return;
           }
         }
-      } catch(e) { console.log("Render unavailable:",e.message); }
+      } catch(e) { console.log("API unavailable:",e.message); }
     }
     try {
       const r = await fetch(STATIC_URL,{cache:"no-cache"});
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
-      const j = await r.json();
+      // A host that answers unknown paths with its index page returns HTML here.
+      const j = await r.json().catch(() => { throw new Error("not valid JSON"); });
       if (m.current) {
-        setData(j); setSource(RENDER_API?"static":"static-only");
+        sourceRef.current = staticSource;
+        setData(j); setSource(staticSource);
         setLastUpdated(j.exported_at||null); setLoading(false); setError(null);
       }
     } catch(e) { if (m.current) { setError(e.message); setLoading(false); } }
   }, []);
 
   const fetchHealth = useCallback(async () => {
-    if (!RENDER_API) return;
+    if (!apiAvailable()) return;
     try {
-      const r = await fetch(`${RENDER_API}/api/health`,{signal:AbortSignal.timeout(5000)});
+      const r = await fetch(apiUrl("/api/health"),{signal:AbortSignal.timeout(5000)});
       if (r.ok && m.current) setHealth(await r.json());
     } catch { if (m.current) setHealth(null); }
   }, []);
@@ -261,7 +249,8 @@ function useJobData() {
   useEffect(() => {
     m.current = true;
     fetchData(); fetchHealth();
-    const d = setInterval(fetchData, 2*60*1000);
+    const isStatic = () => sourceRef.current === "static" || sourceRef.current === "static-only";
+    const d = setInterval(() => { if (!isStatic()) fetchData(); }, 2*60*1000);
     const h = setInterval(fetchHealth, 30*1000);
     return () => { m.current=false; clearInterval(d); clearInterval(h); };
   }, [fetchData, fetchHealth]);
@@ -269,7 +258,7 @@ function useJobData() {
   return { data, loading, error, source, health, lastUpdated, refetch: fetchData };
 }
 
-/* ═══ Application tracker — localStorage + optional Render API sync ═══ */
+/* ═══ Application tracker — localStorage + optional API sync ═══ */
 const LS_KEY = "jobscout_apps";
 // ST_COLOR + ST_LABEL imported from ./lib/jobConstants.js (top).
 
@@ -282,10 +271,10 @@ function useApplications() {
     try { localStorage.setItem(LS_KEY, JSON.stringify(apps)); } catch {}
   }, [apps]);
 
-  // Sync from Render API on mount if available
+  // Sync from the API on mount if available
   useEffect(() => {
-    if (!RENDER_API) return;
-    fetch(`${RENDER_API}/api/applications`, {signal: AbortSignal.timeout(5000)})
+    if (!apiAvailable()) return;
+    fetch(apiUrl("/api/applications"), {signal: AbortSignal.timeout(5000)})
       .then(r => r.ok ? r.json() : null)
       .then(d => {
         if (!d?.applications) return;
@@ -311,8 +300,8 @@ function useApplications() {
         applied_at: status === "applied" ? (ex?.applied_at || now) : (ex?.applied_at || null),
         updated_at: now,
       };
-      if (RENDER_API) {
-        fetch(`${RENDER_API}/api/applications`, {
+      if (apiAvailable()) {
+        fetch(apiUrl("/api/applications"), {
           method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(entry),
         }).catch(() => {});
       }
@@ -322,15 +311,15 @@ function useApplications() {
 
   const removeApp = useCallback((extId) => {
     setApps(prev => { const n = {...prev}; delete n[extId]; return n; });
-    if (RENDER_API) fetch(`${RENDER_API}/api/applications/${extId}`, {method:"DELETE"}).catch(()=>{});
+    if (apiAvailable()) fetch(apiUrl(`/api/applications/${extId}`), {method:"DELETE"}).catch(()=>{});
   }, []);
 
   const updateField = useCallback((extId, field, value) => {
     setApps(prev => {
       if (!prev[extId]) return prev;
       const u = {...prev[extId], [field]: value, updated_at: new Date().toISOString()};
-      if (RENDER_API) {
-        fetch(`${RENDER_API}/api/applications`, {
+      if (apiAvailable()) {
+        fetch(apiUrl("/api/applications"), {
           method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(u),
         }).catch(() => {});
       }
@@ -377,9 +366,11 @@ function getPriorityGroup(companyName, priorityCompanies, mode) {
 export default function App() {
   const [mode,setMode] = useState("light");
   const [user, setUser] = useState(null)
-  const [authLoading, setAuthLoading] = useState(true)
+  const [authLoading, setAuthLoading] = useState(authEnabled)
 
   useEffect(() => {
+    // Sign-in is optional: without Supabase settings there is nothing to wait for.
+    if (!authEnabled) return
     supabase.auth.getSession()
       .then(({ data }) => {
         setUser(data?.session?.user ?? null)
@@ -400,12 +391,12 @@ export default function App() {
   const [priorityMode, setPriorityMode] = useState('score_boost')
   const [scoreWeights, setScoreWeights] = useState({ skills: 53, role_fit: 25, logistics: 22, company_tier: 8 })
   const [companiesRoster, setCompaniesRoster] = useState([])
-  // Setup panel: shows blocking when no Render URL is configured;
-  // user can also re-open from the header settings button to edit.
-  const [setupOpen, setSetupOpen] = useState(() => !RENDER_API);
+  // Server settings panel: closed by default, opened from the header
+  // settings button.
+  const [setupOpen, setSetupOpen] = useState(false);
 
   // ── Onboarding wizard gate ─────────────────────
-  // First-run detection runs once on mount once Render is configured.
+  // First-run detection runs once on mount when the API is available.
   // Possible states:
   //   "loading"        — probe in flight
   //   "first-run"      — show wizard (blocking)
@@ -419,13 +410,13 @@ export default function App() {
   // The wizard's onComplete callback flips this to "onboarded" without
   // re-probing, so a successful completion doesn't bounce the user.
   const [onboardingState, setOnboardingState] = useState(
-    RENDER_API ? "loading" : "unknown"
+    apiAvailable() ? "loading" : "unknown"
   );
   // Re-runnable detection — LoginScreen calls this from
   // its onSuccess handler so the dashboard transitions straight into
   // the wizard (or skips it) without a full page reload.
   const redetectOnboarding = useCallback(() => {
-    if (!RENDER_API) {
+    if (!apiAvailable()) {
       setOnboardingState("unknown");
       return;
     }
@@ -433,7 +424,7 @@ export default function App() {
     detectOnboardingState().then((s) => setOnboardingState(s));
   }, []);
   useEffect(() => {
-    if (!RENDER_API) {
+    if (!apiAvailable()) {
       setOnboardingState("unknown");
       return;
     }
@@ -506,12 +497,12 @@ export default function App() {
   // No retry/backoff — if /api/profile is offline, we just don't show
   // chips, which is the same as "no default configured".
   useEffect(() => {
-    if (!RENDER_API) return;
-    if (!user) return;
+    if (!apiAvailable()) return;
+    if (authEnabled && !user) return;
     let cancelled = false;
     (async () => {
       try {
-        const r = await fetch(`${RENDER_API}/api/profile`, {
+        const r = await fetch(apiUrl("/api/profile"), {
           headers: authHeaders(),
           signal: AbortSignal.timeout(8000),
         });
@@ -547,8 +538,8 @@ export default function App() {
 
   // Fetch companies roster for autocomplete suggestions
   useEffect(() => {
-    if (!RENDER_API) return
-    fetch(`${RENDER_API}/api/companies-roster`)
+    if (!apiAvailable()) return
+    fetch(apiUrl("/api/companies-roster"))
       .then(r => r.ok ? r.json() : null)
       .then(d => d?.companies && setCompaniesRoster(d.companies))
       .catch(() => {})
@@ -565,8 +556,8 @@ export default function App() {
   const savePriorityToProfile = (companies, mode, weights) => {
     clearTimeout(prioritySaveTimer.current)
     prioritySaveTimer.current = setTimeout(async () => {
-      if (!RENDER_API) return
-      await fetch(`${RENDER_API}/api/profile`, {
+      if (!apiAvailable()) return
+      await fetch(apiUrl("/api/profile"), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...authHeaders() },
         body: JSON.stringify({
@@ -592,16 +583,16 @@ export default function App() {
   }
 
   const handleLogout = async () => {
-    await logout(RENDER_API).catch(() => {})
-    await supabase.auth.signOut().catch(() => {})
+    await logout().catch(() => {})
+    await supabase?.auth.signOut().catch(() => {})
   }
 
   const handleRolesChange = (next) => {
     setDreamRoleKeywords(next)
     clearTimeout(rolesTimer.current)
     rolesTimer.current = setTimeout(async () => {
-      if (!RENDER_API) return
-      await fetch(`${RENDER_API}/api/profile`, {
+      if (!apiAvailable()) return
+      await fetch(apiUrl("/api/profile"), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...authHeaders() },
         body: JSON.stringify({ dream_role_keywords: JSON.stringify(next) }),
@@ -613,8 +604,8 @@ export default function App() {
     setPreferredLocations(next)
     clearTimeout(locationsTimer.current)
     locationsTimer.current = setTimeout(async () => {
-      if (!RENDER_API) return
-      await fetch(`${RENDER_API}/api/profile`, {
+      if (!apiAvailable()) return
+      await fetch(apiUrl("/api/profile"), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...authHeaders() },
         body: JSON.stringify({ preferred_locations: JSON.stringify(next) }),
@@ -633,7 +624,7 @@ export default function App() {
   const fetchBestMatch = useCallback(async (job) => {
     const key = job.external_id;
     if (!key) return;
-    if (!RENDER_API) {
+    if (!apiAvailable()) {
       setBestMatchByJob(prev => ({...prev, [key]: {loading:false, error:"No API configured", data:null}}));
       return;
     }
@@ -649,7 +640,7 @@ export default function App() {
       return;
     }
     try {
-      const r = await fetch(`${RENDER_API}/api/vault/best-match`, {
+      const r = await fetch(apiUrl("/api/vault/best-match"), {
         method:"POST",
         headers:{"Content-Type":"application/json", ...authHeaders()},
         body: JSON.stringify({job_description: jd, top_n: 5}),
@@ -684,7 +675,7 @@ export default function App() {
   // fire-and-forget. The inflight counter is decremented in `finally`
   // so a thrown error doesn't permanently park the slot.
   const fetchJobFit = useCallback(async (extId, jobDescription, versionKey) => {
-    if (!RENDER_API || !extId || !versionKey) {
+    if (!apiAvailable() || !extId || !versionKey) {
       jobFitPendingRef.current.delete(extId);
       return;
     }
@@ -701,7 +692,7 @@ export default function App() {
       return {...prev, [extId]: {loading:true, error:null, pct:null, versionKey}};
     });
     try {
-      const r = await fetch(`${RENDER_API}/api/vault/job-fit`, {
+      const r = await fetch(apiUrl("/api/vault/job-fit"), {
         method: "POST",
         headers: {"Content-Type":"application/json", ...authHeaders()},
         body: JSON.stringify({version_key: versionKey, job_description: jd}),
@@ -727,7 +718,7 @@ export default function App() {
   }, []);
 
   const fetchVersionDetails = useCallback(async (versionKey) => {
-    if (!RENDER_API || !versionKey) return;
+    if (!apiAvailable() || !versionKey) return;
     let skip = false;
     setVersionDetails(prev => {
       if (prev[versionKey]?.data || prev[versionKey]?.loading) { skip = true; return prev; }
@@ -735,7 +726,7 @@ export default function App() {
     });
     if (skip) return;
     try {
-      const r = await fetch(`${RENDER_API}/api/vault/version/${encodeURIComponent(versionKey)}`, {
+      const r = await fetch(apiUrl(`/api/vault/version/${encodeURIComponent(versionKey)}`), {
         headers: { ...authHeaders() },
         signal: AbortSignal.timeout(10000),
       });
@@ -754,7 +745,7 @@ export default function App() {
   // into server logs / browser history, so we deliberately avoid that.
   // The blob URL is revoked after the click to release the memory.
   const downloadResumePdf = useCallback(async (versionKey, fallbackName) => {
-    if (!RENDER_API || !versionKey) return;
+    if (!apiAvailable() || !versionKey) return;
     let inFlight = false;
     setPdfDownloadState(prev => {
       if (prev[versionKey]?.loading) { inFlight = true; return prev; }
@@ -764,7 +755,7 @@ export default function App() {
     let blobUrl = null;
     try {
       const r = await fetch(
-        `${RENDER_API}/api/vault/version/${encodeURIComponent(versionKey)}/pdf`,
+        apiUrl(`/api/vault/version/${encodeURIComponent(versionKey)}/pdf`),
         { headers: { ...authHeaders() }, signal: AbortSignal.timeout(20000) },
       );
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
@@ -904,14 +895,14 @@ export default function App() {
   const barVisible = !!(scrapeProgress && scrapeProgress.is_running);
 
   useEffect(() => {
-    if (!scraping || !RENDER_API) return;
+    if (!scraping || !apiAvailable()) return;
     let cancelled = false;
     const tick = async () => {
       // Skip polling while the tab is in the background — saves ~40 req/min
       // per backgrounded tab on a free-tier Render instance.
       if (typeof document !== "undefined" && document.hidden) return;
       try {
-        const r = await fetch(`${RENDER_API}/api/scrape/status`,
+        const r = await fetch(apiUrl("/api/scrape/status"),
                               { signal: AbortSignal.timeout(5000) });
         if (!r.ok) return;
         const snap = await r.json();
@@ -952,12 +943,12 @@ export default function App() {
   // the fast-poll branch above so the bar appears for the background thread
   // too. Auto-pauses when the tab is hidden.
   useEffect(() => {
-    if (!RENDER_API || scraping || tab !== "monitor") return;
+    if (!apiAvailable() || scraping || tab !== "monitor") return;
     let cancelled = false;
     const passive = async () => {
       if (typeof document !== "undefined" && document.hidden) return;
       try {
-        const r = await fetch(`${RENDER_API}/api/scrape/status`,
+        const r = await fetch(apiUrl("/api/scrape/status"),
                               { signal: AbortSignal.timeout(5000) });
         if (!r.ok || cancelled) return;
         const snap = await r.json();
@@ -982,13 +973,13 @@ export default function App() {
   }, [scrapeMsg, scraping]);
 
   const triggerScrape = async () => {
-    if (!RENDER_API) {
-      setScrapeMsg("Warning: No Render API configured. Set VITE_RENDER_URL in your .env file.");
+    if (!apiAvailable()) {
+      setScrapeMsg("The API is not available in static mode.");
       return;
     }
     setScrapeMsg(null);
     try {
-      const resp = await fetch(`${RENDER_API}/api/scrape`, {
+      const resp = await fetch(apiUrl("/api/scrape"), {
         method:"POST", headers:{"Content-Type":"application/json"},
         signal: AbortSignal.timeout(12000),
       });
@@ -1004,7 +995,7 @@ export default function App() {
       const d = await resp.json().catch(() => ({}));
       setScrapeMsg(`Error: ${d.error || resp.status}`);
     } catch(e) {
-      setScrapeMsg(`Could not reach Render: ${e.message}`);
+      setScrapeMsg(`Could not reach the API at ${apiTarget()}: ${e.message}`);
     }
   };
 
@@ -1014,13 +1005,13 @@ export default function App() {
   const [doctorErr,setDoctorErr]         = useState(null);
 
   const runDoctor = async () => {
-    if (!RENDER_API) {
-      setDoctorErr("No Render API configured. Set VITE_RENDER_URL in your .env file.");
+    if (!apiAvailable()) {
+      setDoctorErr("The API is not available in static mode.");
       return;
     }
     setDoctorLoading(true); setDoctorErr(null); setDoctorResult(null);
     try {
-      const resp = await fetch(`${RENDER_API}/api/admin/doctor`, {
+      const resp = await fetch(apiUrl("/api/admin/doctor"), {
         signal: AbortSignal.timeout(15000),
       });
       const d = await resp.json();
@@ -1030,7 +1021,7 @@ export default function App() {
         setDoctorResult(d);
       }
     } catch(e) {
-      setDoctorErr(`Could not reach Render: ${e.message}`);
+      setDoctorErr(`Could not reach the API at ${apiTarget()}: ${e.message}`);
     } finally {
       setDoctorLoading(false);
     }
@@ -1043,9 +1034,9 @@ export default function App() {
   const [purgeIsErr,setPurgeIsErr]     = useState(false);
 
   const runPurgeStale = async () => {
-    if (!RENDER_API) {
+    if (!apiAvailable()) {
       setPurgeIsErr(true);
-      setPurgeMsg("No Render API configured. Set VITE_RENDER_URL in your .env file.");
+      setPurgeMsg("The API is not available in static mode.");
       return;
     }
     const days = Number(purgeDays);
@@ -1060,7 +1051,7 @@ export default function App() {
     if (!ok) return;
     setPurgeLoading(true); setPurgeMsg(null); setPurgeIsErr(false);
     try {
-      const resp = await fetch(`${RENDER_API}/api/admin/purge-stale`, {
+      const resp = await fetch(apiUrl("/api/admin/purge-stale"), {
         method: "POST",
         headers: {"Content-Type": "application/json"},
         body: JSON.stringify({hours: days * 24}),
@@ -1079,7 +1070,7 @@ export default function App() {
       }
     } catch(e) {
       setPurgeIsErr(true);
-      setPurgeMsg(`Could not reach Render: ${e.message}`);
+      setPurgeMsg(`Could not reach the API at ${apiTarget()}: ${e.message}`);
     } finally {
       setPurgeLoading(false);
     }
@@ -1091,9 +1082,9 @@ export default function App() {
   const [vacuumIsErr,setVacuumIsErr]     = useState(false);
 
   const runClearCache = async () => {
-    if (!RENDER_API) {
+    if (!apiAvailable()) {
       setVacuumIsErr(true);
-      setVacuumMsg("No Render API configured. Set VITE_RENDER_URL in your .env file.");
+      setVacuumMsg("The API is not available in static mode.");
       return;
     }
     const ok = window.confirm(
@@ -1102,7 +1093,7 @@ export default function App() {
     if (!ok) return;
     setVacuumLoading(true); setVacuumMsg(null); setVacuumIsErr(false);
     try {
-      const resp = await fetch(`${RENDER_API}/api/admin/clear-cache`, {
+      const resp = await fetch(apiUrl("/api/admin/clear-cache"), {
         method: "POST",
         headers: {"Content-Type": "application/json"},
         signal: AbortSignal.timeout(60000),
@@ -1121,7 +1112,7 @@ export default function App() {
       }
     } catch(e) {
       setVacuumIsErr(true);
-      setVacuumMsg(`Could not reach Render: ${e.message}`);
+      setVacuumMsg(`Could not reach the API at ${apiTarget()}: ${e.message}`);
     } finally {
       setVacuumLoading(false);
     }
@@ -1132,13 +1123,13 @@ export default function App() {
   const [reextractMsg,setReextractMsg]         = useState(null);
 
   const runReextract = async () => {
-    if (!RENDER_API) {
-      setReextractMsg({type:"err", text:"No Render API configured. Set VITE_RENDER_URL in your .env file."});
+    if (!apiAvailable()) {
+      setReextractMsg({type:"err", text:"The API is not available in static mode."});
       return;
     }
     setReextractLoading(true); setReextractMsg(null);
     try {
-      const resp = await fetch(`${RENDER_API}/api/admin/reextract-skills`, {
+      const resp = await fetch(apiUrl("/api/admin/reextract-skills"), {
         method: "POST",
         signal: AbortSignal.timeout(60000),
       });
@@ -1150,7 +1141,7 @@ export default function App() {
           text:`Updated ${d.updated}/${d.total} resume versions (${d.errors} errors)`});
       }
     } catch(e) {
-      setReextractMsg({type:"err", text:`Could not reach Render: ${e.message}`});
+      setReextractMsg({type:"err", text:`Could not reach the API at ${apiTarget()}: ${e.message}`});
     } finally {
       setReextractLoading(false);
     }
@@ -1161,13 +1152,13 @@ export default function App() {
   const [reindexMsg,setReindexMsg]         = useState(null);
 
   const runReindex = async () => {
-    if (!RENDER_API) {
-      setReindexMsg({type:"err", text:"No Render API configured. Set VITE_RENDER_URL in your .env file."});
+    if (!apiAvailable()) {
+      setReindexMsg({type:"err", text:"The API is not available in static mode."});
       return;
     }
     setReindexLoading(true); setReindexMsg(null);
     try {
-      const resp = await fetch(`${RENDER_API}/api/admin/vault-reindex`, {
+      const resp = await fetch(apiUrl("/api/admin/vault-reindex"), {
         method: "POST",
         signal: AbortSignal.timeout(60000),
       });
@@ -1179,7 +1170,7 @@ export default function App() {
           text:`Indexed ${d.indexed} files in ${d.duration_ms}ms`});
       }
     } catch(e) {
-      setReindexMsg({type:"err", text:`Could not reach Render: ${e.message}`});
+      setReindexMsg({type:"err", text:`Could not reach the API at ${apiTarget()}: ${e.message}`});
     } finally {
       setReindexLoading(false);
     }
@@ -1191,15 +1182,15 @@ export default function App() {
   const [resetOnboardingLoading, setResetOnboardingLoading] = useState(false);
   const [resetOnboardingMsg, setResetOnboardingMsg] = useState(null);
   const runResetOnboarding = async () => {
-    if (!RENDER_API) {
-      setResetOnboardingMsg({type: "err", text: "No Render API configured."});
+    if (!apiAvailable()) {
+      setResetOnboardingMsg({type: "err", text: "The API is not available in static mode."});
       return;
     }
     if (!window.confirm("This will return you to the setup wizard. Continue?")) return;
     setResetOnboardingLoading(true);
     setResetOnboardingMsg(null);
     try {
-      const resp = await fetch(`${RENDER_API}/api/admin/reset-onboarding`, {
+      const resp = await fetch(apiUrl("/api/admin/reset-onboarding"), {
         method: "POST",
         headers: {...authHeaders()},
         credentials: "include",
@@ -1212,7 +1203,7 @@ export default function App() {
         setResetOnboardingMsg({type:"ok", text:"Onboarding reset — reload to see the wizard."});
       }
     } catch (e) {
-      setResetOnboardingMsg({type:"err", text:`Could not reach Render: ${e.message}`});
+      setResetOnboardingMsg({type:"err", text:`Could not reach the API at ${apiTarget()}: ${e.message}`});
     } finally {
       setResetOnboardingLoading(false);
     }
@@ -1221,9 +1212,8 @@ export default function App() {
   const fetchApplications = useCallback(async () => {
     setAppLoading(true);
     try {
-      const base = RENDER_API;
-      if (!base) return;
-      const resp = await fetch(`${base}/api/applications`, {signal: AbortSignal.timeout(8000)});
+      if (!apiAvailable()) return;
+      const resp = await fetch(apiUrl("/api/applications"), {signal: AbortSignal.timeout(8000)});
       if (resp.ok) {
         const data = await resp.json();
         setApplications(Array.isArray(data) ? data : (data.applications || []));
@@ -1241,10 +1231,9 @@ export default function App() {
   // and merges the response into the applications list. Takes the job at
   // call time so memoized JobCards don't capture stale closures.
   const markApplied = useCallback(async (job) => {
-    const base = RENDER_API;
-    if (!base) return;
+    if (!apiAvailable()) return;
     try {
-      const resp = await fetch(`${base}/api/applications`, {
+      const resp = await fetch(apiUrl("/api/applications"), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -1272,15 +1261,15 @@ export default function App() {
   }, []);
 
   const fetchResumeVersions = useCallback(async () => {
-    if (!RENDER_API) return;
+    if (!apiAvailable()) return;
     try {
-      const r = await fetch(`${RENDER_API}/api/resume/versions`, {signal: AbortSignal.timeout(5000)});
+      const r = await fetch(apiUrl("/api/resume/versions"), {signal: AbortSignal.timeout(5000)});
       if (r.ok) setResumeVersions(await r.json());
     } catch {}
   }, []);
 
   const submitResumeVersion = async () => {
-    if (!RENDER_API || !rvForm.version_key.trim()) return;
+    if (!apiAvailable() || !rvForm.version_key.trim()) return;
     setRvUploading(true);
     try {
       let r;
@@ -1291,10 +1280,10 @@ export default function App() {
         fd.append("version_key", rvForm.version_key);
         fd.append("display_name", rvForm.display_name || rvForm.version_key);
         fd.append("notes", rvForm.notes);
-        r = await fetch(`${RENDER_API}/api/resume/versions/upload`, {method:"POST", body: fd});
+        r = await fetch(apiUrl("/api/resume/versions/upload"), {method:"POST", body: fd});
       } else {
         // Text paste path — use JSON
-        r = await fetch(`${RENDER_API}/api/resume/versions`, {
+        r = await fetch(apiUrl("/api/resume/versions"), {
           method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(rvForm),
         });
       }
@@ -1314,29 +1303,29 @@ export default function App() {
   };
 
   const compareVersions = async () => {
-    if (!RENDER_API || !compareA || !compareB || compareA === compareB) return;
+    if (!apiAvailable() || !compareA || !compareB || compareA === compareB) return;
     try {
-      const r = await fetch(`${RENDER_API}/api/resume/versions/compare?a=${encodeURIComponent(compareA)}&b=${encodeURIComponent(compareB)}`);
+      const r = await fetch(apiUrl(`/api/resume/versions/compare?a=${encodeURIComponent(compareA)}&b=${encodeURIComponent(compareB)}`));
       if (r.ok) setCompareResult(await r.json());
     } catch {}
   };
 
   const deleteResumeVersion = async (vk) => {
-    if (!RENDER_API) return;
+    if (!apiAvailable()) return;
     try {
-      await fetch(`${RENDER_API}/api/resume/versions/${encodeURIComponent(vk)}`, {method:"DELETE"});
+      await fetch(apiUrl(`/api/resume/versions/${encodeURIComponent(vk)}`), {method:"DELETE"});
       fetchResumeVersions();
     } catch {}
   };
 
   const fetchVault = useCallback(async () => {
-    if (!RENDER_API) return;
+    if (!apiAvailable()) return;
     setVaultLoading(true);
     setVaultError("");
     try {
       const [sr, lr] = await Promise.all([
-        fetch(`${RENDER_API}/api/vault/stats`, {headers: {...authHeaders()}, signal: AbortSignal.timeout(8000)}),
-        fetch(`${RENDER_API}/api/vault/list`,  {headers: {...authHeaders()}, signal: AbortSignal.timeout(8000)}),
+        fetch(apiUrl("/api/vault/stats"), {headers: {...authHeaders()}, signal: AbortSignal.timeout(8000)}),
+        fetch(apiUrl("/api/vault/list"),  {headers: {...authHeaders()}, signal: AbortSignal.timeout(8000)}),
       ]);
       if (sr.ok) setVaultStats(await sr.json());
       else setVaultStats(null);
@@ -1357,7 +1346,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (tab === "vault" && RENDER_API && !vaultStats && !vaultLoading) fetchVault();
+    if (tab === "vault" && apiAvailable() && !vaultStats && !vaultLoading) fetchVault();
   }, [tab, fetchVault, vaultStats, vaultLoading]);
 
   // useCallback-wrapped so <VaultRow/> memoization isn't busted by a new
@@ -1365,7 +1354,7 @@ export default function App() {
   // setVaultDetails form for the "already loaded?" short-circuit so we
   // don't need vaultDetails in the deps array.
   const fetchVaultVersionDetails = useCallback(async (vk) => {
-    if (!RENDER_API) return;
+    if (!apiAvailable()) return;
     let skip = false;
     setVaultDetails(prev => {
       if (prev[vk]) { skip = true; return prev; }
@@ -1373,7 +1362,7 @@ export default function App() {
     });
     if (skip) return;
     try {
-      const r = await fetch(`${RENDER_API}/api/vault/version/${encodeURIComponent(vk)}`, {headers: {...authHeaders()}, signal: AbortSignal.timeout(8000)});
+      const r = await fetch(apiUrl(`/api/vault/version/${encodeURIComponent(vk)}`), {headers: {...authHeaders()}, signal: AbortSignal.timeout(8000)});
       if (r.ok) {
         const d = await r.json();
         setVaultDetails(prev => ({...prev, [vk]: d}));
@@ -1388,10 +1377,10 @@ export default function App() {
   }, []);
 
   const deleteVaultVersion = useCallback(async (vk) => {
-    if (!RENDER_API) return;
+    if (!apiAvailable()) return;
     if (!window.confirm(`Delete vault version "${vk}"? This removes the DB record AND the PDF file from the server.`)) return;
     try {
-      const r = await fetch(`${RENDER_API}/api/vault/version/${encodeURIComponent(vk)}`, {method:"DELETE", headers: {...authHeaders()}, signal: AbortSignal.timeout(8000)});
+      const r = await fetch(apiUrl(`/api/vault/version/${encodeURIComponent(vk)}`), {method:"DELETE", headers: {...authHeaders()}, signal: AbortSignal.timeout(8000)});
       if (!r.ok) {
         let msg = `HTTP ${r.status}`;
         try { const j = await r.json(); if (j?.error) msg = j.error; } catch {}
@@ -1423,11 +1412,11 @@ export default function App() {
   // key exists; on success we mirror the new value into local state to
   // flip the badge instantly. Pass empty string to clear the default.
   const setAsDefaultResume = useCallback(async (versionKey) => {
-    if (!RENDER_API) return;
+    if (!apiAvailable()) return;
     setDefaultUpdating(true);
     setDefaultMsg(null);
     try {
-      const r = await fetch(`${RENDER_API}/api/profile`, {
+      const r = await fetch(apiUrl("/api/profile"), {
         method: "POST",
         headers: {"Content-Type": "application/json", ...authHeaders()},
         body: JSON.stringify({default_resume_version: versionKey || ""}),
@@ -1458,11 +1447,11 @@ export default function App() {
   }, [defaultMsg]);
 
   const compareVaultVersions = async () => {
-    if (!RENDER_API || !vaultCmpA || !vaultCmpB || vaultCmpA === vaultCmpB) return;
+    if (!apiAvailable() || !vaultCmpA || !vaultCmpB || vaultCmpA === vaultCmpB) return;
     setVaultCmpLoading(true);
     setVaultCmpResult(null);
     try {
-      const r = await fetch(`${RENDER_API}/api/vault/compare`, {
+      const r = await fetch(apiUrl("/api/vault/compare"), {
         method:"POST", headers:{"Content-Type":"application/json", ...authHeaders()},
         body: JSON.stringify({version_a: vaultCmpA, version_b: vaultCmpB}),
       });
@@ -1476,7 +1465,7 @@ export default function App() {
   };
 
   const uploadVaultPdf = async () => {
-    if (!RENDER_API || !vaultUpFile || !vaultUpCompany.trim()) {
+    if (!apiAvailable() || !vaultUpFile || !vaultUpCompany.trim()) {
       setVaultUpStatus({ok:false, msg:"PDF file and company name required"});
       return;
     }
@@ -1501,7 +1490,7 @@ export default function App() {
         fr.onerror = () => reject(new Error("Failed to read file"));
         fr.readAsDataURL(vaultUpFile);
       });
-      const r = await fetch(`${RENDER_API}/api/vault/upload`, {
+      const r = await fetch(apiUrl("/api/vault/upload"), {
         method:"POST", headers:{"Content-Type":"application/json", ...authHeaders()},
         body: JSON.stringify({
           pdf_base64: b64,
@@ -1531,6 +1520,7 @@ export default function App() {
   };
 
   const allJobs = data?.jobs   || [];
+  const exportedAt = data?.exported_at;
   const stats   = data?.stats  || {};
   const dist    = data?.distributions || {};
 
@@ -1695,8 +1685,10 @@ export default function App() {
     }
     // Hard recency cap: hide jobs older than 30 days unless they're platinum
     // tier (dream companies — keep them visible even if stale). Jobs with no
-    // effective_date pass through (we don't know they're old).
-    j = j.filter(x => x._age_days == null || x._age_days <= 30 || isPlatinum(x));
+    // effective_date pass through (we don't know they're old). The window is
+    // measured from when the data was exported, so a saved snapshot still
+    // shows its own contents.
+    j = j.filter(x => isWithinWindow(x, exportedAt, 30) || isPlatinum(x));
 
     if (q.trim()) {
       const ql = q.trim().toLowerCase();
@@ -1750,7 +1742,7 @@ export default function App() {
       });
     }
     return j;
-  }, [enriched,selRoles,selExp,selStates,selCities,selATS,remoteOnly,h1bOnly,platinumOnly,highCompOnly,selSalary,selPosted,q,so]);
+  }, [enriched,exportedAt,selRoles,selExp,selStates,selCities,selATS,remoteOnly,h1bOnly,platinumOnly,highCompOnly,selSalary,selPosted,q,so]);
 
   // Reset visible card count when filters change so rank #1 is always at the top.
   useEffect(() => { setVisibleCount(PAGE_SIZE); }, [fj]);
@@ -1779,7 +1771,7 @@ export default function App() {
   // deps and reads through `jobFitCacheRef` instead. Including it
   // would rebuild the effect on every result write-back.
   useEffect(() => {
-    if (!RENDER_API || !defaultResumeVersion || tab !== "jobs") {
+    if (!apiAvailable() || !defaultResumeVersion || tab !== "jobs") {
       // Make absolutely sure stale pump from a previous effect run
       // doesn't keep dequeuing after we navigated away.
       jobFitPumpRef.current = () => {};
@@ -1823,12 +1815,12 @@ export default function App() {
     setSelSalary("All");setSelPosted("All");sQ("");
   };
 
-  const iS={width:"100%",padding:"12px 16px",borderRadius:9,border:`1px solid ${t.bd}`,background:t.inp,color:t.tx,fontSize:15,fontFamily:"'Source Sans 3',sans-serif",outline:"none"};
+  const iS={width:"100%",padding:"12px 16px",borderRadius:9,border:`1px solid ${t.bd}`,background:t.inp,color:t.tx,fontSize:15,fontFamily:FONT_BODY,outline:"none"};
   const selS={...iS,cursor:"pointer",width:"auto",minWidth:130,appearance:"none",WebkitAppearance:"none",MozAppearance:"none",paddingRight:32,backgroundImage:"url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%23888'/%3E%3C/svg%3E\")",backgroundRepeat:"no-repeat",backgroundPosition:"right 10px center",backgroundSize:"10px 6px"};
   const ttS={background:t.cd,border:`1px solid ${t.bd}`,borderRadius:8,fontSize:13,color:t.tx,boxShadow:t.sh};
 
   const SourceBadge = () => {
-    const isLive=source==="render";
+    const isLive=source==="api";
     const color=isLive?t.ok:source==="static"?t.wm:t.txM;
     return (
       <div style={{display:"flex",alignItems:"center",gap:6,fontSize:13,color:t.txM}}>
@@ -1841,7 +1833,7 @@ export default function App() {
 
   /* Loading / Error screens */
   if (loading) return (
-    <div style={{minHeight:"100vh",display:"flex",alignItems:"center",justifyContent:"center",background:t.bg,fontFamily:"'Source Sans 3',sans-serif"}}>
+    <div style={{minHeight:"100vh",display:"flex",alignItems:"center",justifyContent:"center",background:t.bg,fontFamily:FONT_BODY}}>
       <div style={{textAlign:"center"}}>
         <BrandLogo size={56} t={t}/>
         <div style={{fontSize:18,color:t.txS,marginTop:14,animation:"pulse 1.5s infinite"}}>Loading jobs...</div>
@@ -1849,32 +1841,49 @@ export default function App() {
     </div>
   );
 
-  if (error && !data) return (
-    <div style={{minHeight:"100vh",display:"flex",alignItems:"center",justifyContent:"center",background:t.bg,fontFamily:"'Source Sans 3',sans-serif"}}>
-      <div style={{textAlign:"center",maxWidth:480,padding:36}}>
-        <BrandLogo size={56} t={t}/>
-        <h2 style={{fontSize:26,fontWeight:700,color:t.tx,fontFamily:"'Playfair Display',serif",margin:"16px 0 10px"}}>Setting Up</h2>
-        <p style={{fontSize:16,color:t.txS,lineHeight:1.7}}>Run your first scrape to populate the dashboard:</p>
-        <code style={{display:"block",background:t.bgS,padding:18,borderRadius:10,fontSize:14,color:t.ac,marginTop:14,textAlign:"left",lineHeight:2.2}}>
-          cd backend<br/>pip install -r requirements.txt<br/>python main.py --fast
-        </code>
-      </div>
-    </div>
+  // Shared by the nav bar and the empty state so the settings control is
+  // always reachable, even before any data has loaded.
+  const settingsButton = (
+    <button onClick={() => setSetupOpen(true)} aria-label="Server settings"
+      title={apiAvailable() ? `API: ${apiTarget()}` : "Static mode: no API"}
+      style={{padding:"8px 12px",borderRadius:8,border:`1px solid ${t.bd}`,background:"transparent",color:t.txS,fontSize:16,cursor:"pointer",flexShrink:0}}>
+      Settings
+    </button>
   );
 
-  if (allJobs.length===0) return (
-    <div style={{minHeight:"100vh",display:"flex",alignItems:"center",justifyContent:"center",background:t.bg,fontFamily:"'Source Sans 3',sans-serif"}}>
-      <div style={{textAlign:"center",maxWidth:480,padding:36}}>
+  // No data from any source (or none worth showing): keep the page shell
+  // and say so, rather than covering the page.
+  if ((error && !data) || allJobs.length===0) return (
+    <div style={{minHeight:"100vh",background:t.bg,fontFamily:FONT_BODY,color:t.tx,fontSize:16}}>
+      <nav style={{borderBottom:`1px solid ${t.bd}`,background:t.nav}}>
+        <div style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap",padding:"12px 24px"}}>
+          <div style={{display:"flex",alignItems:"center",gap:12,flex:1}}>
+            <BrandLogo size={30} t={t}/>
+            <h1 style={{fontSize:22,fontWeight:700,color:t.ac,fontFamily:FONT_DISPLAY,margin:0,letterSpacing:"-0.02em"}}>JobScout</h1>
+          </div>
+          {settingsButton}
+          <button onClick={()=>setMode(m=>m==="light"?"dark":"light")}
+            style={{padding:"8px 14px",borderRadius:8,border:`1px solid ${t.bd}`,background:"transparent",color:t.txS,fontSize:16,cursor:"pointer",flexShrink:0}}>
+            {mode==="light"?"Dark":"Light"}
+          </button>
+        </div>
+      </nav>
+      <div role="status" style={{textAlign:"center",maxWidth:480,margin:"0 auto",padding:"64px 36px"}}>
         <BrandLogo size={56} t={t}/>
-        <h2 style={{fontSize:26,fontWeight:700,color:t.tx,fontFamily:"'Playfair Display',serif",margin:"16px 0 10px"}}>No Jobs Yet</h2>
-        <p style={{fontSize:16,color:t.txS}}>Waiting for scraper data.</p>
-        <div style={{marginTop:16}}><SourceBadge/></div>
+        <h2 style={{fontSize:26,fontWeight:700,color:t.tx,fontFamily:FONT_DISPLAY,margin:"16px 0 10px"}}>Nothing to show yet</h2>
+        <p style={{fontSize:16,color:t.txS,lineHeight:1.7}}>No postings loaded yet. See the README to load data.</p>
+        {error && <p style={{fontSize:13,color:t.txM,marginTop:10}}>{`Could not load the data file (${error}).`}</p>}
+        {source && <div style={{marginTop:16,display:"flex",justifyContent:"center"}}><SourceBadge/></div>}
       </div>
+      {setupOpen && (
+        <SetupPanel onClose={() => setSetupOpen(false)} t={t} />
+      )}
     </div>
   );
 
   const trackerCount = Object.keys(apps).length;
-  const TABS = ["jobs","rare","analytics","companies","trends","tracker","vault","pipeline","monitor","coverage"];
+  // Without sign-in there is no user menu, so Profile gets a tab of its own.
+  const TABS = ["jobs","rare","analytics","companies","trends","tracker","vault","pipeline","monitor","coverage", ...(authEnabled ? [] : ["profile"])];
 
   // Login gate: returning user with a PIN but no session cookie →
   // full-page LoginScreen blocking everything else. We skip this when
@@ -1882,26 +1891,25 @@ export default function App() {
   const loginNeeded = !wizardActive && shouldShowLogin(profile);
   const dashboardMode = deriveMode(profile);
 
-  if (authLoading) return (
+  if (authEnabled && authLoading) return (
     <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh' }}>
       Loading…
     </div>
   )
-  if (!user) return <LoginPage />
+  if (authEnabled && !user) return <LoginPage />
 
   return (
-    <div style={{minHeight:"100vh",background:t.bg,fontFamily:"'Source Sans 3',sans-serif",color:t.tx,fontSize:16}}>
+    <div style={{minHeight:"100vh",background:t.bg,fontFamily:FONT_BODY,color:t.tx,fontSize:16}}>
 
       {loginNeeded && (
         <LoginScreen
           t={t}
-          apiBase={RENDER_API}
           onLoggedIn={(csrf) => {
             setCsrf(csrf);
             // Refetch profile so the LoginScreen unmounts and the rest
             // of the dashboard sees the authenticated state.
-            if (RENDER_API) {
-              fetch(`${RENDER_API}/api/profile`)
+            if (apiAvailable()) {
+              fetch(apiUrl("/api/profile"))
                 .then((r) => (r.ok ? r.json() : null))
                 .then((d) => d && setProfile(d))
                 .catch(() => {});
@@ -1919,7 +1927,7 @@ export default function App() {
           {/* Logo + source */}
           <div style={{display:"flex",alignItems:"center",gap:12,flexShrink:0}}>
             <BrandLogo size={30} t={t}/>
-            <h1 style={{fontSize:22,fontWeight:700,color:t.ac,fontFamily:"'Playfair Display',serif",margin:0,letterSpacing:"-0.02em"}}>JobScout</h1>
+            <h1 style={{fontSize:22,fontWeight:700,color:t.ac,fontFamily:FONT_DISPLAY,margin:0,letterSpacing:"-0.02em"}}>JobScout</h1>
             <SourceBadge/>
           </div>
           {/* Tabs — horizontally scrollable on mobile */}
@@ -1936,11 +1944,7 @@ export default function App() {
             ))}
           </div>
           {/* Server settings */}
-          <button onClick={() => setSetupOpen(true)} aria-label="Server settings"
-            title={RENDER_API ? `Connected to ${RENDER_API}` : "Not connected — click to set up"}
-            style={{padding:"8px 12px",borderRadius:8,border:`1px solid ${t.bd}`,background:"transparent",color:t.txS,fontSize:16,cursor:"pointer",flexShrink:0}}>
-            Settings{!RENDER_API && <span style={{marginLeft:4, fontSize:12, color:t.wm}}>setup</span>}
-          </button>
+          {settingsButton}
           {/* Theme toggle */}
           <button onClick={()=>setMode(m=>m==="light"?"dark":"light")}
             style={{padding:"8px 14px",borderRadius:8,border:`1px solid ${t.bd}`,background:"transparent",color:t.txS,fontSize:16,cursor:"pointer",flexShrink:0}}>
@@ -1950,7 +1954,7 @@ export default function App() {
         </div>
       </nav>
       {setupOpen && (
-        <SetupPanel mode={RENDER_API ? "settings" : "blocking"} onClose={() => setSetupOpen(false)} t={t} />
+        <SetupPanel onClose={() => setSetupOpen(false)} t={t} />
       )}
       {wizardActive && (
         <OnboardingWizard
@@ -1962,8 +1966,8 @@ export default function App() {
             if (typeof window !== "undefined") {
               const u = new URL(window.location.href);
               u.searchParams.delete("force");
-              if (u.pathname.replace(/\/+$/, "") === "/setup") {
-                u.pathname = "/";
+              if (isSetupPath(u.pathname, import.meta.env.BASE_URL)) {
+                u.pathname = import.meta.env.BASE_URL;
               }
               window.history.replaceState({}, "", u.toString());
             }
@@ -1971,8 +1975,8 @@ export default function App() {
             // tracked_companies / dream_role_keywords / etc. — and so
             // MissingPinBanner appears if PIN was skipped.
             refetch?.();
-            if (RENDER_API) {
-              fetch(`${RENDER_API}/api/profile`)
+            if (apiAvailable()) {
+              fetch(apiUrl("/api/profile"))
                 .then((r) => (r.ok ? r.json() : null))
                 .then((d) => {
                   if (d) {
@@ -1989,8 +1993,8 @@ export default function App() {
             if (typeof window !== "undefined") {
               const u = new URL(window.location.href);
               u.searchParams.delete("force");
-              if (u.pathname.replace(/\/+$/, "") === "/setup") {
-                u.pathname = "/";
+              if (isSetupPath(u.pathname, import.meta.env.BASE_URL)) {
+                u.pathname = import.meta.env.BASE_URL;
               }
               window.history.replaceState({}, "", u.toString());
             }
@@ -2015,7 +2019,7 @@ export default function App() {
           }}>
             <h2 id="login-required-title" style={{
               margin:"0 0 10px", fontSize:20, fontWeight:700,
-              fontFamily:"'Playfair Display',serif",
+              fontFamily:FONT_DISPLAY,
             }}>
               Login required
             </h2>
@@ -2059,7 +2063,7 @@ export default function App() {
             [stats.companies_tracked||0,"Companies",     t.acS],
           ].map(([v,l,c]) => (
             <div key={l} style={{background:t.cd,borderRadius:12,padding:"16px 12px",textAlign:"center",border:`1px solid ${t.bd}`,boxShadow:t.shS}}>
-              <div style={{fontSize:28,fontWeight:700,color:c,fontFamily:"'Playfair Display',serif"}}>{v}</div>
+              <div style={{fontSize:28,fontWeight:700,color:c,fontFamily:FONT_DISPLAY}}>{v}</div>
               <div style={{fontSize:11,color:t.txM,fontWeight:600,textTransform:"uppercase",letterSpacing:".05em",marginTop:4}}>{l}</div>
             </div>
           ))}
@@ -2180,7 +2184,6 @@ export default function App() {
       </div>
 
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700;800&family=Source+Sans+3:wght@300;400;500;600;700&display=swap');
         *{box-sizing:border-box;margin:0}
         html,body{font-size:16px}
 

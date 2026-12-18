@@ -15,7 +15,6 @@
  *
  * Props:
  *   t:           theme tokens
- *   apiBase:     RENDER_API
  *   authHeaders: () => {Authorization?: string}
  *   csrfToken:   string (used for /api/set-pin which is auth-gated)
  *   onPinSet():  fired after PIN + login both succeed
@@ -25,6 +24,7 @@
  *                        so subsequent step-7 commits work.
  */
 import { useState } from "react";
+import { apiUrl } from "../lib/api.js";
 
 const MIN_LEN = 4;
 const MAX_LEN = 8;
@@ -32,7 +32,6 @@ const NUMERIC = /^\d*$/;
 
 export function PinSetup({
   t,
-  apiBase,
   authHeaders,
   csrfToken,
   onPinSet,
@@ -66,7 +65,7 @@ export function PinSetup({
       // Set the PIN — this endpoint is Bearer/cookie gated. In wizard
       // first-run mode the API_SECRET is unset (dev) and this passes;
       // in production setups it requires the existing session.
-      const setResp = await fetch(`${apiBase}/api/set-pin`, {
+      const setResp = await fetch(apiUrl("/api/set-pin"), {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -88,7 +87,7 @@ export function PinSetup({
       // Immediately log in with the new PIN so step 7's profile commit
       // has a fresh cookie + CSRF token. Without this, the next request
       // would be unauthenticated and the wizard would dead-end.
-      const loginResp = await fetch(`${apiBase}/api/login`, {
+      const loginResp = await fetch(apiUrl("/api/login"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
@@ -119,7 +118,7 @@ export function PinSetup({
     setBusy(true);
     setError(null);
     try {
-      const resp = await fetch(`${apiBase}/api/profile`, {
+      const resp = await fetch(apiUrl("/api/profile"), {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

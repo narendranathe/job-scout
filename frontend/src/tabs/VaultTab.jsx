@@ -6,7 +6,8 @@
  * three small inline style helpers since they're only used here.
  */
 import { VaultRow } from "../components/VaultRow.jsx";
-import { RENDER_API } from "../lib/api.js";
+import { apiAvailable } from "../lib/api.js";
+import { FONT_DISPLAY } from "../lib/theme.js";
 
 export function VaultTab({ state }) {
   const {
@@ -34,16 +35,16 @@ export function VaultTab({ state }) {
   return (
     <div>
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:18,flexWrap:"wrap",gap:12}}>
-        <h2 style={{margin:0,fontSize:24,fontWeight:700,color:t.tx,fontFamily:"'Playfair Display',serif"}}>Resume Vault</h2>
+        <h2 style={{margin:0,fontSize:24,fontWeight:700,color:t.tx,fontFamily:FONT_DISPLAY}}>Resume Vault</h2>
         <div style={{display:"flex",gap:10,alignItems:"center"}}>
           {vaultLoading && <span style={{fontSize:13,color:t.txM,fontStyle:"italic"}}>Loading...</span>}
           <button onClick={fetchVault} disabled={vaultLoading} style={btnSecondary}>↻ Refresh</button>
         </div>
       </div>
 
-      {!RENDER_API && (
+      {!apiAvailable() && (
         <div style={{...cardStyle,borderColor:`${t.er}40`,background:`${t.er}08`,color:t.er}}>
-          Warning: No Render API configured. Set VITE_RENDER_URL in your .env file.
+          Warning: The vault needs the API, which is not available in static mode.
         </div>
       )}
 
@@ -104,7 +105,7 @@ export function VaultTab({ state }) {
           [vaultStats?.db_versions ?? "—","DB Versions",t.ok],
         ].map(([v,l,c]) => (
           <div key={l} style={{padding:18,borderRadius:12,background:`${c}10`,border:`1px solid ${c}30`,textAlign:"center"}}>
-            <div style={{fontSize:28,fontWeight:700,color:c,fontFamily:"'Playfair Display',serif"}}>{v}</div>
+            <div style={{fontSize:28,fontWeight:700,color:c,fontFamily:FONT_DISPLAY}}>{v}</div>
             <div style={{fontSize:12,color:t.txM,marginTop:4,textTransform:"uppercase",letterSpacing:".05em",fontWeight:600}}>{l}</div>
           </div>
         ))}
@@ -197,7 +198,7 @@ export function VaultTab({ state }) {
             ) : (
               <>
                 <div style={{display:"flex",alignItems:"center",gap:14,marginBottom:14,flexWrap:"wrap"}}>
-                  <div style={{fontSize:36,fontWeight:700,color:t.ac,fontFamily:"'Playfair Display',serif"}}>
+                  <div style={{fontSize:36,fontWeight:700,color:t.ac,fontFamily:FONT_DISPLAY}}>
                     {Math.round(typeof vaultCmpResult.similarity_pct === "number" ? vaultCmpResult.similarity_pct : (vaultCmpResult.similarity||0)*100)}%
                   </div>
                   <div style={{fontSize:14,color:t.txS,flex:1,minWidth:200}}>

@@ -15,17 +15,17 @@
  *
  * Props:
  *   t:           theme tokens
- *   apiBase:     RENDER_API
  *   authHeaders: () => {Authorization?: string} (from lib/api.js)
  *   csrfToken:   string from localStorage
  *   onUploaded(result): called on success with the upload API response
  *                       (result.version_key is what the wizard tracks)
  */
 import { useRef, useState } from "react";
+import { apiUrl } from "../lib/api.js";
 
 const MAX_PDF_BYTES = 10_000_000; // matches backend limit
 
-export function PdfDropzone({ t, apiBase, authHeaders, csrfToken, onUploaded }) {
+export function PdfDropzone({ t, authHeaders, csrfToken, onUploaded }) {
   const inputRef = useRef(null);
   const [drag, setDrag] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -73,7 +73,7 @@ export function PdfDropzone({ t, apiBase, authHeaders, csrfToken, onUploaded }) 
       const b64 = String(dataUrl).split(",")[1] || "";
 
       // Ask backend to parse the filename
-      const parseResp = await fetch(`${apiBase}/api/vault/parse-filename`, {
+      const parseResp = await fetch(apiUrl("/api/vault/parse-filename"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ filename: f.name }),
@@ -127,7 +127,7 @@ export function PdfDropzone({ t, apiBase, authHeaders, csrfToken, onUploaded }) 
           ? new Date(submittedAt).toISOString()
           : null,
       };
-      const resp = await fetch(`${apiBase}/api/vault/upload`, {
+      const resp = await fetch(apiUrl("/api/vault/upload"), {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

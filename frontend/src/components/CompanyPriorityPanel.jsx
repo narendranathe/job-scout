@@ -9,7 +9,7 @@ import {
 } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import ScoreWeightDials from './ScoreWeightDials'
-import { RENDER_API, authHeaders } from '../lib/api'
+import { apiAvailable, apiUrl, authHeaders } from '../lib/api'
 
 function SortableRow({ company, onRemove }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: company.name })
@@ -82,12 +82,12 @@ export default function CompanyPriorityPanel({
     const inRoster = roster.some(r => r.name.toLowerCase() === name.toLowerCase())
     const status = inRoster ? 'active' : 'pending'
 
-    if (!inRoster) {
+    if (!inRoster && apiAvailable()) {
       const confirmed = window.confirm(`"${name}" isn't in our roster yet — request it?`)
       if (!confirmed) return
       setFiling(true)
       try {
-        const res = await fetch(`${RENDER_API}/api/companies/request`, {
+        const res = await fetch(apiUrl('/api/companies/request'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', ...authHeaders() },
           body: JSON.stringify({ company_name: name }),

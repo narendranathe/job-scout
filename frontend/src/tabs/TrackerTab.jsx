@@ -9,7 +9,8 @@
 import { LogoImg } from "../components/LogoImg.jsx";
 import { ST_COLOR, ST_LABEL } from "../lib/jobConstants.js";
 import { fmtSal, timeAgo } from "../lib/format.js";
-import { RENDER_API } from "../lib/api.js";
+import { apiAvailable } from "../lib/api.js";
+import { FONT_DISPLAY } from "../lib/theme.js";
 
 const RESUME_VERSIONS = ["_DE","_data","_SWE","_SE","_AE","_AI","_ML","standard","custom"];
 
@@ -23,6 +24,7 @@ export function TrackerTab({ state }) {
     editingNotes, setEditingNotes, editingResume, setEditingResume,
     removeApp, saveApp, updateField,
   } = state;
+  const api = apiAvailable();
 
   const allApps = Object.values(apps).sort((a,b)=>new Date(b.updated_at)-new Date(a.updated_at));
   const filtered = trackerFilter==="All" ? allApps : allApps.filter(a=>a.status===trackerFilter);
@@ -86,7 +88,7 @@ export function TrackerTab({ state }) {
                     <option value="">— Version B —</option>
                     {resumeVersions.map(v=><option key={v.version_key} value={v.version_key}>{v.version_key} · {v.display_name}</option>)}
                   </select>
-                  <button onClick={compareVersions} disabled={!compareA||!compareB||compareA===compareB||!RENDER_API}
+                  <button onClick={compareVersions} disabled={!compareA||!compareB||compareA===compareB||!api}
                     style={{padding:"7px 16px",borderRadius:7,border:"none",background:compareA&&compareB&&compareA!==compareB?t.gP:`${t.txM}20`,color:compareA&&compareB&&compareA!==compareB?"#fff":t.txM,fontSize:13,fontWeight:700,cursor:"pointer",fontFamily:"inherit",whiteSpace:"nowrap"}}>
                     Compare →
                   </button>
@@ -95,7 +97,7 @@ export function TrackerTab({ state }) {
                   <div style={{marginTop:12}}>
                     {/* Similarity score */}
                     <div style={{display:"flex",alignItems:"center",gap:12,marginBottom:12}}>
-                      <div style={{fontSize:32,fontWeight:800,color:compareResult.similarity_pct>=70?t.ok:compareResult.similarity_pct>=40?t.wm:t.er,fontFamily:"'Playfair Display',serif"}}>
+                      <div style={{fontSize:32,fontWeight:800,color:compareResult.similarity_pct>=70?t.ok:compareResult.similarity_pct>=40?t.wm:t.er,fontFamily:FONT_DISPLAY}}>
                         {compareResult.similarity_pct}%
                       </div>
                       <div style={{fontSize:13,color:t.txM}}>
@@ -156,8 +158,8 @@ export function TrackerTab({ state }) {
                   onChange={e=>setRvForm(f=>({...f,notes:e.target.value}))}
                   style={{padding:"8px 12px",borderRadius:7,border:`1px solid ${t.bd}`,background:t.inp,color:t.tx,fontSize:14,fontFamily:"inherit",outline:"none"}}/>
                 <div style={{display:"flex",gap:8}}>
-                  <button onClick={submitResumeVersion} disabled={!RENDER_API||!rvForm.version_key.trim()||rvUploading}
-                    style={{padding:"9px 20px",borderRadius:8,border:"none",background:RENDER_API&&!rvUploading?t.gP:`${t.txM}20`,color:RENDER_API&&!rvUploading?"#fff":t.txM,fontSize:14,fontWeight:700,cursor:RENDER_API&&!rvUploading?"pointer":"not-allowed",fontFamily:"inherit"}}>
+                  <button onClick={submitResumeVersion} disabled={!api||!rvForm.version_key.trim()||rvUploading}
+                    style={{padding:"9px 20px",borderRadius:8,border:"none",background:api&&!rvUploading?t.gP:`${t.txM}20`,color:api&&!rvUploading?"#fff":t.txM,fontSize:14,fontWeight:700,cursor:api&&!rvUploading?"pointer":"not-allowed",fontFamily:"inherit"}}>
                     {rvUploading?"⏳ Processing...":"Save Version"}
                   </button>
                   <button onClick={()=>{setAddingVersion(false);setRvResult(null);setRvFile(null);}}
@@ -168,7 +170,7 @@ export function TrackerTab({ state }) {
                 {rvResult && (
                   <div style={{fontSize:13,fontWeight:600,color:rvResult.ok?t.ok:t.er,marginTop:4}}>{rvResult.msg}</div>
                 )}
-                {!RENDER_API && <div style={{fontSize:13,color:t.er}}>Warning: Set VITE_RENDER_URL to enable saving versions.</div>}
+                {!api && <div style={{fontSize:13,color:t.er}}>Warning: Saving versions is not available in static mode.</div>}
               </div>
             ) : (
               <button onClick={()=>{setAddingVersion(true);setRvResult(null);}}
@@ -189,7 +191,7 @@ export function TrackerTab({ state }) {
             style={{padding:"14px 10px",borderRadius:12,border:`2px solid ${trackerFilter===st?c:t.bd}`,
               background:trackerFilter===st?`${c}12`:t.cd,cursor:"pointer",fontFamily:"inherit",
               display:"flex",flexDirection:"column",alignItems:"center",gap:4,transition:"all .15s"}}>
-            <span style={{fontSize:26,fontWeight:700,color:c,fontFamily:"'Playfair Display',serif"}}>{counts[st]||0}</span>
+            <span style={{fontSize:26,fontWeight:700,color:c,fontFamily:FONT_DISPLAY}}>{counts[st]||0}</span>
             <span style={{fontSize:11,color:t.txM,fontWeight:700,textTransform:"capitalize"}}>{st}</span>
           </button>
         ))}
@@ -227,7 +229,7 @@ export function TrackerTab({ state }) {
                 <div style={{padding:"16px 20px",display:"flex",alignItems:"center",gap:14,flexWrap:"wrap"}}>
                   <LogoImg name={app.company} size={36} t={t}/>
                   <div style={{flex:1,minWidth:200}}>
-                    <div style={{fontSize:16,fontWeight:700,color:t.tx,fontFamily:"'Playfair Display',serif",marginBottom:4}}>{app.title}</div>
+                    <div style={{fontSize:16,fontWeight:700,color:t.tx,fontFamily:FONT_DISPLAY,marginBottom:4}}>{app.title}</div>
                     <div style={{fontSize:14,color:t.txS,display:"flex",gap:10,flexWrap:"wrap"}}>
                       <span style={{fontWeight:700}}>{app.company}</span>
                       {app.location && <span>{app.location}</span>}
@@ -239,7 +241,7 @@ export function TrackerTab({ state }) {
                   {/* Score */}
                   {app.relevance_score>0 && (
                     <div style={{width:44,height:44,borderRadius:10,display:"flex",alignItems:"center",justifyContent:"center",background:t.sBg(app.relevance_score)}}>
-                      <span style={{fontSize:17,fontWeight:800,color:t.sTx(app.relevance_score),fontFamily:"'Playfair Display',serif"}}>{(app.relevance_score*100).toFixed(0)}</span>
+                      <span style={{fontSize:17,fontWeight:800,color:t.sTx(app.relevance_score),fontFamily:FONT_DISPLAY}}>{(app.relevance_score*100).toFixed(0)}</span>
                     </div>
                   )}
                   {/* Status buttons */}
