@@ -51,20 +51,33 @@ export const EMPTY_OBJ = Object.freeze({});
 export const EMPTY_ARR = Object.freeze([]);
 
 /**
- * Default-resume job-fit chip color scale (Issue #39 part A). ≥75% green,
- * 50–75% yellow, <50% red. Returns plain hex strings derived from `pct` +
- * the active theme so React.memo doesn't have to track new object
+ * Default-resume job-fit chip color scale. The score is 60% skill match and
+ * 40% TF-IDF similarity. Real TF-IDF similarity between a resume and a job
+ * post is low (about 0.02 to 0.27), so the combined score rarely goes above
+ * about 71 percent. The bands reflect that: 60 and above is strong, 40 to 59
+ * is moderate, below 40 is weak. Returns plain hex strings derived from
+ * `pct` + the active theme so React.memo doesn't have to track new object
  * identities each render.
  *
- * R2: also returns a `label` ("Strong"/"Moderate"/"Weak") and `icon`
- * (colored circle emoji) so the chip carries non-color signals — WCAG
- * 1.4.1 (use of color) requires that meaning isn't conveyed by color
- * alone. Screen readers and color-blind users see the same information.
+ * Also returns a `label` ("Strong"/"Moderate"/"Weak") and `icon`
+ * ("High"/"Mid"/"Low") so the chip carries non-color signals: WCAG 1.4.1
+ * (use of color) requires that meaning isn't conveyed by color alone.
+ * Screen readers and color-blind users see the same information.
  */
 export function jobFitTone(pct, t) {
-  if (pct >= 75) return { fg: t.ok, bg: `${t.ok}18`, bd: `${t.ok}40`, label: "Strong",   icon: "High" };
-  if (pct >= 50) return { fg: t.wm, bg: `${t.wm}18`, bd: `${t.wm}40`, label: "Moderate", icon: "Mid" };
+  if (pct >= 60) return { fg: t.ok, bg: `${t.ok}18`, bd: `${t.ok}40`, label: "Strong",   icon: "High" };
+  if (pct >= 40) return { fg: t.wm, bg: `${t.wm}18`, bd: `${t.wm}40`, label: "Moderate", icon: "Mid" };
   return            { fg: t.er, bg: `${t.er}18`, bd: `${t.er}40`, label: "Weak",     icon: "Low" };
+}
+
+/**
+ * "skills matched 4 of 6": how many of the skills named in the job post the
+ * resume covers. Empty when the post names no known skills, so the caller
+ * can skip the text.
+ */
+export function skillsMatchedText(matched, total) {
+  if (!total || total < 1) return "";
+  return `skills matched ${matched || 0} of ${total}`;
 }
 
 /**
@@ -75,6 +88,25 @@ export function jobFitTone(pct, t) {
  */
 export const ST_COLOR = {saved:"#4A7C9F",applied:"#3D8B6E",interview:"#C4A77D",offer:"#2D5A4A",rejected:"#B85450"};
 export const ST_LABEL = {saved:"Save",applied:"Applied",interview:"Interview",offer:"Offer",rejected:"Pass"};
+
+/**
+ * True when the user is already in a hiring process for the job: applied,
+ * interview or offer. Cards for these jobs are dimmed and sorted down so
+ * fresh roles stay in view. `saved` and `rejected` are not in process.
+ */
+export const IN_PROCESS_STATUSES = Object.freeze(["applied", "interview", "offer"]);
+export const isInProcessStatus = (status) => IN_PROCESS_STATUSES.includes(status);
+
+/**
+ * Pill shown on a job card for its tracker status, or null when the card
+ * shows none. Saved jobs show no pill; a passed job shows "Pass".
+ */
+export function statusPill(status) {
+  if (isInProcessStatus(status) || status === "rejected") {
+    return { label: ST_LABEL[status], color: ST_COLOR[status] };
+  }
+  return null;
+}
 
 /**
  * "Platinum" tier check — jobs scraped from Tier 0 dream companies are

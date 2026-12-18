@@ -36,6 +36,7 @@ import {
   EMPTY_OBJ,
   ST_COLOR,
   ST_LABEL,
+  isInProcessStatus,
   JC_STYLES,
   isPlatinum,
   isHighComp,
@@ -700,9 +701,15 @@ export default function App() {
       });
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       const d = await r.json();
-      const combined = typeof d.combined_score === "number" ? d.combined_score : 0;
-      const pct = Math.round(combined * 100);
-      setJobFitByJob(prev => ({...prev, [extId]: {loading:false, error:null, pct, versionKey}}));
+      // A reply without a numeric combined_score is a failure, not a 0% match.
+      if (typeof d.combined_score !== "number") throw new Error("no score");
+      const pct = Math.round(d.combined_score * 100);
+      const matchedN = Array.isArray(d.matched_skills) ? d.matched_skills.length : 0;
+      const missingN = Array.isArray(d.missing_skills) ? d.missing_skills.length : 0;
+      setJobFitByJob(prev => ({...prev, [extId]: {
+        loading:false, error:null, pct, versionKey,
+        skillsMatched: matchedN, skillsTotal: matchedN + missingN,
+      }}));
     } catch (e) {
       const msg = (e?.name === "TimeoutError") ? "timeout" : (e?.message || "failed");
       setJobFitByJob(prev => ({...prev, [extId]: {loading:false, error:msg, pct:null, versionKey}}));
@@ -1734,8 +1741,8 @@ export default function App() {
         const aBand = Math.floor(aScore * 20);
         const bBand = Math.floor(bScore * 20);
         if (aBand !== bBand) return bBand - aBand;
-        const aApplied = a.application_status === 'applied' ? 1 : 0;
-        const bApplied = b.application_status === 'applied' ? 1 : 0;
+        const aApplied = isInProcessStatus(a.application_status) ? 1 : 0;
+        const bApplied = isInProcessStatus(b.application_status) ? 1 : 0;
         if (aApplied !== bApplied) return aApplied - bApplied;
         if (a._priority_group !== b._priority_group) return a._priority_group - b._priority_group;
         return (b._boosted_score||0)-(a._boosted_score||0);
