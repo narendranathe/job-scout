@@ -10,37 +10,31 @@ Company dict must include:
   slug:        "goldmansachs"              # company identifier in Workday URL
   wd_instance: "wd1"                       # wd1, wd3, wd5 (from their careers URL)
   wd_board:    "GS"                        # board name from their careers URL
+Optional:
+  max_postings: 3000                       # stop reading after this many postings
+
+The whole board is read with an empty search text. Workday reports the board
+size as `total` on the first page; later pages may report 0.
 """
 
-import requests
 import logging
-import re
-from datetime import datetime, timezone, timedelta
+from typing import Generator
 
-from .utils import parse_salary, parse_posted_date
+from .utils import (
+    FetchResult, ScrapeError, http_request, parse_posted_date, parse_salary,
+    response_json,
+)
 
 log = logging.getLogger(__name__)
 
 TIMEOUT = 20
+PAGE_SIZE = 20
+DEFAULT_MAX_POSTINGS = 3000
 HEADERS = {
-    "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
-                  "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
     "Content-Type": "application/json",
     "Accept": "application/json",
     "Accept-Language": "en-US,en;q=0.9",
 }
-
-# Search terms to find data/engineering roles
-SEARCH_TERMS = [
-    "data engineer",
-    "data scientist",
-    "machine learning engineer",
-    "analytics engineer",
-    "software engineer data",
-    "platform engineer",
-    "data platform",
-    "mlops",
-]
 
 
 def _parse_posted_date(posted_str: str) -> str:
@@ -52,101 +46,98 @@ def _parse_posted_date(posted_str: str) -> str:
     return parse_posted_date(posted_str) or ""
 
 
-def scrape(company: dict):
-    """Scrape Workday job board, yielding normalized job dicts."""
+def fetch(company: dict) -> FetchResult:
+    """Read a Workday board page by page.
+
+    Raises ScrapeError when any request fails (a 404 means the company config
+    is wrong). complete is True only when every posting the board reports was
+    read.
+    """
     slug = company.get("slug", "")
     instance = company.get("wd_instance", "wd5")
     board = company.get("wd_board", "External_Career_Site")
     name = company.get("name", slug)
+    max_postings = company.get("max_postings", DEFAULT_MAX_POSTINGS)
 
     base_url = f"https://{slug}.{instance}.myworkdayjobs.com"
     api_url = f"{base_url}/wday/cxs/{slug}/{board}/jobs"
 
+    jobs: list[dict] = []
     seen_ids: set[str] = set()
+    read = 0
     total = 0
+    offset = 0
 
-    for search_term in SEARCH_TERMS:
-        offset = 0
-        limit = 20
+    while True:
+        payload = {"appliedFacets": {}, "limit": PAGE_SIZE, "offset": offset, "searchText": ""}
+        resp = http_request("POST", api_url, json=payload, headers=dict(HEADERS),
+                            timeout=TIMEOUT, company=name, ats="workday")
+        data = response_json(resp, company=name, ats="workday")
+        if not isinstance(data, dict):
+            raise ScrapeError(f"Workday [{name}] unexpected response shape",
+                              company=name, ats="workday", status=resp.status_code)
 
-        while True:
-            try:
-                payload = {
-                    "appliedFacets": {},
-                    "limit": limit,
-                    "offset": offset,
-                    "searchText": search_term,
-                }
-                resp = requests.post(
-                    api_url, json=payload, headers=HEADERS, timeout=TIMEOUT
-                )
+        postings = data.get("jobPostings") or []
+        if offset == 0:
+            total = data.get("total") or 0
+            if total < len(postings):
+                total = len(postings)
+        if not postings:
+            break
 
-                if resp.status_code == 404:
-                    log.warning("Workday %s: board not found (%s)", name, api_url)
-                    return  # This company config is wrong — stop entirely
+        room = max_postings - read
+        for p in postings[:max(room, 0)]:
+            read += 1
+            parsed = _parse_posting(p, slug, name, base_url, board)
+            if parsed and parsed["external_id"] not in seen_ids:
+                seen_ids.add(parsed["external_id"])
+                jobs.append(parsed)
 
-                if resp.status_code != 200:
-                    log.warning(
-                        "Workday %s: HTTP %d for term '%s'", name, resp.status_code, search_term
-                    )
-                    break
+        offset += PAGE_SIZE
+        if offset >= min(total, max_postings):
+            break
 
-                data = resp.json()
-                postings = data.get("jobPostings", [])
-                if not postings:
-                    break
+    complete = read >= total
+    log.info("Workday [%s] read %d of %d postings (%d unique, complete=%s)",
+             name, read, total, len(jobs), complete)
+    return FetchResult(jobs, complete=complete, total_reported=total)
 
-                for p in postings:
-                    job_path = p.get("externalPath", "")
-                    raw_title = p.get("title", "")
 
-                    # Stable unique ID from the path or title
-                    id_source = (job_path or raw_title[:50]).replace(" ", "-")
-                    ext_id = f"workday-{slug}-{id_source}"
-                    if ext_id in seen_ids:
-                        continue
-                    seen_ids.add(ext_id)
+def _parse_posting(p: dict, slug: str, name: str, base_url: str, board: str) -> dict | None:
+    try:
+        job_path = p.get("externalPath") or ""
+        raw_title = p.get("title") or ""
 
-                    location_text = p.get("locationsText", "")
-                    is_remote = any(
-                        w in location_text.lower()
-                        for w in ["remote", "work from home", "anywhere"]
-                    )
+        # Stable unique ID from the path or title
+        id_source = (job_path or raw_title[:50]).replace(" ", "-")
+        location_text = p.get("locationsText") or ""
+        is_remote = any(w in location_text.lower()
+                        for w in ["remote", "work from home", "anywhere"])
+        job_url = f"{base_url}/{board}{job_path}" if job_path else f"{base_url}/{board}"
 
-                    posted_iso = _parse_posted_date(p.get("postedOn", ""))
-                    job_url = (
-                        f"{base_url}/{board}{job_path}" if job_path else f"{base_url}/{board}"
-                    )
+        # The list payload has no description or comp; the title stands in.
+        sal_min, sal_max = parse_salary(raw_title) if raw_title else (0, 0)
 
-                    # Workday list payload omits comp; description here is just the
-                    # title, so parse_salary rarely fires — but call it for parity
-                    # with greenhouse in case a future fix populates description.
-                    desc = raw_title
-                    sal_min, sal_max = parse_salary(desc) if desc else (0, 0)
+        return {
+            "external_id": f"workday-{slug}-{id_source}",
+            "title": raw_title,
+            "company": name,
+            "location": location_text,
+            "department": "",
+            "description": raw_title,
+            "url": job_url,
+            "ats": "workday",
+            "is_remote": is_remote,
+            "posted_at": _parse_posted_date(p.get("postedOn") or ""),
+            "ats_published_at": None,
+            "salary_min": sal_min,
+            "salary_max": sal_max,
+        }
+    except Exception as e:
+        log.warning("Workday [%s] posting parse error: %s", name, e)
+        return None
 
-                    yield {
-                        "external_id": ext_id,
-                        "title": raw_title,
-                        "company": name,
-                        "location": location_text,
-                        "department": "",
-                        "description": desc,
-                        "url": job_url,
-                        "ats": "workday",
-                        "is_remote": is_remote,
-                        "posted_at": posted_iso,
-                        "salary_min": sal_min,
-                        "salary_max": sal_max,
-                    }
-                    total += 1
 
-                total_results = data.get("total", 0)
-                offset += limit
-                if offset >= total_results:
-                    break
-
-            except Exception as e:
-                log.error("Workday %s error (term='%s'): %s", name, search_term, e)
-                break
-
-    log.info("Workday %s: %d unique jobs scraped", name, total)
+def scrape(company: dict) -> Generator[dict, None, None]:
+    """Compatibility wrapper: yields the jobs of fetch()."""
+    yield from fetch(company).jobs

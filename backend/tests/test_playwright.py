@@ -77,49 +77,152 @@ def test_make_external_id_company_slug():
     assert ext_id.startswith("pw-d-e-shaw-")
 
 
-def test_relevant_patterns_match_data_engineering():
-    from scrapers.playwright_scraper import RELEVANT_PATTERNS
-
-    assert RELEVANT_PATTERNS.search("Senior Data Engineer")
-    assert RELEVANT_PATTERNS.search("Staff ML Engineer")
-    assert RELEVANT_PATTERNS.search("Data Platform Engineer")
-    assert RELEVANT_PATTERNS.search("Analytics Engineer")
-
-
-def test_relevant_patterns_match_quant():
-    from scrapers.playwright_scraper import RELEVANT_PATTERNS
-
-    assert RELEVANT_PATTERNS.search("Quantitative Researcher")
-    assert RELEVANT_PATTERNS.search("Quant Developer - C++")
-    assert RELEVANT_PATTERNS.search("Research Engineer, Trading Systems")
-
-
-def test_relevant_patterns_match_niche_quant_roles():
-    from scrapers.playwright_scraper import RELEVANT_PATTERNS
-
-    assert RELEVANT_PATTERNS.search("Quant Analyst - Systematic Macro")
-    assert RELEVANT_PATTERNS.search("Systematic Researcher, Equities")
-    assert RELEVANT_PATTERNS.search("Trading Engineer - C++ Low Latency")
-    assert RELEVANT_PATTERNS.search("Low Latency Software Engineer")
-    assert RELEVANT_PATTERNS.search("Financial Engineer, Risk")
-    assert RELEVANT_PATTERNS.search("Electronic Trading Developer")
-    assert RELEVANT_PATTERNS.search("Quant Strat, FX")
-    assert RELEVANT_PATTERNS.search("Portfolio Analyst - Data Science")
-    assert RELEVANT_PATTERNS.search("Strats Developer, Equities")
-
-
-def test_relevant_patterns_no_match_non_technical():
-    from scrapers.playwright_scraper import RELEVANT_PATTERNS
-
-    assert not RELEVANT_PATTERNS.search("Recruiter, Technology")
-    assert not RELEVANT_PATTERNS.search("Office Manager")
-    assert not RELEVANT_PATTERNS.search("Legal Counsel")
-    assert not RELEVANT_PATTERNS.search("Financial Controller")
-
-
 def test_scrape_all_playwright_returns_list_with_empty_targets():
     """With no targets, scrape_all_playwright returns an empty list (no network)."""
     from scrapers.playwright_scraper import scrape_all_playwright
 
     result = scrape_all_playwright(targets=[])
     assert result == []
+
+
+# ---------------------------------------------------------------------------
+# Fake playwright.sync_api (the real import happens inside the functions)
+# ---------------------------------------------------------------------------
+
+
+class _FakeEl:
+    def __init__(self, text="", href=""):
+        self._text, self._href = text, href
+
+    def inner_text(self):
+        return self._text
+
+    def get_attribute(self, name):
+        return self._href
+
+    def query_selector(self, sel):
+        return _FakeEl(self._text, self._href)
+
+
+class _FakePage:
+    def __init__(self, containers, goto_error=None):
+        self.containers, self.goto_error = containers, goto_error
+
+    def goto(self, *a, **k):
+        if self.goto_error:
+            raise self.goto_error
+
+    def wait_for_timeout(self, ms):
+        pass
+
+    def query_selector_all(self, sel):
+        return list(self.containers)
+
+
+class _FakeContext:
+    def __init__(self, page):
+        self._page = page
+
+    def new_page(self):
+        return self._page
+
+
+class _FakeBrowser:
+    def __init__(self, page, record):
+        self._page, self.record = page, record
+
+    def new_context(self, **kwargs):
+        self.record.append(kwargs)
+        return _FakeContext(self._page)
+
+    def new_page(self):  # old style; must not be used
+        raise AssertionError("browser.new_page() bypasses the User-Agent")
+
+    def close(self):
+        pass
+
+
+def _install_fake_playwright(monkeypatch, containers=(), goto_error=None, launch_error=None):
+    import types
+
+    record = []
+
+    class _Chromium:
+        def launch(self, **kw):
+            if launch_error:
+                raise launch_error
+            return _FakeBrowser(_FakePage(containers, goto_error), record)
+
+    class _PW:
+        chromium = _Chromium()
+
+    class _CM:
+        def __enter__(self):
+            return _PW()
+
+        def __exit__(self, *a):
+            return False
+
+    mod = types.ModuleType("playwright.sync_api")
+    mod.sync_playwright = lambda: _CM()
+    pkg = types.ModuleType("playwright")
+    pkg.sync_api = mod
+    monkeypatch.setitem(sys.modules, "playwright", pkg)
+    monkeypatch.setitem(sys.modules, "playwright.sync_api", mod)
+    return record
+
+
+_TARGET = {
+    "name": "Acme Quant", "ats": "custom", "tier": "platinum",
+    "url": "https://acme.test/careers", "job_container": ".j",
+    "title_selector": ".t", "link_selector": "a",
+}
+
+
+def test_relevant_patterns_filter_removed():
+    import scrapers.playwright_scraper as pw
+
+    assert not hasattr(pw, "RELEVANT_PATTERNS")
+
+
+def test_playwright_context_uses_user_agent(monkeypatch):
+    from scrapers.playwright_scraper import fetch_playwright_company
+    from scrapers.utils import USER_AGENT
+
+    record = _install_fake_playwright(monkeypatch, containers=[_FakeEl("Office Manager", "/j/1")])
+    res = fetch_playwright_company(_TARGET)
+    assert record == [{"user_agent": USER_AGENT}]
+    # No title filter any more, and location defaults to ''.
+    assert [j["title"] for j in res.jobs] == ["Office Manager"]
+    assert res.jobs[0]["location"] == ""
+    assert res.complete is True
+
+
+def test_fetch_playwright_company_raises_scrape_error_on_browser_failure(monkeypatch):
+    from scrapers.playwright_scraper import fetch_playwright_company
+    from scrapers.utils import ScrapeError
+
+    _install_fake_playwright(monkeypatch, launch_error=RuntimeError("no chromium"))
+    with pytest.raises(ScrapeError) as ei:
+        fetch_playwright_company(_TARGET)
+    assert ei.value.company == "Acme Quant" and ei.value.ats == "playwright"
+
+    _install_fake_playwright(monkeypatch, goto_error=TimeoutError("load"))
+    with pytest.raises(ScrapeError):
+        fetch_playwright_company(_TARGET)
+
+
+def test_fetch_playwright_zero_postings_is_incomplete(monkeypatch):
+    from scrapers.playwright_scraper import fetch_playwright_company
+
+    _install_fake_playwright(monkeypatch, containers=[])
+    res = fetch_playwright_company(_TARGET)
+    assert res.jobs == [] and res.complete is False
+
+
+def test_scrape_playwright_company_and_scrape_all_never_raise_on_page_failure(monkeypatch):
+    from scrapers.playwright_scraper import scrape_all_playwright, scrape_playwright_company
+
+    _install_fake_playwright(monkeypatch, goto_error=TimeoutError("load"))
+    assert scrape_playwright_company(_TARGET) == []
+    assert scrape_all_playwright(targets=[_TARGET]) == []
