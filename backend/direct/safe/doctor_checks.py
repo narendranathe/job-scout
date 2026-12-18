@@ -1,4 +1,4 @@
-"""The checks behind ``python -m direct doctor`` (PRD #159, slice 5).
+"""The checks behind ``python -m direct doctor``.
 
 ``doctor`` answers "is this installation set up so that a real candidate profile
 can be used safely, and will the digest be meaningful?".  It runs **offline** (no

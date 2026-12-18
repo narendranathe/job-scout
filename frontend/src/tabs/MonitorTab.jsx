@@ -22,7 +22,7 @@ export function MonitorTab({ state }) {
     reextractLoading, reextractMsg, runReextract,
     vacuumLoading, vacuumMsg, vacuumIsErr, runClearCache,
     reindexLoading, reindexMsg, runReindex,
-    // PRD #89 Slice 4 — admin button to re-show the onboarding wizard.
+    // Admin button to re-show the onboarding wizard.
     resetOnboardingLoading, resetOnboardingMsg, runResetOnboarding,
   } = state;
 
@@ -31,10 +31,10 @@ export function MonitorTab({ state }) {
       {/* System Health */}
       <div style={{background:t.cd,borderRadius:14,padding:24,border:`1px solid ${t.bd}`,boxShadow:t.shS}}>
         <h3 style={{margin:"0 0 20px",fontSize:13,color:t.txM,fontWeight:700,textTransform:"uppercase",letterSpacing:".08em"}}>System Health</h3>
-        <MRow l="Data Source"    v={source==="render"?"🟢 Render (Live)":source==="static"?"🟡 Static":"Static Only"} c={source==="render"?t.ok:t.wm} t={t}/>
+        <MRow l="Data Source"    v={source==="render"?"Render (Live)":source==="static"?"Static":"Static Only"} c={source==="render"?t.ok:t.wm} t={t}/>
         <MRow l="Last Refresh"   v={lastUpdated?timeAgo(lastUpdated):"—"} c={t.ac} t={t}/>
         {health && <>
-          <MRow l="Server Status"  v={health.status==="idle"?"✅ Idle":"⏳ Scraping..."} c={health.status==="scraping"?t.wm:t.ok} t={t}/>
+          <MRow l="Server Status"  v={health.status==="idle"?"Idle":"⏳ Scraping..."} c={health.status==="scraping"?t.wm:t.ok} t={t}/>
           <MRow l="Uptime"         v={`${health.uptime_hours||0}h`}            c={t.ac} t={t}/>
           <MRow l="Total Cycles"   v={health.total_cycles||0}                  c={t.ac} t={t}/>
           <MRow l="New Jobs Found" v={health.total_new_jobs||0}                c={t.ok} t={t}/>
@@ -57,7 +57,7 @@ export function MonitorTab({ state }) {
 
           {/* Render scrape button */}
           <div style={{padding:18,borderRadius:12,background:t.bgS,border:`1px solid ${t.bd}`}}>
-            <div style={{fontSize:15,fontWeight:700,color:t.tx,marginBottom:6}}>🚀 Trigger Render Scrape</div>
+            <div style={{fontSize:15,fontWeight:700,color:t.tx,marginBottom:6}}>Trigger Render Scrape</div>
             <div style={{fontSize:13,color:t.txM,marginBottom:14}}>
               Kick off an immediate full scrape on the Render server. Takes ~2–3 minutes.
               {!RENDER_API && <span style={{color:t.er}}> (Set VITE_RENDER_URL to enable)</span>}
@@ -75,7 +75,7 @@ export function MonitorTab({ state }) {
               </button>
             )}
             {scrapeMsg && (
-              <div style={{marginTop:10,fontSize:14,color:scrapeMsg.startsWith("✅")?t.ok:scrapeMsg.startsWith("⏳")||scrapeMsg.startsWith("🚀")?t.wm:t.er,fontWeight:600}}>
+              <div style={{marginTop:10,fontSize:14,color:scrapeMsg.startsWith("Scrape complete")?t.ok:scrapeMsg.startsWith("Scrape started")?t.wm:t.er,fontWeight:600}}>
                 {scrapeMsg}
               </div>
             )}
@@ -83,7 +83,7 @@ export function MonitorTab({ state }) {
 
           {/* Doctor health-check */}
           <div style={{padding:18,borderRadius:12,background:t.bgS,border:`1px solid ${t.bd}`}}>
-            <div style={{fontSize:15,fontWeight:700,color:t.tx,marginBottom:6}}>🩺 Doctor</div>
+            <div style={{fontSize:15,fontWeight:700,color:t.tx,marginBottom:6}}>Doctor</div>
             <div style={{fontSize:13,color:t.txM,marginBottom:14}}>
               Run server health probes: DB connectivity, scraper imports, recent scrape success, env vars, vault dirs, disk space.
               {!RENDER_API && <span style={{color:t.er}}> (Set VITE_RENDER_URL to enable)</span>}
@@ -97,7 +97,7 @@ export function MonitorTab({ state }) {
               {doctorLoading?"⏳ Running checks…":"▶ Run Doctor"}
             </button>
             {doctorErr && (
-              <div style={{marginTop:10,fontSize:14,color:t.er,fontWeight:600}}>❌ {doctorErr}</div>
+              <div style={{marginTop:10,fontSize:14,color:t.er,fontWeight:600}}>Error: {doctorErr}</div>
             )}
             {doctorResult && (() => {
               const overall = doctorResult.overall;
@@ -133,7 +133,7 @@ export function MonitorTab({ state }) {
 
           {/* Purge Stale Jobs (#23) */}
           <div style={{padding:18,borderRadius:12,background:t.bgS,border:`1px solid ${t.bd}`}}>
-            <div style={{fontSize:15,fontWeight:700,color:t.tx,marginBottom:6}}>🗑️ Purge Stale Jobs</div>
+            <div style={{fontSize:15,fontWeight:700,color:t.tx,marginBottom:6}}>Purge Stale Jobs</div>
             <div style={{fontSize:13,color:t.txM,marginBottom:14}}>
               Permanently delete inactive jobs (is_active=0) older than the threshold below. Refuses to run during an active scrape.
               {!RENDER_API && <span style={{color:t.er}}> (Set VITE_RENDER_URL to enable)</span>}
@@ -155,14 +155,14 @@ export function MonitorTab({ state }) {
                 color:purgeLoading||!RENDER_API?t.txM:"#fff",
                 fontSize:14,fontWeight:700,cursor:purgeLoading||!RENDER_API?"not-allowed":"pointer",
                 fontFamily:"inherit",transition:"all .15s"}}>
-              {purgeLoading?"⏳ Purging…":"🗑 Purge Now"}
+              {purgeLoading?"⏳ Purging…":"Purge Now"}
             </button>
             {purgeMsg && (
               <div style={{marginTop:10,padding:"8px 12px",borderRadius:8,
                 background:purgeIsErr?`${t.er}15`:`${t.ok}15`,
                 border:`1px solid ${purgeIsErr?t.er:t.ok}40`,
                 fontSize:14,color:purgeIsErr?t.er:t.ok,fontWeight:600}}>
-                {purgeIsErr?"❌ ":"✅ "}{purgeMsg}
+                {purgeIsErr?"Error: ":""}{purgeMsg}
               </div>
             )}
           </div>
@@ -170,7 +170,7 @@ export function MonitorTab({ state }) {
 
           {/* Re-extract skills (#24) */}
           <div style={{padding:18,borderRadius:12,background:t.bgS,border:`1px solid ${t.bd}`}}>
-            <div style={{fontSize:15,fontWeight:700,color:t.tx,marginBottom:6}}>🧠 Re-extract Skills</div>
+            <div style={{fontSize:15,fontWeight:700,color:t.tx,marginBottom:6}}>Re-extract Skills</div>
             <div style={{fontSize:13,color:t.txM,marginBottom:14}}>
               Re-run skill extraction over every resume version after updating regex patterns.
               Non-destructive — only the extracted_skills column is rewritten.
@@ -194,7 +194,7 @@ export function MonitorTab({ state }) {
 
           {/* Clear DB Cache / VACUUM (#23) */}
           <div style={{padding:18,borderRadius:12,background:t.bgS,border:`1px solid ${t.bd}`}}>
-            <div style={{fontSize:15,fontWeight:700,color:t.tx,marginBottom:6}}>♻️ Clear DB Cache</div>
+            <div style={{fontSize:15,fontWeight:700,color:t.tx,marginBottom:6}}>Clear DB Cache</div>
             <div style={{fontSize:13,color:t.txM,marginBottom:14}}>
               Run <code style={{fontFamily:"monospace",fontSize:12,background:t.cd,padding:"1px 5px",borderRadius:4}}>VACUUM</code> on the SQLite database to reclaim freelist space. Holds an exclusive lock — refuses during active scrapes.
               {!RENDER_API && <span style={{color:t.er}}> (Set VITE_RENDER_URL to enable)</span>}
@@ -205,21 +205,21 @@ export function MonitorTab({ state }) {
                 color:vacuumLoading||!RENDER_API?t.txM:"#fff",
                 fontSize:14,fontWeight:700,cursor:vacuumLoading||!RENDER_API?"not-allowed":"pointer",
                 fontFamily:"inherit",transition:"all .15s"}}>
-              {vacuumLoading?"⏳ Vacuuming…":"♻ Run VACUUM"}
+              {vacuumLoading?"⏳ Vacuuming…":"Run VACUUM"}
             </button>
             {vacuumMsg && (
               <div style={{marginTop:10,padding:"8px 12px",borderRadius:8,
                 background:vacuumIsErr?`${t.er}15`:`${t.ok}15`,
                 border:`1px solid ${vacuumIsErr?t.er:t.ok}40`,
                 fontSize:14,color:vacuumIsErr?t.er:t.ok,fontWeight:600}}>
-                {vacuumIsErr?"❌ ":"✅ "}{vacuumMsg}
+                {vacuumIsErr?"Error: ":""}{vacuumMsg}
               </div>
             )}
           </div>
 
           {/* Vault re-index (#24) */}
           <div style={{padding:18,borderRadius:12,background:t.bgS,border:`1px solid ${t.bd}`}}>
-            <div style={{fontSize:15,fontWeight:700,color:t.tx,marginBottom:6}}>📚 Vault Re-index</div>
+            <div style={{fontSize:15,fontWeight:700,color:t.tx,marginBottom:6}}>Vault Re-index</div>
             <div style={{fontSize:13,color:t.txM,marginBottom:14}}>
               Rebuild the TF-IDF index from every .txt file in resume_vault/text/.
               Use after bulk-importing new PDFs.
@@ -241,9 +241,9 @@ export function MonitorTab({ state }) {
             )}
           </div>
 
-          {/* Reset onboarding (PRD #89 Slice 4) */}
+          {/* Reset onboarding */}
           <div style={{padding:18,borderRadius:12,background:t.bgS,border:`1px solid ${t.bd}`}}>
-            <div style={{fontSize:15,fontWeight:700,color:t.tx,marginBottom:6}}>🔄 Reset Onboarding</div>
+            <div style={{fontSize:15,fontWeight:700,color:t.tx,marginBottom:6}}>Reset Onboarding</div>
             <div style={{fontSize:13,color:t.txM,marginBottom:14}}>
               Clear the onboarded_at flag and re-show the wizard on next page load.
               Does not delete your roles, companies, or vault.
@@ -267,7 +267,7 @@ export function MonitorTab({ state }) {
 
           {/* GitHub Actions button */}
           <div style={{padding:18,borderRadius:12,background:t.bgS,border:`1px solid ${t.bd}`}}>
-            <div style={{fontSize:15,fontWeight:700,color:t.tx,marginBottom:6}}>⚡ Trigger GitHub Actions</div>
+            <div style={{fontSize:15,fontWeight:700,color:t.tx,marginBottom:6}}>Trigger GitHub Actions</div>
             <div style={{fontSize:13,color:t.txM,marginBottom:14}}>
               Run a full scrape via GitHub Actions (all 120+ companies). Deploy to GitHub Pages after.
             </div>
@@ -317,7 +317,7 @@ export function MonitorTab({ state }) {
             {(data?.runs||[]).slice(0,10).map((r,i)=>(
               <div key={i} style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"9px 0",borderBottom:`1px solid ${t.bd}`,fontSize:14}}>
                 <div style={{display:"flex",gap:12,alignItems:"center"}}>
-                  <span style={{color:r.status==="complete"?t.ok:t.er,fontWeight:600}}>{r.status==="complete"?"✅":"❌"}</span>
+                  <span style={{color:r.status==="complete"?t.ok:t.er,fontWeight:600}}>{r.status==="complete"?"OK":"Failed"}</span>
                   <span style={{color:t.txS}}>{r.started_at?timeAgo(r.started_at):"—"}</span>
                 </div>
                 <div style={{display:"flex",gap:14,color:t.txM}}>

@@ -1,4 +1,4 @@
-"""PRD #158 slice 4: ``python -m direct label`` - a resumable labelling loop (piped stdin, offline)."""
+"""``python -m direct label`` - a resumable labelling loop (piped stdin, offline)."""
 
 import io
 import json

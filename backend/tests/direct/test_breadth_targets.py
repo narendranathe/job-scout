@@ -1,4 +1,4 @@
-"""PRD #160 slice 3: every target is collectable or an explicit, reasoned gap."""
+"""Every target is collectable or an explicit, reasoned gap."""
 
 from __future__ import annotations
 

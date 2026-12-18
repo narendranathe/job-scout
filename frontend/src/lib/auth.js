@@ -1,7 +1,7 @@
 /**
  * Auth + mode helpers for the dashboard.
  *
- * PRD #89 Slice 4 §4.2. Three signals the dashboard derives from
+ * Three signals the dashboard derives from
  * /api/profile + localStorage:
  *
  *   mode:        "preview" | "full"

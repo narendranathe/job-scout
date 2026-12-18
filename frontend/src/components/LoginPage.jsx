@@ -171,7 +171,6 @@ export default function LoginPage() {
       <div style={card}>
         <img src={LOGO_DARK} alt="JobScout" style={{ width: '100%', height: 150, objectFit: 'cover', objectPosition: 'center', display: 'block' }} />
         <div style={{ padding: '40px 32px', textAlign: 'center' }}>
-          <div style={{ fontSize: 40, marginBottom: 16 }}>✉️</div>
           <h2 style={{ fontSize: 22, fontWeight: 700, color: C.text, marginBottom: 10, fontFamily: "'Inter', system-ui", letterSpacing: '-0.02em' }}>
             Check your inbox
           </h2>

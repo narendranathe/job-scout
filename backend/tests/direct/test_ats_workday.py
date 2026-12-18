@@ -78,7 +78,7 @@ def test_one_search_per_lane_term_and_roles_are_deduplicated(fake_client):
 
 
 def test_terms_come_from_the_candidate_by_default(fake_client):
-    # PRD #161 slice 1: the candidate arrives in CollectContext (no config file lookup any more)
+    # the candidate arrives in CollectContext (no config file lookup any more)
     fake_client.transport.add("POST", ACME, jr({"total": 0, "jobPostings": []}))
     c = ctx()
     c.candidate = make_candidate()

@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react';
 
 export default defineConfig({
   plugins: [react()],
-  // ⚠️ CHANGE THIS to your actual GitHub repo name
+  // CHANGE THIS to your actual GitHub repo name
   base: '/job-scout/',
   build: {
     outDir: 'dist',

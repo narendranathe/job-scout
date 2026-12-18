@@ -3,32 +3,32 @@ import { useState, useMemo, useEffect, useCallback, useRef, memo } from "react";
 // Same constants, same behavior — only the location changes. Existing
 // `${RENDER_API}/...` template strings work unchanged.
 import { DEFAULT_RENDER_URL, STATIC_URL, RENDER_API, apiToken, authHeaders } from "./lib/api.js";
-// Theme tokens (light + dark palettes) extracted to lib/theme.js (PR 2/N).
+// Theme tokens (light + dark palettes) extracted to lib/theme.js.
 import { TH } from "./lib/theme.js";
-// Display formatting helpers extracted to lib/format.js (PR 3/N).
+// Display formatting helpers extracted to lib/format.js.
 import { fmtSal, timeAgo } from "./lib/format.js";
-// Small presentational components (PR 4/N).
+// Small presentational components.
 import { BrandLogo } from "./components/BrandLogo.jsx";
 import { LogoImg, CO_DOMAINS, guessDomain } from "./components/LogoImg.jsx";
 import { ScrapeProgressBar } from "./components/ScrapeProgressBar.jsx";
-// First-run setup panel (PR 5/N).
+// First-run setup panel.
 import { SetupPanel } from "./components/SetupPanel.jsx";
-// Onboarding wizard (PRD #89 Slice 2). Full-page first-run flow that
+// Onboarding wizard. Full-page first-run flow that
 // detects a fresh install via /api/profile + /api/vault/stats and
 // blocks the dashboard until the user completes it (or skips into
-// read-only preview mode, which Slice 4 will enforce).
+// read-only preview mode).
 import { OnboardingWizard } from "./tabs/OnboardingWizard.jsx";
 import { detectOnboardingState } from "./lib/wizard.js";
 // Permanent banner shown when the user skipped PIN setup during the
-// wizard (Slice 3). Self-decides whether to render based on profile.
+// wizard. Self-decides whether to render based on profile.
 import { MissingPinBanner } from "./components/MissingPinBanner.jsx";
-// Slice 4 — login + preview mode + admin reset hook.
+// Login + preview mode + admin reset hook.
 import { LoginScreen } from "./components/LoginScreen.jsx";
 import { PreviewModeBanner } from "./components/PreviewModeBanner.jsx";
 import { shouldShowLogin, deriveMode, setCsrf, logout } from "./lib/auth.js";
-// Vault tab row (memoized, PR 6/N).
+// Vault tab row (memoized).
 import { VaultRow } from "./components/VaultRow.jsx";
-// Shared job constants + helpers (PR 7/N + PR 8/N).
+// Shared job constants + helpers.
 import {
   ATS_META,
   ROLE_CATS,
@@ -41,13 +41,13 @@ import {
   likelySponsor,
   applyScoreWeights,
 } from "./lib/jobConstants.js";
-// Pill + JobCard extracted (PR 8/N).
+// Pill + JobCard extracted.
 import { Pill } from "./components/Pill.jsx";
 import { JobCard } from "./components/JobCard.jsx";
-// Small presentational components (PR 9/N).
+// Small presentational components.
 import { Chips } from "./components/Chips.jsx";
 import { MRow, Chk } from "./components/MRow.jsx";
-// Per-tab modules (PR 10/N onward).
+// Per-tab modules.
 import { MonitorTab } from "./tabs/MonitorTab.jsx";
 import { CoverageTab } from "./tabs/CoverageTab.jsx";
 import { PipelineTab } from "./tabs/PipelineTab.jsx";
@@ -94,7 +94,7 @@ const TARGET_ROLE_KW = [
 // Resume version presets for the tracker
 const RESUME_VERSIONS = ["_DE","_data","_SWE","_SE","_AE","_AI","_ML","standard","custom"];
 
-// BrandLogo, LogoImg/CO_DOMAINS/guessDomain, ScrapeProgressBar imported from ./components/* (PR 4/N).
+// BrandLogo, LogoImg/CO_DOMAINS/guessDomain, ScrapeProgressBar imported from ./components/*.
 
 
 /* ═══ Role categories ═══ */
@@ -214,7 +214,7 @@ function searchRank(job, ql) {
  */
 // apiToken / authHeaders imported from lib/api.js (top of file).
 
-// SetupPanel moved to ./components/SetupPanel.jsx (PR 5/N).
+// SetupPanel moved to ./components/SetupPanel.jsx.
 
 
 function useJobData() {
@@ -346,12 +346,12 @@ function useApplications() {
 // Pill imported from ./components/Pill.jsx (top).
 
 /* ═══ Chips filter component ═══ */
-// Chips, MRow, Chk imported from ./components/* (PR 9/N).
+// Chips, MRow, Chk imported from ./components/*.
 
-// JC_STYLES + JobCard extracted to ./lib/jobConstants.js + ./components/JobCard.jsx (PR 8/N).
+// JC_STYLES + JobCard extracted to ./lib/jobConstants.js + ./components/JobCard.jsx.
 
 
-// VaultRow extracted to ./components/VaultRow.jsx (PR 6/N).
+// VaultRow extracted to ./components/VaultRow.jsx.
 
 
 /* ═══════════════════════════════════════════════════════════════════
@@ -401,10 +401,10 @@ export default function App() {
   const [scoreWeights, setScoreWeights] = useState({ skills: 53, role_fit: 25, logistics: 22, company_tier: 8 })
   const [companiesRoster, setCompaniesRoster] = useState([])
   // Setup panel: shows blocking when no Render URL is configured;
-  // user can also re-open from the header ⚙️ button to edit.
+  // user can also re-open from the header settings button to edit.
   const [setupOpen, setSetupOpen] = useState(() => !RENDER_API);
 
-  // ── Onboarding wizard gate (PRD #89 Slice 2) ─────────────────────
+  // ── Onboarding wizard gate ─────────────────────
   // First-run detection runs once on mount once Render is configured.
   // Possible states:
   //   "loading"        — probe in flight
@@ -412,7 +412,7 @@ export default function App() {
   //   "force"          — ?force=1 / /setup path → show wizard
   //   "login-required" — /api/profile returned 401/403; we can't tell
   //                      first-run vs onboarded until the user logs in.
-  //                      Render a login affordance (Slice 4 LoginScreen,
+  //                      Render a login affordance (LoginScreen,
   //                      or the SetupPanel fallback below) and re-probe
   //                      via redetectOnboarding() once auth succeeds.
   //   "onboarded" / "unknown" — render dashboard normally
@@ -421,7 +421,7 @@ export default function App() {
   const [onboardingState, setOnboardingState] = useState(
     RENDER_API ? "loading" : "unknown"
   );
-  // Re-runnable detection — Slice 4's LoginScreen will call this from
+  // Re-runnable detection — LoginScreen calls this from
   // its onSuccess handler so the dashboard transitions straight into
   // the wizard (or skips it) without a full page reload.
   const redetectOnboarding = useCallback(() => {
@@ -449,8 +449,8 @@ export default function App() {
     onboardingState === "first-run" || onboardingState === "force";
   // PIN/Bearer-protected deployment with no valid credentials yet. The
   // wizard MUST stay hidden here — we genuinely don't know whether the
-  // user is first-run or already onboarded. Slice 4 will replace this
-  // banner with a proper LoginScreen.
+  // user is first-run or already onboarded. LoginScreen covers the
+  // PIN case; this banner is the fallback when no PIN exists.
   const loginRequired = onboardingState === "login-required";
 
   // Best-match vault integration on job cards
@@ -475,9 +475,9 @@ export default function App() {
   const [defaultMsg, setDefaultMsg] = useState(null);
   // Full /api/profile response — keep around so MissingPinBanner can
   // self-decide whether to render (has_pin + skip_pin_acknowledged).
-  // Slice 4 will use this for read-only preview enforcement too.
+  // Also used for read-only preview enforcement.
   const [profile, setProfile] = useState(null);
-  // R2 #2: empty-state hint banner above the Jobs list when no default
+  // Empty-state hint banner above the Jobs list when no default
   // resume is configured. Persisted dismissal in localStorage so users
   // who've already seen the hint don't get pestered every reload.
   const [defaultHintDismissed, setDefaultHintDismissed] = useState(() => {
@@ -491,7 +491,7 @@ export default function App() {
   const [jobFitByJob, setJobFitByJob] = useState({});
   const jobFitInflightRef = useRef(0);
   const jobFitPendingRef = useRef(new Set());
-  // R2 #6: event-driven re-pump replaces the old setInterval(250ms). The
+  // Event-driven re-pump replaces the old setInterval(250ms). The
   // batch effect below installs its `pump` function into this ref so
   // fetchJobFit()'s finally block can immediately try to fill the
   // freshly-vacated slot. Mutating a ref doesn't trigger a re-render.
@@ -718,7 +718,7 @@ export default function App() {
     } finally {
       jobFitInflightRef.current = Math.max(0, jobFitInflightRef.current - 1);
       jobFitPendingRef.current.delete(extId);
-      // R2 #6: immediately try to refill the slot we just freed. The
+      // Immediately try to refill the slot we just freed. The
       // batch effect installs the live pump function into this ref; if
       // we're not on the Jobs tab anymore (or the effect cleaned up),
       // the ref still points to a no-op so this is safe.
@@ -937,7 +937,7 @@ export default function App() {
           const totals = `companies=${s.companies ?? snap.companies_done ?? "?"} · `
                        + `found=${s.found ?? snap.found ?? 0} · `
                        + `new=${s.new ?? snap.new ?? 0}`;
-          setScrapeMsg(`✅ Scrape complete — ${totals}`);
+          setScrapeMsg(`Scrape complete — ${totals}`);
         }
       } catch (_e) { /* transient — keep polling */ }
     };
@@ -976,14 +976,14 @@ export default function App() {
   // Auto-clear the result toast 3s after a scrape finishes.
   useEffect(() => {
     if (!scrapeMsg || scraping) return;
-    if (!scrapeMsg.startsWith("✅")) return;
+    if (!scrapeMsg.startsWith("Scrape complete")) return;
     const id = setTimeout(() => setScrapeMsg(null), 3000);
     return () => clearTimeout(id);
   }, [scrapeMsg, scraping]);
 
   const triggerScrape = async () => {
     if (!RENDER_API) {
-      setScrapeMsg("⚠️ No Render API configured. Set VITE_RENDER_URL in your .env file.");
+      setScrapeMsg("Warning: No Render API configured. Set VITE_RENDER_URL in your .env file.");
       return;
     }
     setScrapeMsg(null);
@@ -998,13 +998,13 @@ export default function App() {
         const d = await resp.json().catch(() => ({}));
         if (d && d.snapshot) setScrapeProgress(d.snapshot);
         setScraping(true);
-        if (resp.status === 202) setScrapeMsg("🚀 Scrape started — live progress below.");
+        if (resp.status === 202) setScrapeMsg("Scrape started — live progress below.");
         return;
       }
       const d = await resp.json().catch(() => ({}));
-      setScrapeMsg(`❌ Error: ${d.error || resp.status}`);
+      setScrapeMsg(`Error: ${d.error || resp.status}`);
     } catch(e) {
-      setScrapeMsg(`❌ Could not reach Render: ${e.message}`);
+      setScrapeMsg(`Could not reach Render: ${e.message}`);
     }
   };
 
@@ -1147,7 +1147,7 @@ export default function App() {
         setReextractMsg({type:"err", text:d.error || `HTTP ${resp.status}`});
       } else {
         setReextractMsg({type:"ok",
-          text:`✅ Updated ${d.updated}/${d.total} resume versions (${d.errors} errors)`});
+          text:`Updated ${d.updated}/${d.total} resume versions (${d.errors} errors)`});
       }
     } catch(e) {
       setReextractMsg({type:"err", text:`Could not reach Render: ${e.message}`});
@@ -1176,7 +1176,7 @@ export default function App() {
         setReindexMsg({type:"err", text:d.error || `HTTP ${resp.status}`});
       } else {
         setReindexMsg({type:"ok",
-          text:`✅ Indexed ${d.indexed} files in ${d.duration_ms}ms`});
+          text:`Indexed ${d.indexed} files in ${d.duration_ms}ms`});
       }
     } catch(e) {
       setReindexMsg({type:"err", text:`Could not reach Render: ${e.message}`});
@@ -1185,7 +1185,7 @@ export default function App() {
     }
   };
 
-  // Reset onboarding (PRD #89 Slice 4) — clears onboarded_at +
+  // Reset onboarding — clears onboarded_at +
   // skip_pin_acknowledged so the wizard re-fires on next page load.
   // Preserves roles, dream_companies, vault, and PIN.
   const [resetOnboardingLoading, setResetOnboardingLoading] = useState(false);
@@ -1209,7 +1209,7 @@ export default function App() {
         const d = await resp.json().catch(() => ({}));
         setResetOnboardingMsg({type:"err", text: d.error || `HTTP ${resp.status}`});
       } else {
-        setResetOnboardingMsg({type:"ok", text:"✅ Onboarding reset — reload to see the wizard."});
+        setResetOnboardingMsg({type:"ok", text:"Onboarding reset — reload to see the wizard."});
       }
     } catch (e) {
       setResetOnboardingMsg({type:"err", text:`Could not reach Render: ${e.message}`});
@@ -1237,7 +1237,7 @@ export default function App() {
 
   useEffect(() => { fetchApplications(); }, [fetchApplications]);
 
-  // Stable "✓ Applied" callback for <JobCard/>. POSTs to the pipeline API
+  // Stable "Applied" callback for <JobCard/>. POSTs to the pipeline API
   // and merges the response into the applications list. Takes the job at
   // call time so memoized JobCards don't capture stale closures.
   const markApplied = useCallback(async (job) => {
@@ -1301,15 +1301,15 @@ export default function App() {
       const d = await r.json();
       if (r.ok) {
         const preview = d.skills.slice(0,5).join(", ") + (d.skills.length > 5 ? "…" : "");
-        setRvResult({ok:true, msg:`✅ Saved! ${d.skills_extracted} skills found: ${preview}`});
+        setRvResult({ok:true, msg:`Saved! ${d.skills_extracted} skills found: ${preview}`});
         setRvForm({version_key:"", display_name:"", resume_text:"", notes:""});
         setRvFile(null);
         setAddingVersion(false);
         fetchResumeVersions();
       } else {
-        setRvResult({ok:false, msg:`❌ ${d.error}`});
+        setRvResult({ok:false, msg:`Error: ${d.error}`});
       }
-    } catch(e) { setRvResult({ok:false, msg:`❌ ${e.message}`}); }
+    } catch(e) { setRvResult({ok:false, msg:`Error: ${e.message}`}); }
     finally { setRvUploading(false); }
   };
 
@@ -1440,8 +1440,8 @@ export default function App() {
       }
       setDefaultResumeVersion(versionKey || null);
       setDefaultMsg({ok:true, text: versionKey
-        ? `✅ Default resume set to ${versionKey}`
-        : "✅ Default resume cleared"});
+        ? `Default resume set to ${versionKey}`
+        : "Default resume cleared"});
     } catch (e) {
       setDefaultMsg({ok:false, text: e.message || "Network error"});
     } finally {
@@ -1485,7 +1485,7 @@ export default function App() {
     // 5–10 MB PDFs that the server would have accepted.
     const MAX_UPLOAD_BYTES = 10_000_000;
     if (vaultUpFile.size > MAX_UPLOAD_BYTES) {
-      setVaultUpStatus({ok:false, msg:`❌ File too large (${(vaultUpFile.size/1024/1024).toFixed(1)} MB) — max 10 MB`});
+      setVaultUpStatus({ok:false, msg:`Error: File too large (${(vaultUpFile.size/1024/1024).toFixed(1)} MB) — max 10 MB`});
       return;
     }
     setVaultUpLoading(true);
@@ -1512,7 +1512,7 @@ export default function App() {
       });
       const d = await r.json();
       if (r.ok) {
-        setVaultUpStatus({ok:true, msg:`✅ Uploaded as ${d.version_key} (${d.skill_count||0} skills)`});
+        setVaultUpStatus({ok:true, msg:`Uploaded as ${d.version_key} (${d.skill_count||0} skills)`});
         setVaultUpFile(null);
         setVaultUpCompany("");
         setVaultUpRole("");
@@ -1521,10 +1521,10 @@ export default function App() {
         setVaultCmpResult(null);
         fetchVault();
       } else {
-        setVaultUpStatus({ok:false, msg:`❌ ${d.error || "Upload failed"}`});
+        setVaultUpStatus({ok:false, msg:`Error: ${d.error || "Upload failed"}`});
       }
     } catch (e) {
-      setVaultUpStatus({ok:false, msg:`❌ ${e.message}`});
+      setVaultUpStatus({ok:false, msg:`Error: ${e.message}`});
     } finally {
       setVaultUpLoading(false);
     }
@@ -1770,7 +1770,7 @@ export default function App() {
   // `MAX_JOB_FIT_CONCURRENCY` via a useRef counter — the queue drains
   // itself as in-flight requests finish.
   //
-  // R2 #6: event-driven refill replaces the old 250ms setInterval. We
+  // Event-driven refill replaces the old 250ms setInterval. We
   // install `pump` into `jobFitPumpRef`, and fetchJobFit()'s finally
   // block invokes the ref to retry immediately when a slot frees up.
   // No more wasted timer ticks while the queue is idle and steady.
@@ -1876,7 +1876,7 @@ export default function App() {
   const trackerCount = Object.keys(apps).length;
   const TABS = ["jobs","rare","analytics","companies","trends","tracker","vault","pipeline","monitor","coverage"];
 
-  // Slice 4 gate: returning user with a PIN but no session cookie →
+  // Login gate: returning user with a PIN but no session cookie →
   // full-page LoginScreen blocking everything else. We skip this when
   // the wizard is active (the wizard owns the no-cookie flow itself).
   const loginNeeded = !wizardActive && shouldShowLogin(profile);
@@ -1931,7 +1931,7 @@ export default function App() {
                   color:tab===tb?"#fff":t.txM,
                   fontSize:14,fontWeight:600,cursor:"pointer",fontFamily:"inherit",
                   textTransform:"capitalize",transition:"all .15s",flexShrink:0}}>
-                {tb==="monitor"?"🖥 Monitor":tb==="tracker"?`📋 Tracker${trackerCount?" ("+trackerCount+")":""}`:tb==="pipeline"?`🗂 Pipeline${applications.length?" ("+applications.length+")":""}`:tb==="rare"?`🎯 Rare${stats.rare_skills?" ("+stats.rare_skills+")":""}`:tb==="vault"?`📁 Vault${vaultFiles.length?" ("+vaultFiles.length+")":""}`:tb==="profile"?"👤 Profile":tb}
+                {tb==="monitor"?"Monitor":tb==="tracker"?`Tracker${trackerCount?" ("+trackerCount+")":""}`:tb==="pipeline"?`Pipeline${applications.length?" ("+applications.length+")":""}`:tb==="rare"?`Rare${stats.rare_skills?" ("+stats.rare_skills+")":""}`:tb==="vault"?`Vault${vaultFiles.length?" ("+vaultFiles.length+")":""}`:tb==="profile"?"Profile":tb}
               </button>
             ))}
           </div>
@@ -1939,12 +1939,12 @@ export default function App() {
           <button onClick={() => setSetupOpen(true)} aria-label="Server settings"
             title={RENDER_API ? `Connected to ${RENDER_API}` : "Not connected — click to set up"}
             style={{padding:"8px 12px",borderRadius:8,border:`1px solid ${t.bd}`,background:"transparent",color:t.txS,fontSize:16,cursor:"pointer",flexShrink:0}}>
-            ⚙️{!RENDER_API && <span style={{marginLeft:4, fontSize:12, color:t.wm}}>setup</span>}
+            Settings{!RENDER_API && <span style={{marginLeft:4, fontSize:12, color:t.wm}}>setup</span>}
           </button>
           {/* Theme toggle */}
           <button onClick={()=>setMode(m=>m==="light"?"dark":"light")}
             style={{padding:"8px 14px",borderRadius:8,border:`1px solid ${t.bd}`,background:"transparent",color:t.txS,fontSize:16,cursor:"pointer",flexShrink:0}}>
-            {mode==="light"?"🌙":"☀️"}
+            {mode==="light"?"Dark":"Light"}
           </button>
           <UserChip user={user} onLogout={handleLogout} onOpenProfile={() => setTab('profile')} t={t} />
         </div>
@@ -1984,8 +1984,7 @@ export default function App() {
             }
           }}
           onSkip={() => {
-            // Preview mode — Slice 4 will gate writes behind a modal.
-            // For Slice 2, just drop the wizard and let the user browse.
+            // Preview mode: drop the wizard and let the user browse.
             setOnboardingState("onboarded");
             if (typeof window !== "undefined") {
               const u = new URL(window.location.href);
@@ -1999,11 +1998,10 @@ export default function App() {
         />
       )}
       {loginRequired && !setupOpen && (
-        // Stand-in for Slice 4's <LoginScreen>. The wizard can't render
+        // Fallback when <LoginScreen> does not apply. The wizard can't render
         // (we don't know if first-run yet) and the dashboard would be
         // useless without an auth token, so block with a banner that
-        // points the user at the SetupPanel for token entry. When Slice 4
-        // lands, swap this for <LoginScreen onSuccess={redetectOnboarding} />.
+        // points the user at the SetupPanel for token entry.
         <div role="dialog" aria-modal="true" aria-labelledby="login-required-title"
           style={{
             position:"fixed", inset:0, background:"rgba(0,0,0,0.6)", zIndex:9998,
@@ -2019,7 +2017,7 @@ export default function App() {
               margin:"0 0 10px", fontSize:20, fontWeight:700,
               fontFamily:"'Playfair Display',serif",
             }}>
-              🔒 Login required
+              Login required
             </h2>
             <p style={{margin:"0 0 18px", fontSize:14, color:t.txM, lineHeight:1.55}}>
               Your JobScout server is PIN/token protected. Sign in to
@@ -2057,7 +2055,7 @@ export default function App() {
             [stats.high_match||0,       "High Match",    t.ok],
             [`${stats.remote_pct||0}%`, "Remote",        t.bl],
             [stats.avg_salary?fmtSal(stats.avg_salary):"—","Avg Salary",t.wm],
-            [stats.rare_skills||0,      "🎯 Rare Skills",t.vi],
+            [stats.rare_skills||0,      "Rare Skills",t.vi],
             [stats.companies_tracked||0,"Companies",     t.acS],
           ].map(([v,l,c]) => (
             <div key={l} style={{background:t.cd,borderRadius:12,padding:"16px 12px",textAlign:"center",border:`1px solid ${t.bd}`,boxShadow:t.shS}}>

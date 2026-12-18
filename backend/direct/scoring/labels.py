@@ -1,4 +1,4 @@
-"""Owner labels for calibration (PRD #158): a local, append-only JSONL file plus
+"""Owner labels for calibration: a local, append-only JSONL file plus
 the resumable terminal loop behind ``python -m direct label``.
 
 PRIVACY (R5): the labels are the owner's own judgement about roles, so the file is

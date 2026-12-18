@@ -1,4 +1,4 @@
-"""PRD #159 slice 3: encrypted state (openssl, passphrase from the environment, never argv)."""
+"""Encrypted state (openssl, passphrase from the environment, never argv)."""
 
 from __future__ import annotations
 

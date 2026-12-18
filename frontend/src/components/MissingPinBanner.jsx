@@ -2,7 +2,7 @@
  * MissingPinBanner — persistent yellow banner shown when no PIN is set
  * and the user acknowledged the skip during onboarding.
  *
- * PRD #89 Slice 3. Renders at the top of the dashboard until a PIN is
+ * Renders at the top of the dashboard until a PIN is
  * configured. Click → re-enters the wizard at step 6 via /setup?force=1.
  *
  * Props:
@@ -45,7 +45,7 @@ export function MissingPinBanner({ t, profile }) {
       }}
     >
       <span>
-        ⚠️ No PIN set — anyone with this URL can edit your preferences.
+        No PIN set — anyone with this URL can edit your preferences.
       </span>
       <button
         type="button"

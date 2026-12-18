@@ -215,7 +215,7 @@ def notify_dream_job(job: dict) -> bool:
 
     # Plain text for channels that don't support rich formatting
     plain = (
-        f"🎯 DREAM JOB ALERT\n"
+        f"DREAM JOB ALERT\n"
         f"Role:     {title}\n"
         f"Company:  {company}\n"
         f"Location: {location or 'Not specified'}\n"
@@ -247,7 +247,7 @@ def notify_dream_job(job: dict) -> bool:
     sent = any(ok for _, ok in results)
     if sent:
         channels = [name for name, ok in results if ok]
-        log.info("🎯 Dream job alert sent via %s: %s @ %s (score=%s)", channels, title, company, score_pct)
+        log.info("Dream job alert sent via %s: %s @ %s (score=%s)", channels, title, company, score_pct)
     elif results:
         log.warning("Dream job matched but all channels failed: %s @ %s", title, company)
     else:
@@ -291,7 +291,7 @@ def _send_discord_message(message: str):
         log.warning("Discord alert failed: %s", e)
 
 
-# ── Unscraped-tracking maintainer ping (PRD #89 Slice 4 / Q1) ─────────
+# ── Unscraped-tracking maintainer ping (onboarding observability) ─────────
 #
 # When a user adds names to ``user_profile.tracked_companies`` that
 # aren't in ``config/companies.py``, fire ONE Discord ping per day to
@@ -375,23 +375,23 @@ def _send_discord(company, title, location, url, score_pct, sal_text, skills_tex
         color = 0x2D5A4A if score_num >= 80 else 0xC4A77D if score_num >= 65 else 0x7A7A7A
 
         fields = [
-            {"name": "🏢 Company",  "value": company,                    "inline": True},
-            {"name": "📍 Location", "value": location or "Not specified", "inline": True},
-            {"name": "⭐ Match",    "value": score_pct,                   "inline": True},
+            {"name": "Company",    "value": company,                    "inline": True},
+            {"name": "Location",   "value": location or "Not specified", "inline": True},
+            {"name": "Match",      "value": score_pct,                   "inline": True},
         ]
         if sal_text:
-            fields.append({"name": "💰 Salary", "value": sal_text, "inline": True})
+            fields.append({"name": "Salary", "value": sal_text, "inline": True})
         if skills_text and skills_text != "—":
-            fields.append({"name": "🛠 Matched Skills", "value": skills_text, "inline": False})
+            fields.append({"name": "Matched Skills", "value": skills_text, "inline": False})
         if tex_b64:
             fields.append({
-                "name": "📄 Tailored Resume",
+                "name": "Tailored Resume",
                 "value": "Tailored .tex generated — download from job dashboard",
                 "inline": False,
             })
 
         payload = {
-            "content": f"🎯 **Dream job alert!** {title} at **{company}**",
+            "content": f"**Dream job alert!** {title} at **{company}**",
             "embeds": [{
                 "title":       title,
                 "url":         url,
@@ -468,9 +468,9 @@ def _send_slack(company, title, location, url, score_pct, sal_text, skills_text)
             fields.append({"type": "mrkdwn", "text": f"*Skills:*\n{skills_text}"})
 
         payload = {
-            "text": f"🎯 Dream job: *{title}* at *{company}*",
+            "text": f"Dream job: *{title}* at *{company}*",
             "blocks": [
-                {"type": "header", "text": {"type": "plain_text", "text": "🎯 Dream Job Alert!", "emoji": True}},
+                {"type": "header", "text": {"type": "plain_text", "text": "Dream Job Alert!", "emoji": True}},
                 {"type": "section", "fields": fields},
                 {"type": "actions", "elements": [
                     {"type": "button", "text": {"type": "plain_text", "text": "Apply Now →"},

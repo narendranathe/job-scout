@@ -1,4 +1,4 @@
-"""PRD #159 slice 4: direct-sweep.yml uses slices 1 to 3 and runs doctor first.
+"""Direct-sweep.yml uses slices 1 to 3 and runs doctor first.
 
 The workflow is validated structurally (yaml.safe_load, and actionlint when it is
 already installed).  The end-to-end claim "a real-profile run leaves no candidate

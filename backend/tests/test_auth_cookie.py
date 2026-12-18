@@ -1,7 +1,7 @@
 """Tests for /api/login, /api/logout, and the cookie + Bearer dual-mode
 auth gate on /api/vault/upload.
 
-PRD #89 Slice 1 acceptance criteria:
+Acceptance criteria:
 
 * POST /api/login with correct PIN → 200 + Set-Cookie; wrong PIN → 401
 * Cookie-authed POST /api/vault/upload WITH CSRF → succeeds
@@ -93,8 +93,7 @@ def test_login_when_no_pin_set_is_refused(client):
     """Fresh install: /api/login must refuse to mint a session before a
     PIN exists. Previously this returned 200 + cookie, letting any
     attacker who reached a fresh Render instance first get a 30-day
-    write-scoped cookie and full vault write access. See PRD #89 +
-    fix/login-no-pin-vuln. The wizard's PinSetup component handles
+    write-scoped cookie and full vault write access. The wizard's PinSetup component handles
     the bootstrap by calling /api/set-pin first, then /api/login.
     """
     resp = client.post("/api/login", json={"pin": ""})

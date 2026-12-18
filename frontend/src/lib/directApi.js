@@ -102,17 +102,17 @@ export function ageLabel(iso, now = Date.now()) {
 
 /** Status vocabulary -> {icon, label, tone}; tone picks a theme colour (never colour alone). */
 export const STATUS_META = {
-  ok: { icon: "✓", label: "ok", tone: "ok" },
+  ok: { icon: "OK", label: "ok", tone: "ok" },
   empty: { icon: "○", label: "empty", tone: "muted" },
   partial: { icon: "◐", label: "partial", tone: "warn" },
   rate_limited: { icon: "⏳", label: "rate limited", tone: "warn" },
   timeout: { icon: "⌛", label: "timeout", tone: "warn" },
   robots_disallowed: { icon: "⊘", label: "robots disallow", tone: "warn" },
-  blocked: { icon: "⛔", label: "blocked", tone: "bad" },
-  not_found: { icon: "✖", label: "not found", tone: "bad" },
+  blocked: { icon: "X", label: "blocked", tone: "bad" },
+  not_found: { icon: "X", label: "not found", tone: "bad" },
   tenant_migrated: { icon: "↪", label: "tenant moved", tone: "bad" },
-  error: { icon: "✖", label: "error", tone: "bad" },
-  restricted: { icon: "🔒", label: "restricted", tone: "muted" },
+  error: { icon: "X", label: "error", tone: "bad" },
+  restricted: { icon: "-", label: "restricted", tone: "muted" },
   unsupported: { icon: "−", label: "unsupported", tone: "muted" },
   never_swept: { icon: "·", label: "never swept", tone: "muted" },
 };

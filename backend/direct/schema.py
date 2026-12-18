@@ -11,7 +11,7 @@ import sqlite3
 
 from direct.models import STATUSES, VERDICTS
 
-SCHEMA_VERSION = 2  # 2: roles.claim_ttl_minutes (additive; PRD #161)
+SCHEMA_VERSION = 2  # 2: roles.claim_ttl_minutes (additive)
 
 #: PRD column list, in order.  Do not edit.
 PRD_ROLE_COLUMNS = (

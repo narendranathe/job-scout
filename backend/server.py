@@ -37,7 +37,7 @@ from core.scrape_status import broker
 from core.scrape_orchestrator import run_scrape
 from storage.db import init_db, get_conn, get_stats
 
-# CLAUDE.md tech-debt #2 — server.py split. Shared constants and state
+# Shared constants and state
 # now live in core/* so new route blueprints can import them without
 # having to import server itself (which would cause circular imports).
 # Re-exported here for now so existing routes keep working unchanged;
@@ -51,7 +51,7 @@ from core.config import (
     check_api_secret,
 )
 from core.state import State, state
-# Background scraper + cache rebuild extracted to core/scrape_loop.py (PR 3/8).
+# Background scraper + cache rebuild extracted to core/scrape_loop.py.
 # Kept as re-exports here so existing route bodies still work; will be
 # inlined-via-import in the per-route-blueprint extractions.
 from core.scrape_loop import (
@@ -78,16 +78,16 @@ from routes.vault_routes import vault_bp
 app.register_blueprint(vault_bp)
 from routes.admin_routes import admin_bp
 app.register_blueprint(admin_bp)
-# Read-only data endpoints extracted to routes/data_routes.py (PR 4/8 of the
-# server.py split). Five routes: /, /ping, /api/data, /api/health, /api/stats.
+# Read-only data endpoints extracted to routes/data_routes.py.
+# Five routes: /, /ping, /api/data, /api/health, /api/stats.
 from routes.data_routes import data_bp
 app.register_blueprint(data_bp)
-# Scrape control endpoints extracted to routes/scrape_routes.py (PR 5/8).
+# Scrape control endpoints extracted to routes/scrape_routes.py.
 # POST /api/scrape, GET /api/scrape/status.
 from routes.scrape_routes import scrape_bp
 app.register_blueprint(scrape_bp)
 # Profile + PIN + resume-text endpoints extracted to routes/profile_routes.py
-# (PR 6/8). Five routes: /api/profile (GET/POST), /api/resume, /api/verify-pin,
+# Five routes: /api/profile (GET/POST), /api/resume, /api/verify-pin,
 # /api/set-pin. All write paths Bearer-gated when API_SECRET is set.
 from routes.profile_routes import profile_bp
 app.register_blueprint(profile_bp)
@@ -100,7 +100,7 @@ app.register_blueprint(application_bp)
 # Five routes: GET/POST /api/resume/versions, /upload, /compare, /<key> GET+DELETE.
 from routes.resume_version_routes import resume_version_bp
 app.register_blueprint(resume_version_bp)
-# Public roster endpoints (PRD #89 Slice 1) — power the onboarding wizard
+# Public roster endpoints — power the onboarding wizard
 # pickers. /api/role-taxonomy, /api/companies-roster, /api/locations-roster.
 from routes.roster_routes import roster_bp
 app.register_blueprint(roster_bp)
@@ -111,12 +111,12 @@ app.register_blueprint(company_request_bp)
 from routes.direct_routes import direct_bp; app.register_blueprint(direct_bp)  # GET /api/direct/{coverage,roles}
 
 
-# State + state singleton are imported above from core.state (PR 2/8).
+# State + state singleton are imported above from core.state.
 # Kept the import block compact so future readers see all shared deps in
 # one place at the top of the file rather than scattered through.
 
-# is_quiet_hours + build_cache imported above from core.scrape_loop (PR 3/8).
-# /ping, /api/data, /api/health, /api/stats, / extracted to routes/data_routes.py (PR 4/8).
+# is_quiet_hours + build_cache imported above from core.scrape_loop.
+# /ping, /api/data, /api/health, /api/stats, / live in routes/data_routes.py.
 
 # ─── Flask routes (write/auth endpoints; data endpoints in Blueprint) ─
 
@@ -132,20 +132,20 @@ def _check_api_secret() -> bool:
     return check_api_secret(request)
 
 
-# /api/scrape, /api/scrape/status extracted to routes/scrape_routes.py (PR 5/8).
+# /api/scrape, /api/scrape/status live in routes/scrape_routes.py.
 
 # ─── Profile & Resume endpoints ────────────────────────────────────
 
-# /api/profile, /api/resume, /api/verify-pin extracted to routes/profile_routes.py (PR 6/8).
+# /api/profile, /api/resume, /api/verify-pin live in routes/profile_routes.py.
 
-# /api/applications/* (6 routes) extracted to routes/application_routes.py (PR 7/8).
-
-
-# /api/resume/versions/* (5 routes) extracted to routes/resume_version_routes.py (PR 8/8 - final).
+# /api/applications/* (6 routes) live in routes/application_routes.py.
 
 
-# /api/set-pin extracted to routes/profile_routes.py (PR 6/8).
-# / (self-describing root) extracted to routes/data_routes.py (PR 4/8).
+# /api/resume/versions/* (5 routes) live in routes/resume_version_routes.py.
+
+
+# /api/set-pin lives in routes/profile_routes.py.
+# / (self-describing root) lives in routes/data_routes.py.
 
 # ─── CORS preflight ───────────────────────────────────────────────
 @app.after_request

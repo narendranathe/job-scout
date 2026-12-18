@@ -1,5 +1,5 @@
 {
-  "_comment": "PRD #160 verification results (python -m direct verify-targets). Per target: _verified = last live probe (status, date, http, count, requests) or a by-design skip; _compliance.tos_reviewed_on = date of the last human ToS review (stale after 180 days). hosts = decision-time robots.txt hash per collected host (drift = robots.txt now disallows a collected path). Entries carry only 'company' plus underscore keys so the target loader ignores them. No candidate facts (R5).",
+  "_comment": "Verification results (python -m direct verify-targets). Per target: _verified = last live probe (status, date, http, count, requests) or a by-design skip; _compliance.tos_reviewed_on = date of the last human ToS review (stale after 180 days). hosts = decision-time robots.txt hash per collected host (drift = robots.txt now disallows a collected path). Entries carry only 'company' plus underscore keys so the target loader ignores them. No candidate facts (R5).",
   "generated_on": "2026-12-17",
   "hosts": {
     "aexp.wd5.myworkdayjobs.com": {

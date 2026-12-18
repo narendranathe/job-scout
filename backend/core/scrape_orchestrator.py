@@ -242,7 +242,7 @@ def run_scrape(conn, *, mode: str = "fast", status_broker=None) -> dict:
                     co_relevant += 1
 
                 conn.commit()
-                log.info("✓ [T%s] %s — %d relevant",
+                log.info("OK [T%s] %s — %d relevant",
                          company.get("tier", "?"), company["name"], co_relevant)
                 if status_broker is not None:
                     status_broker.tick(company["name"],
@@ -250,7 +250,7 @@ def run_scrape(conn, *, mode: str = "fast", status_broker=None) -> dict:
                                        new_delta=company_new)
                 time.sleep(delay)
             except Exception as e:
-                log.error("✗ %s — %s", company["name"], e)
+                log.error("FAIL %s — %s", company["name"], e)
                 stats["errors"] += 1
                 if status_broker is not None:
                     status_broker.tick(company.get("name", "?"),

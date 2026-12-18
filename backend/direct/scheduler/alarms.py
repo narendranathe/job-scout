@@ -51,7 +51,7 @@ from direct.scheduler.delivery import Fmt, Sender
 DEFAULT_REALERT_HOURS = 24.0
 DEFAULT_STALE_HOURS = 14.0          # the digest schedule's longest gap is ~11.4h
 DEFAULT_COUNT_DROP_EXPIRE_HOURS = 72.0
-DEFAULT_EMPTY_RUNS = coverage_rules.DEFAULT_EMPTY_RUNS   # PRD #160: consecutive empty runs before "suspicious_empty"
+DEFAULT_EMPTY_RUNS = coverage_rules.DEFAULT_EMPTY_RUNS   # consecutive empty runs before "suspicious_empty"
 HISTORY_WINDOW = 12                 # runs examined for un-evaluated edges
 DETAIL_CLIP = 160
 
@@ -106,7 +106,7 @@ def _from_diff(c: Mapping) -> Alarm:
 
 
 def _from_rule(f: Mapping) -> Alarm:
-    """Alarm for one ``coverage_rules`` finding (PRD #160)."""
+    """Alarm for one ``coverage_rules`` finding."""
     company, ats = f.get("company"), f.get("ats") or "?"
     who = f"{company} ({ats})"
     if f["kind"] == "suspicious_empty":
@@ -179,7 +179,7 @@ def global_alarms(latest: Optional[Mapping], now: datetime, env: Mapping[str, st
         out.append(Alarm("state_not_restored", "state_not_restored", "critical",
                          "persisted state was NOT restored: first_seen_at history restarted, freshness is unreliable",
                          _clip(env.get(ENV_STATE_DETAIL) or "the previous direct.db could not be restored; a fresh database is in use")))
-    out.extend(state.protection_alarms(env))  # PRD #159: persistence switched off for a real profile
+    out.extend(state.protection_alarms(env))  # persistence switched off for a real profile
     if (env.get(ENV_SWEEP_OUTCOME) or "").strip().lower() in ("failure", "cancelled", "timed_out"):
         out.append(Alarm("sweep_failed", "sweep_failed", "critical",
                          "the scheduled sweep step failed or did not finish",
@@ -215,7 +215,7 @@ def global_alarms(latest: Optional[Mapping], now: datetime, env: Mapping[str, st
 
 
 def compliance_alarms(block: Optional[Mapping]) -> list[Alarm]:
-    """Alarms from ``flags.compliance`` of the latest run (PRD #160); level alarms, recomputed every run."""
+    """Alarms from ``flags.compliance`` of the latest run; level alarms, recomputed every run."""
     out: list[Alarm] = []
     block = block or {}
     for d in block.get("robots_drift") or []:

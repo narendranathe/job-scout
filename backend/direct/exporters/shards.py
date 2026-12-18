@@ -197,7 +197,7 @@ def write_role_shards(
     Pages left over from an earlier, larger export are removed.  Only files
     named ``page-<n>.json`` inside ``out_dir`` are ever deleted.
 
-    ``mode`` (PRD #159, see :mod:`direct.safe.guard`): ``public`` writes the
+    ``mode`` (see :mod:`direct.safe.guard`): ``public`` writes the
     metadata-only allow-list of :mod:`direct.exporters.public` (no verdict,
     score, reason or snippet; every open role).  ``private`` (verdicts and
     reasons) raises :class:`~direct.safe.guard.PublicationError` for a public

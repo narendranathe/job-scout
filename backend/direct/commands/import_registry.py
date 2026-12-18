@@ -11,7 +11,7 @@ counts are printed: no path, URL, company or title ever reaches stdout / logs.
 Exit codes: 0 imported (rows that could not be used are only counted), 2 nothing
 to import or a file that is missing / unparseable (that source is left as it was).
 
-``--dry-run`` (PRD #159) parses and reports, writing nothing and never creating the
+``--dry-run`` parses and reports, writing nothing and never creating the
 database: counts, the unusable rows (by row reference), how many entries can only be
 matched by company + title, how many match a stored role, and up to ``--examples N``
 (default 3, 0 hides them) truncated ``company | title`` examples of title-only entries.

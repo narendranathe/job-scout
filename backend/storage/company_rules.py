@@ -68,7 +68,7 @@ COMPANY_ALIASES: dict[str, str] = {
 #
 # Derived from ``config/role_taxonomy.ROLES`` so the wizard's
 # /api/role-taxonomy picker and the filename parser stay in lock-step
-# (PRD #89 Slice 1). Adding a role/abbrev there flows here automatically;
+# . Adding a role/abbrev there flows here automatically;
 # the regression test in tests/test_role_taxonomy.py pins the resulting
 # dict so a taxonomy edit can't silently break filename parsing.
 from config.role_taxonomy import alias_map as _role_alias_map

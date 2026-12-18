@@ -1,5 +1,5 @@
 {
-  "_comment": "The 28 targets that carried ats 'playwright' on main before PRD #160 (no collector existed for them). Each must now be either a collectable target or an explicit portal_unsupported gap with a reason and careers URL. Public company names only.",
+  "_comment": "The 28 targets that carried ats 'playwright' on main before the breadth work (no collector existed for them). Each must now be either a collectable target or an explicit portal_unsupported gap with a reason and careers URL. Public company names only.",
   "companies": [
     "Jane Street", "Two Sigma", "Hudson River Trading", "AQR Capital", "D.E. Shaw", "Jump Trading",
     "Citadel Securities", "SIG", "IMC Trading", "Bridgewater Associates", "Flow Traders",

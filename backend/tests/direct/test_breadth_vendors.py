@@ -1,4 +1,4 @@
-"""PRD #160 slice 5: the decision-first rule for Taleo, iCIMS, SuccessFactors, Phenom and Radancy."""
+"""The decision-first rule for Taleo, iCIMS, SuccessFactors, Phenom and Radancy."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""PRD #159 slice 1: export modes, the allow-list and the publication guard."""
+"""Export modes, the allow-list and the publication guard."""
 
 from __future__ import annotations
 

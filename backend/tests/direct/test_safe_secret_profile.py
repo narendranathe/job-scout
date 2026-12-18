@@ -1,4 +1,4 @@
-"""PRD #159 slice 2: the candidate profile from a secret (DIRECT_CANDIDATE_JSON_B64)."""
+"""The candidate profile from a secret (DIRECT_CANDIDATE_JSON_B64)."""
 
 from __future__ import annotations
 

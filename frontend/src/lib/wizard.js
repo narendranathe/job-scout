@@ -5,7 +5,7 @@
  * The actual <OnboardingWizard> component lives in
  * ../tabs/OnboardingWizard.jsx and consumes this module's exports.
  *
- * PRD #89 Slice 2. The wizard owns the user's onboarding state machine;
+ * The wizard owns the user's onboarding state machine;
  * the rest of the app should treat the wizard as opaque and react only
  * to "onboarding completed" via a refetch of /api/profile.
  */
@@ -30,7 +30,7 @@ import { RENDER_API, authHeaders } from "./api.js";
  *   "onboarded"      — skip wizard, render dashboard normally
  *   "login-required" — server is PIN-protected and we have no valid
  *                      Bearer/cookie; caller should prompt for login
- *                      (Slice 4 LoginScreen) and re-detect on success
+ *                      (LoginScreen) and re-detect on success
  *   "unknown"        — probe failed for an unrelated reason (network,
  *                      5xx); fall back to onboarded so a flaky server
  *                      doesn't permanently block the user
@@ -92,8 +92,8 @@ export async function detectOnboardingState() {
     const profile = await profileResp.json();
 
     // onboarded_at is the explicit completion marker. Set by the wizard
-    // on Step 7, also set to "preview" by the Step 1 skip path (Slice 4
-    // wires the read-only enforcement; we just honour the sentinel).
+    // on Step 7, also set to "preview" by the Step 1 skip path
+    // (the dashboard enforces read-only mode; we just honour the sentinel).
     if (profile.onboarded_at) return "onboarded";
 
     const hasRoles = (profile.dream_role_keywords || []).length > 0;
@@ -145,9 +145,9 @@ export const initialWizardState = () => ({
   locations: [],
   minTotalComp: 0,
   showUnsalaried: true,
-  // Step 5 — resume (set by Slice 3's PdfDropzone component)
+  // Step 5 — resume (set by the PdfDropzone component)
   uploadedResumeVersion: null,
-  // Step 6 — PIN (set by Slice 3's PinSetup component)
+  // Step 6 — PIN (set by the PinSetup component)
   pinSet: false,
   skipPinAcknowledged: false,
   // UI
@@ -265,9 +265,8 @@ function rolesToKeywords(roles, customRoles, taxonomy) {
 /**
  * Persist the wizard's accumulated state to /api/profile.
  *
- * Called at the end of step 4 (interim commit in Slice 2 — see PRD
- * §2.7) and again at step 7 (final commit including
- * default_resume_version + skip_pin_acknowledged).
+ * Called at step 7 (final commit including default_resume_version +
+ * skip_pin_acknowledged) and by the skip path.
  *
  * Tolerates the no-cookie case: if API_SECRET is set and we haven't
  * logged in yet, this will fail with 401. The caller surfaces the error.

@@ -56,27 +56,27 @@ export function JobsTab({ state }) {
         />
         <button onClick={()=>setRemoteOnly(r=>!r)}
           style={{padding:"12px 14px",borderRadius:9,border:`1.5px solid ${remoteOnly?t.ac:t.bd}`,background:remoteOnly?t.acL:"transparent",color:remoteOnly?t.ac:t.txM,fontSize:15,fontWeight:600,cursor:"pointer",fontFamily:"inherit",whiteSpace:"nowrap"}}>
-          🏠 Remote
+          Remote
         </button>
         <button onClick={()=>setH1bOnly(r=>!r)}
           style={{padding:"12px 14px",borderRadius:9,border:`1.5px solid ${h1bOnly?t.vi:t.bd}`,background:h1bOnly?`${t.vi}12`:"transparent",color:h1bOnly?t.vi:t.txM,fontSize:15,fontWeight:600,cursor:"pointer",fontFamily:"inherit",whiteSpace:"nowrap"}}>
-          🛂 H1B
+          H1B
         </button>
         <button onClick={()=>setPlatinumOnly(r=>!r)}
           style={{padding:"12px 14px",borderRadius:9,border:`1.5px solid ${platinumOnly?"#b8860b":t.bd}`,background:platinumOnly?"#b8860b18":"transparent",color:platinumOnly?"#b8860b":t.txM,fontSize:15,fontWeight:600,cursor:"pointer",fontFamily:"inherit",whiteSpace:"nowrap"}}>
-          ✦ Platinum
+          Platinum
         </button>
         <button onClick={()=>setHighCompOnly(r=>!r)}
           style={{padding:"12px 14px",borderRadius:9,border:`1.5px solid ${highCompOnly?t.ok:t.bd}`,background:highCompOnly?`${t.ok}12`:"transparent",color:highCompOnly?t.ok:t.txM,fontSize:15,fontWeight:600,cursor:"pointer",fontFamily:"inherit",whiteSpace:"nowrap"}}>
-          💰 $220K+
+          $220K+
         </button>
         <select value={selPosted} onChange={e=>setSelPosted(e.target.value)} style={selS}>
-          <option value="All">📅 Any Time</option><option value="24h">Last 24h</option>
+          <option value="All">Any Time</option><option value="24h">Last 24h</option>
           <option value="3d">Last 3 days</option><option value="7d">Last 7 days</option>
           <option value="14d">Last 14 days</option><option value="30d">Last 30 days</option>
         </select>
         <select value={selSalary} onChange={e=>setSelSalary(e.target.value)} style={selS}>
-          <option value="All">💰 Any Salary</option><option value="$100K+">$100K+</option>
+          <option value="All">Any Salary</option><option value="$100K+">$100K+</option>
           <option value="$130K+">$130K+</option><option value="$160K+">$160K+</option>
           <option value="$200K+">$200K+</option><option value="$250K+">$250K+</option>
         </select>
@@ -87,12 +87,12 @@ export function JobsTab({ state }) {
         </select>
         <button onClick={()=>setShowFilters(f=>!f)}
           style={{padding:"12px 14px",borderRadius:9,border:`1.5px solid ${activeN?t.ac:t.bd}`,background:activeN?t.acL:"transparent",color:activeN?t.ac:t.txM,fontSize:15,fontWeight:600,cursor:"pointer",fontFamily:"inherit",whiteSpace:"nowrap"}}>
-          🎛 Filters{activeN?` (${activeN})`:""}
+          Filters{activeN?` (${activeN})`:""}
         </button>
         {activeN>0 && (
           <button onClick={clearAll}
             style={{padding:"12px 12px",borderRadius:9,border:`1.5px solid ${t.er}30`,background:"transparent",color:t.er,fontSize:15,fontWeight:600,cursor:"pointer",fontFamily:"inherit"}}>
-            ✕ Clear
+            Clear
           </button>
         )}
         <span style={{fontSize:14,color:t.txM,fontWeight:600,marginLeft:"auto",whiteSpace:"nowrap"}}>
@@ -121,7 +121,7 @@ export function JobsTab({ state }) {
         </div>
       )}
 
-      {/* R2 #2: empty-state hint when no default resume is configured.
+      {/* Empty-state hint when no default resume is configured.
           Tells users why the "Resume Match" chip is missing and gives
           them a one-click path to the Vault tab to fix it. Dismissible
           so it doesn't nag forever once the user knows. */}
@@ -129,7 +129,7 @@ export function JobsTab({ state }) {
         <div role="note"
           style={{display:"flex",alignItems:"center",gap:12,padding:"12px 16px",marginBottom:14,
             background:`${t.ac}10`,border:`1px solid ${t.ac}30`,borderRadius:10,color:t.tx,fontSize:14}}>
-          <span style={{fontSize:18,lineHeight:1}}>💡</span>
+          <span style={{fontSize:13,fontWeight:700,lineHeight:1}}>Tip</span>
           <span style={{flex:1,lineHeight:1.5}}>
             Set a default resume in the{" "}
             <button onClick={() => setTab("vault")}
@@ -144,7 +144,7 @@ export function JobsTab({ state }) {
             title="Dismiss"
             style={{background:"none",border:`1px solid ${t.bd}`,color:t.txM,
               fontSize:14,padding:"3px 10px",borderRadius:6,cursor:"pointer",fontFamily:"inherit"}}>
-            ✕
+            Close
           </button>
         </div>
       )}
@@ -180,7 +180,7 @@ export function JobsTab({ state }) {
           <div style={{textAlign:"center",padding:"18px 0",display:"flex",flexDirection:"column",alignItems:"center",gap:10}}>
             <span style={{color:t.txM,fontSize:14}}>
               {visibleCount >= fj.length
-                ? `Showing all ${fj.length} job${fj.length !== 1 ? "s" : ""} ✓`
+                ? `Showing all ${fj.length} job${fj.length !== 1 ? "s" : ""}`
                 : `Showing ${visibleCount} of ${fj.length} jobs`}
             </span>
             {visibleCount < fj.length && (

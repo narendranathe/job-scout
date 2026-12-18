@@ -40,7 +40,7 @@ export function TrackerTab({ state }) {
       <div style={{marginBottom:18,background:t.cd,borderRadius:12,border:`1px solid ${t.bd}`,overflow:"hidden",boxShadow:t.shS}}>
         <button onClick={()=>{setShowResumeManager(m=>!m);if(!showResumeManager)fetchResumeVersions();}}
           style={{width:"100%",padding:"14px 20px",display:"flex",justifyContent:"space-between",alignItems:"center",background:"transparent",border:"none",cursor:"pointer",fontFamily:"inherit",color:t.tx}}>
-          <span style={{fontSize:15,fontWeight:700}}>📄 Resume Version Manager</span>
+          <span style={{fontSize:15,fontWeight:700}}>Resume Version Manager</span>
           <span style={{fontSize:14,color:t.txM,transform:showResumeManager?"rotate(180deg)":"",transition:"transform .2s"}}>▾</span>
         </button>
         {showResumeManager && (
@@ -73,7 +73,7 @@ export function TrackerTab({ state }) {
             {/* Compare section — only when 2+ versions exist */}
             {resumeVersions.length >= 2 && (
               <div style={{marginTop:14,padding:"14px",borderRadius:10,background:`${t.bl}08`,border:`1px solid ${t.bl}20`}}>
-                <div style={{fontSize:12,fontWeight:700,color:t.bl,textTransform:"uppercase",letterSpacing:".06em",marginBottom:10}}>⚖ Compare Versions</div>
+                <div style={{fontSize:12,fontWeight:700,color:t.bl,textTransform:"uppercase",letterSpacing:".06em",marginBottom:10}}>Compare Versions</div>
                 <div style={{display:"flex",gap:8,flexWrap:"wrap",alignItems:"center"}}>
                   <select value={compareA} onChange={e=>{setCompareA(e.target.value);setCompareResult(null);}}
                     style={{padding:"7px 10px",borderRadius:7,border:`1px solid ${t.bd}`,background:t.inp,color:t.tx,fontSize:13,fontFamily:"inherit",outline:"none",flex:"1 1 120px"}}>
@@ -133,10 +133,10 @@ export function TrackerTab({ state }) {
               <div style={{marginTop:14,display:"flex",flexDirection:"column",gap:10,padding:"14px",borderRadius:10,background:`${t.ac}06`,border:`1px solid ${t.ac}20`}}>
                 {/* PDF upload */}
                 <div style={{padding:"10px 12px",borderRadius:7,border:`1.5px dashed ${t.ac}50`,background:t.bgS}}>
-                  <div style={{fontSize:12,fontWeight:700,color:t.txM,marginBottom:6}}>📎 UPLOAD PDF (recommended)</div>
+                  <div style={{fontSize:12,fontWeight:700,color:t.txM,marginBottom:6}}>UPLOAD PDF (recommended)</div>
                   <input type="file" accept=".pdf" onChange={e=>{setRvFile(e.target.files[0]||null);setRvResult(null);}}
                     style={{fontSize:13,color:t.txS,fontFamily:"inherit"}}/>
-                  {rvFile && <div style={{fontSize:12,color:t.ok,marginTop:4,fontWeight:600}}>✓ {rvFile.name}</div>}
+                  {rvFile && <div style={{fontSize:12,color:t.ok,marginTop:4,fontWeight:600}}>Selected: {rvFile.name}</div>}
                   <div style={{fontSize:11,color:t.txM,marginTop:4}}>or paste text below instead</div>
                 </div>
                 <div style={{display:"flex",gap:10,flexWrap:"wrap"}}>
@@ -168,7 +168,7 @@ export function TrackerTab({ state }) {
                 {rvResult && (
                   <div style={{fontSize:13,fontWeight:600,color:rvResult.ok?t.ok:t.er,marginTop:4}}>{rvResult.msg}</div>
                 )}
-                {!RENDER_API && <div style={{fontSize:13,color:t.er}}>⚠️ Set VITE_RENDER_URL to enable saving versions.</div>}
+                {!RENDER_API && <div style={{fontSize:13,color:t.er}}>Warning: Set VITE_RENDER_URL to enable saving versions.</div>}
               </div>
             ) : (
               <button onClick={()=>{setAddingVersion(true);setRvResult(null);}}
@@ -182,14 +182,13 @@ export function TrackerTab({ state }) {
 
       {/* Summary cards */}
       <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(120px,1fr))",gap:12,marginBottom:20}}>
-        {[["All","📋",t.ac],["saved","🔖",ST_COLOR.saved],["applied","✅",ST_COLOR.applied],
-          ["interview","📞",ST_COLOR.interview],["offer","🎉",ST_COLOR.offer],["rejected","✗",ST_COLOR.rejected]
-        ].map(([st,ico,c])=>(
+        {[["All",t.ac],["saved",ST_COLOR.saved],["applied",ST_COLOR.applied],
+          ["interview",ST_COLOR.interview],["offer",ST_COLOR.offer],["rejected",ST_COLOR.rejected]
+        ].map(([st,c])=>(
           <button key={st} onClick={()=>setTrackerFilter(st)}
             style={{padding:"14px 10px",borderRadius:12,border:`2px solid ${trackerFilter===st?c:t.bd}`,
               background:trackerFilter===st?`${c}12`:t.cd,cursor:"pointer",fontFamily:"inherit",
               display:"flex",flexDirection:"column",alignItems:"center",gap:4,transition:"all .15s"}}>
-            <span style={{fontSize:22}}>{ico}</span>
             <span style={{fontSize:26,fontWeight:700,color:c,fontFamily:"'Playfair Display',serif"}}>{counts[st]||0}</span>
             <span style={{fontSize:11,color:t.txM,fontWeight:700,textTransform:"capitalize"}}>{st}</span>
           </button>
@@ -203,7 +202,7 @@ export function TrackerTab({ state }) {
           <button onClick={exportApps}
             style={{padding:"8px 16px",borderRadius:8,border:`1px solid ${t.bd}`,background:t.cd,
               color:t.txS,fontSize:13,fontWeight:600,cursor:"pointer",fontFamily:"inherit"}}>
-            ⬇ Export JSON
+            Export JSON
           </button>
         )}
       </div>
@@ -212,7 +211,7 @@ export function TrackerTab({ state }) {
       {filtered.length===0 ? (
         <div style={{textAlign:"center",padding:56,color:t.txM,fontSize:16}}>
           {allApps.length===0
-            ? <span>No saved jobs yet. Open any job card and click <strong>🔖 Save</strong> or <strong>✅ Applied</strong>.</span>
+            ? <span>No saved jobs yet. Open any job card and click <strong>Save</strong> or <strong>Applied</strong>.</span>
             : `No "${trackerFilter}" jobs. Try a different filter.`
           }
         </div>
@@ -265,7 +264,7 @@ export function TrackerTab({ state }) {
                 <div style={{padding:"10px 20px 14px",borderTop:`1px solid ${t.bd}`,display:"flex",flexDirection:"column",gap:8}}>
                   {/* Resume version row */}
                   <div style={{display:"flex",alignItems:"center",gap:8,flexWrap:"wrap"}}>
-                    <span style={{fontSize:12,fontWeight:700,color:t.txM,whiteSpace:"nowrap",minWidth:90}}>📄 Resume used:</span>
+                    <span style={{fontSize:12,fontWeight:700,color:t.txM,whiteSpace:"nowrap",minWidth:90}}>Resume used:</span>
                     {editingResume===app.external_id ? (
                       <div style={{display:"flex",gap:6,flexWrap:"wrap",alignItems:"center"}}>
                         {RESUME_VERSIONS.map(v=>(
@@ -309,7 +308,7 @@ export function TrackerTab({ state }) {
                         style={{flex:1,textAlign:"left",padding:"8px 12px",borderRadius:8,
                           border:`1px solid ${app.notes?t.bd:"transparent"}`,background:app.notes?t.bgS:"transparent",
                           color:app.notes?t.txS:t.txM,fontSize:14,cursor:"pointer",fontFamily:"inherit"}}>
-                        {app.notes || "✏️ Add notes..."}
+                        {app.notes || "Add notes..."}
                       </button>
                     )}
                     <a href={app.url} target="_blank" rel="noopener noreferrer"

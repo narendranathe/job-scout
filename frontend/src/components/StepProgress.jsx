@@ -79,7 +79,7 @@ export function StepProgress({ step, total, labels, onJump, t }) {
                   lineHeight: 1,
                 }}
               >
-                {isComplete ? "✓" : s}
+                {isComplete ? "OK" : s}
               </span>
               <span>{labels?.[s] || ""}</span>
             </button>

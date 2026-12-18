@@ -1,4 +1,4 @@
-"""``python -m direct init``: create ``candidate.local.json`` interactively (PRD #159, slice 6).
+"""``python -m direct init``: create ``candidate.local.json`` interactively.
 
 * Sensitive answers (visa need, compensation, every skill list) are read with
   :func:`getpass.getpass`, so they are not echoed by the terminal; the rest uses ``input``.

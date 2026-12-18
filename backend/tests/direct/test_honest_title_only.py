@@ -1,4 +1,4 @@
-"""PRD #158 slice 1: the title-only marker, one test per layer (semantic, digest, MCP, export)."""
+"""The title-only marker, one test per layer (semantic, digest, MCP, export)."""
 
 import json
 

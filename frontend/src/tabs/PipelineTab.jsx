@@ -22,15 +22,15 @@ export function PipelineTab({ state }) {
     <div>
       {/* Stats bar */}
       <div style={{ display: 'flex', gap: '20px', marginBottom: '20px', flexWrap: 'wrap', fontSize: '14px', color: t.txS }}>
-        <span>📨 Applied this week: <strong style={{color: t.tx}}>{applications.filter(a =>
+        <span>Applied this week: <strong style={{color: t.tx}}>{applications.filter(a =>
           a.status === 'applied' && a.applied_at &&
           new Date(a.applied_at) > new Date(Date.now() - 7 * 24 * 60 * 60 * 1000)
         ).length}</strong></span>
-        <span>📞 In phone screen: <strong style={{color: t.tx}}>{applications.filter(a => a.status === 'interview').length}</strong></span>
-        <span>🎯 Offers: <strong style={{color: t.tx}}>{applications.filter(a => a.status === 'offer').length}</strong></span>
-        <span>📋 Total tracked: <strong style={{color: t.tx}}>{applications.length}</strong></span>
+        <span>In phone screen: <strong style={{color: t.tx}}>{applications.filter(a => a.status === 'interview').length}</strong></span>
+        <span>Offers: <strong style={{color: t.tx}}>{applications.filter(a => a.status === 'offer').length}</strong></span>
+        <span>Total tracked: <strong style={{color: t.tx}}>{applications.length}</strong></span>
         {appLoading && <span style={{color: t.txM, fontStyle: 'italic'}}>Loading...</span>}
-        {!RENDER_API && <span style={{color: t.er}}>⚠️ Set VITE_RENDER_URL to enable pipeline sync</span>}
+        {!RENDER_API && <span style={{color: t.er}}>Set VITE_RENDER_URL to enable pipeline sync</span>}
         {RENDER_API && !appLoading && (
           <button onClick={fetchApplications}
             style={{padding:'3px 10px',borderRadius:6,border:`1px solid ${t.bd}`,background:'transparent',color:t.txM,fontSize:12,cursor:'pointer',fontFamily:'inherit'}}>

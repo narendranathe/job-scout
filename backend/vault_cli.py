@@ -3,11 +3,11 @@
 Resume Vault CLI — Import, compare, and manage your resume collection.
 
 Usage:
-    # Bulk import from your Resume Easy folder
-    python vault_cli.py import "C:\\Users\\naren\\OneDrive\\Desktop\\Resume Easy"
+    # Bulk import from a folder of resumes
+    python vault_cli.py import "~/resumes"
 
     # Import specific extensions only
-    python vault_cli.py import "C:\\Users\\naren\\OneDrive\\Desktop\\Resume Easy" --ext .pdf
+    python vault_cli.py import "~/resumes" --ext .pdf
 
     # List all imported resumes
     python vault_cli.py list
@@ -53,7 +53,7 @@ def cmd_import(args):
     """Import resumes from a directory."""
     init_db()
     extensions = tuple(args.ext) if args.ext else (".pdf", ".docx")
-    print(f"\n📂 Importing from: {args.source_dir}")
+    print(f"\nImporting from: {args.source_dir}")
     print(f"   Extensions: {extensions}")
     print(f"   Vault: {VAULT_DIR}")
     print(f"   Database: {DB_PATH}\n")
@@ -65,12 +65,12 @@ def cmd_import(args):
     )
 
     if result.get("error"):
-        print(f"❌ {result['error']}")
+        print(f"ERROR: {result['error']}")
         return
 
-    print(f"✅ Imported: {result['imported']}")
-    print(f"⏭️  Skipped:  {result['skipped']}")
-    print(f"❌ Errors:   {result['errors']}")
+    print(f"Imported: {result['imported']}")
+    print(f"Skipped:  {result['skipped']}")
+    print(f"Errors:   {result['errors']}")
 
     if result.get("files"):
         print(f"\n{'Company':<25} {'Role':<20} {'Skills':<8} {'Chars':<8} {'Key'}")
@@ -83,10 +83,10 @@ def cmd_list(args):
     """List all vault files."""
     files = list_vault()
     if not files:
-        print("📭 Vault is empty. Run: python vault_cli.py import <directory>")
+        print("Vault is empty. Run: python vault_cli.py import <directory>")
         return
 
-    print(f"\n📁 Resume Vault — {len(files)} files\n")
+    print(f"\nResume Vault - {len(files)} files\n")
     print(f"{'Filename':<45} {'Company':<22} {'Role':<18} {'Size':<8}")
     print("─" * 95)
     for f in files:
@@ -99,25 +99,25 @@ def cmd_compare(args):
     result = compare_resumes(args.version_a, args.version_b, db_path=DB_PATH)
 
     if result.get("error"):
-        print(f"❌ {result['error']}")
+        print(f"ERROR: {result['error']}")
         return
 
     va = result["version_a"]
     vb = result["version_b"]
 
-    print(f"\n🔍 Resume Comparison")
+    print(f"\nResume Comparison")
     print(f"{'─' * 60}")
     print(f"  A: {va['display']} ({va['word_count']} words, {len(va['skills'])} skills)")
     print(f"  B: {vb['display']} ({vb['word_count']} words, {len(vb['skills'])} skills)")
     print(f"{'─' * 60}")
-    print(f"  📊 Similarity: {result['similarity_pct']}%")
-    print(f"  💬 {result['interpretation']}")
-    print(f"\n  🔗 Shared skills ({len(result['shared_skills'])}): {', '.join(result['shared_skills'])}")
-    print(f"  🅰️  Only in A ({len(result['only_a'])}): {', '.join(result['only_a']) or '—'}")
-    print(f"  🅱️  Only in B ({len(result['only_b'])}): {', '.join(result['only_b']) or '—'}")
+    print(f"  Similarity: {result['similarity_pct']}%")
+    print(f"  {result['interpretation']}")
+    print(f"\n  Shared skills ({len(result['shared_skills'])}): {', '.join(result['shared_skills'])}")
+    print(f"  Only in A ({len(result['only_a'])}): {', '.join(result['only_a']) or '—'}")
+    print(f"  Only in B ({len(result['only_b'])}): {', '.join(result['only_b']) or '—'}")
 
     if result.get("top_differences"):
-        print(f"\n  📈 Top differentiating terms:")
+        print(f"\n  Top differentiating terms:")
         for d in result["top_differences"][:10]:
             arrow = "→A" if d["delta"] > 0 else "→B"
             print(f"     {d['term']:<20} {arrow} (Δ{abs(d['delta']):.3f})")
@@ -129,18 +129,18 @@ def cmd_job_fit(args):
     result = compare_resume_to_job(args.version_key, args.job_description, db_path=DB_PATH)
 
     if result.get("error"):
-        print(f"❌ {result['error']}")
+        print(f"ERROR: {result['error']}")
         return
 
-    print(f"\n🎯 Job Fit Analysis — {args.version_key}")
+    print(f"\nJob Fit Analysis — {args.version_key}")
     print(f"{'─' * 60}")
-    print(f"  📊 TF-IDF Similarity: {result['tfidf_similarity']:.1%}")
-    print(f"  🛠️  Skill Match: {result['skill_match_pct']}%")
-    print(f"  💬 {result['fit']}")
-    print(f"\n  ✅ Matched: {', '.join(result['matched_skills']) or '—'}")
-    print(f"  ❌ Missing: {', '.join(result['missing_skills']) or '—'}")
-    print(f"  ➕ Extra:   {', '.join(result['extra_skills'][:10]) or '—'}")
-    print(f"\n  💡 {result['recommendation']}")
+    print(f"  TF-IDF Similarity: {result['tfidf_similarity']:.1%}")
+    print(f"  Skill Match: {result['skill_match_pct']}%")
+    print(f"  {result['fit']}")
+    print(f"\n  Matched: {', '.join(result['matched_skills']) or '—'}")
+    print(f"  Missing: {', '.join(result['missing_skills']) or '—'}")
+    print(f"  Extra:   {', '.join(result['extra_skills'][:10]) or '—'}")
+    print(f"\n  Recommendation: {result['recommendation']}")
 
 
 def cmd_best_match(args):
@@ -149,10 +149,10 @@ def cmd_best_match(args):
     results = find_best_resume_for_job(args.job_description, db_path=DB_PATH)
 
     if not results:
-        print("📭 No resume versions found. Import some first.")
+        print("No resume versions found. Import some first.")
         return
 
-    print(f"\n🏆 Best Resume Match — top {min(len(results), 10)} of {len(results)}\n")
+    print(f"\nBest Resume Match - top {min(len(results), 10)} of {len(results)}\n")
     print(f"{'#':<4} {'Version':<30} {'Combined':<10} {'Skills':<10} {'TF-IDF':<10} {'Missing'}")
     print("─" * 100)
     for i, r in enumerate(results[:10], 1):
@@ -166,14 +166,14 @@ def cmd_stats(args):
     """Show vault statistics."""
     init_db()
     s = vault_stats(db_path=DB_PATH)
-    print(f"\n📊 Resume Vault Stats")
+    print(f"\nResume Vault Stats")
     print(f"{'─' * 40}")
-    print(f"  📁 Vault path:      {s['vault_path']}")
-    print(f"  📄 PDF files:       {s['pdf_count']}")
-    print(f"  📝 Text extracts:   {s['text_count']}")
-    print(f"  💾 Total size:      {s['total_size_mb']} MB")
-    print(f"  🏢 Companies:       {s['unique_companies']}")
-    print(f"  🗄️  DB versions:     {s['db_versions']}")
+    print(f"  Vault path:     {s['vault_path']}")
+    print(f"  PDF files:      {s['pdf_count']}")
+    print(f"  Text extracts:  {s['text_count']}")
+    print(f"  Total size:     {s['total_size_mb']} MB")
+    print(f"  Companies:      {s['unique_companies']}")
+    print(f"  DB versions:    {s['db_versions']}")
     if s.get("companies"):
         print(f"\n  Companies: {', '.join(s['companies'][:20])}")
         if len(s['companies']) > 20:
@@ -183,7 +183,7 @@ def cmd_stats(args):
 def cmd_parse(args):
     """Parse a filename to show interpretation."""
     result = parse_resume_filename(args.filename)
-    print(f"\n📋 Filename Parser")
+    print(f"\nFilename Parser")
     print(f"{'─' * 40}")
     for k, v in result.items():
         print(f"  {k:<20} {v}")
