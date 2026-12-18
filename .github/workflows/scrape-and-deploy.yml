@@ -6,6 +6,8 @@
 #
 #  Manual run: Go to Actions tab → "Full Sweep & Deploy" → "Run workflow"
 #              Pick "full" (all companies) or "fast" (Tier 1 only, ~30s)
+#              Tick "force_commit" to publish a feed that shrank by more than
+#              25% (see the "Check feed health" step)
 #
 #  Budget: 9 runs/day × ~4 min = ~36 min/day ≈ 1,080 min/month
 #          (well within GitHub free tier of 2,000 min/month)
@@ -36,6 +38,11 @@ on:
         options:
           - full    # All companies (~3 min)
           - fast    # Tier 1 only, 24 companies (~30 sec)
+      force_commit:
+        description: 'Publish the feed even if active jobs or companies fell by more than 25%'
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: write
@@ -85,9 +92,9 @@ jobs:
           MODE="${{ github.event.inputs.mode || 'full' }}"
           echo "Running in mode: $MODE"
           if [ "$MODE" = "fast" ]; then
-            python main.py --fast --delay 0.3
+            python main.py --fast --delay 0.3 --stats-out "$RUNNER_TEMP/scrape-stats.json"
           else
-            python main.py --delay 0.3
+            python main.py --delay 0.3 --stats-out "$RUNNER_TEMP/scrape-stats.json"
           fi
         env:
           DB_PATH: jobscout.db
@@ -95,6 +102,20 @@ jobs:
       - name: "📊 Print stats"
         working-directory: backend
         run: python main.py --stats --db jobscout.db
+
+      # Warn when many companies failed to fetch, and stop before the state is
+      # saved, the feed committed or the site deployed when the feed shrank by
+      # more than 25% against the committed one. A rate-limited or broken scrape
+      # looks like that. A manual run can accept a real drop with force_commit.
+      - name: Check feed health
+        env:
+          NEW_FEED: frontend/public/api-data.json
+          PREV_FEED: ${{ runner.temp }}/prev-api-data.json
+          STATS_FILE: ${{ runner.temp }}/scrape-stats.json
+          FORCE_COMMIT: ${{ github.event.inputs.force_commit }}
+        run: |
+          git show HEAD:frontend/public/api-data.json > "$PREV_FEED" 2>/dev/null || rm -f "$PREV_FEED"
+          .github/scripts/check_feed_health.sh
 
       # Persist state for next run (90-day retention)
       - name: Save state
