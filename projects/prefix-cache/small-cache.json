@@ -1,0 +1,19 @@
+{
+  "requests": 27,
+  "capacity": 64,
+  "coldProjections": 24828,
+  "arrival": {
+    "projections": 24684,
+    "reused": 36,
+    "hits": 9,
+    "exactMatches": 27
+  },
+  "grouped": {
+    "projections": 18668,
+    "reused": 1540,
+    "hits": 25,
+    "exactMatches": 27
+  },
+  "fewerThanArrivalPct": 24.37,
+  "recommendation": "test grouped dispatch"
+}

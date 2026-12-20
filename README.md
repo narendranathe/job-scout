@@ -8,6 +8,14 @@ I built JobScout to bring job listings from six different applicant tracking sys
 
 [Case study](https://narendranathe.github.io/jobscout.html) · [Ingestion loop](backend/core/scrape_orchestrator.py) · [Parser tests](backend/tests/test_utils.py) · [Run locally](#run-it)
 
+## [Can a job search reuse prompt work?](projects/prefix-cache/)
+
+Nine archived listings, 27 requests and two dispatch orders. Grouping similar tasks reduced K/V projections by 44.14% in a small offline attention model. All 27 outputs matched the uncached run.
+
+Run `node projects/prefix-cache/replay.mjs` from the repository root with Node 20+.
+
+[Project and tests](projects/prefix-cache/) · [Example output](projects/prefix-cache/example.json) · [Portfolio case study](https://narendranathe.github.io/case-studies/#kv) · [Interactive demo](https://narendranathe.github.io/lab/#kv) · [Watch MP4](https://narendranathe.github.io/static/demos/kv.mp4)
+
 ## Two ways a feed can mislead you
 
 **A valid number in the wrong field.** One test listing offers a $300,000 to $500,000 equity grant and a $180,000 to $220,000 base salary. The parser looks at the words around each amount and skips the grant. It also handles hourly pay, short forms such as $180K and listings without base pay.

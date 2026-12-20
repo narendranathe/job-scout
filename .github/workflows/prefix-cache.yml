@@ -1,0 +1,30 @@
+name: Prompt cache replay
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'projects/prefix-cache/**'
+      - '.github/workflows/prefix-cache.yml'
+      - 'backend/tests/direct/fixtures/ats/**'
+  pull_request:
+    paths:
+      - 'projects/prefix-cache/**'
+      - '.github/workflows/prefix-cache.yml'
+      - 'backend/tests/direct/fixtures/ats/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: projects/prefix-cache
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test cache.test.mjs
+      - run: node replay.mjs fixtures 64 | diff - small-cache.json
