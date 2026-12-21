@@ -1,0 +1,187 @@
+{
+  "query": {
+    "text": "senior data engineer streaming",
+    "families": ["data_engineering"],
+    "expanded_terms": ["data engineer", "etl", "kafka", "stream processing"]
+  },
+  "profile_used": true,
+  "weights": {
+    "lex": 0.3,
+    "skill_cov": 0.3,
+    "title_fit": 0.15,
+    "sem": 0.1,
+    "domain": 0.05,
+    "freshness": 0.05,
+    "company": 0.05
+  },
+  "results": [
+    {
+      "job": {
+        "id": 1042,
+        "external_id": "gh-7781234",
+        "title": "Senior Data Engineer, Streaming",
+        "company": "Northwind Labs",
+        "location": "Remote, US",
+        "department": "Data Platform",
+        "url": "https://boards.example.test/northwindlabs/jobs/7781234",
+        "ats": "greenhouse",
+        "is_remote": true,
+        "salary_min": 165000,
+        "salary_max": 205000,
+        "first_seen_at": "2026-12-01T08:00:00Z",
+        "last_seen_at": "2026-12-20T08:00:00Z",
+        "ats_published_at": "2026-11-30T17:30:00Z",
+        "closed_at": null,
+        "families": ["data_engineering"],
+        "seniority": 3,
+        "snippet": "Build and run Kafka and Flink pipelines that feed the analytics warehouse.",
+        "duplicates": 0
+      },
+      "score": 0.7825,
+      "components": {
+        "lex": 0.82,
+        "skill_cov": 0.75,
+        "title_fit": 0.9,
+        "sem": 0.64,
+        "domain": 0.6,
+        "freshness": 0.95,
+        "company": 0.7
+      },
+      "matched": [
+        {
+          "skill": "kafka",
+          "strength": 0.9,
+          "evidence": [
+            {"node_id": "a1b2c3d4e5f60718", "label": "Streaming platform at Contoso Retail", "kind": "project"},
+            {"node_id": "0f9e8d7c6b5a4938", "label": "Data Engineer at Contoso Retail", "kind": "role"}
+          ]
+        },
+        {
+          "skill": "python",
+          "strength": 0.8,
+          "evidence": [
+            {"node_id": "1122334455667788", "label": "Data Engineer at Contoso Retail", "kind": "role"}
+          ]
+        }
+      ],
+      "missing": [
+        {"skill": "flink", "weight": 0.6, "kind": "required"},
+        {"skill": "terraform", "weight": 0.2, "kind": "preferred"}
+      ],
+      "title_match": {
+        "job_title": "Senior Data Engineer, Streaming",
+        "nearest_role": "Data Engineer",
+        "level_delta": 1
+      },
+      "reserved_slot": false,
+      "notes": []
+    },
+    {
+      "job": {
+        "id": 2217,
+        "external_id": "lv-5c0d9a",
+        "title": "Analytics Engineer",
+        "company": "Fabrikam Systems",
+        "location": "Austin, TX",
+        "department": null,
+        "url": "https://jobs.example.test/fabrikam/5c0d9a",
+        "ats": "lever",
+        "is_remote": false,
+        "salary_min": null,
+        "salary_max": null,
+        "first_seen_at": "2026-12-10T08:00:00Z",
+        "last_seen_at": "2026-12-20T08:00:00Z",
+        "ats_published_at": null,
+        "closed_at": null,
+        "families": ["data_engineering", "analytics"],
+        "seniority": 2,
+        "snippet": "Own the dbt models behind finance and product reporting.",
+        "duplicates": 1
+      },
+      "score": 0.597778,
+      "components": {
+        "lex": 0.61,
+        "skill_cov": 0.55,
+        "title_fit": 0.7,
+        "sem": null,
+        "domain": 0.4,
+        "freshness": 0.8,
+        "company": 0.5
+      },
+      "matched": [
+        {
+          "skill": "sql",
+          "strength": 0.7,
+          "evidence": [
+            {"node_id": "99aabbccddeeff00", "label": "Reporting warehouse migration", "kind": "achievement"}
+          ]
+        }
+      ],
+      "missing": [
+        {"skill": "dbt", "weight": 0.7, "kind": "required"}
+      ],
+      "title_match": {
+        "job_title": "Analytics Engineer",
+        "nearest_role": "Data Engineer",
+        "level_delta": 0
+      },
+      "reserved_slot": true,
+      "notes": ["Kept in results by the reserved discovery slot."]
+    }
+  ],
+  "companies": [
+    {
+      "company": "Northwind Labs",
+      "hot_score": 0.82,
+      "components": {
+        "open_match": 3,
+        "net_new_30d": 4,
+        "closures_30d": 1,
+        "history_days": 45,
+        "momentum_pct": 0.33,
+        "multiplier": 1.2
+      },
+      "meta": {
+        "categories": ["data", "infrastructure"],
+        "stage": "series_b",
+        "stage_as_of": "2026-06",
+        "source_url": "https://news.example.test/northwind-labs-series-b",
+        "last_funding_date": "2026-05-14",
+        "stale": false
+      },
+      "pinned": true
+    },
+    {
+      "company": "Fabrikam Systems",
+      "hot_score": 0.41,
+      "components": {
+        "open_match": 1,
+        "net_new_30d": 1,
+        "closures_30d": 0,
+        "history_days": 12,
+        "momentum_pct": 0.0,
+        "multiplier": 1.0
+      },
+      "meta": null,
+      "pinned": false
+    }
+  ],
+  "watchlist": [
+    {
+      "company": "Tailspin Robotics",
+      "reason": "curated",
+      "last_match_seen_at": null,
+      "tracked": false,
+      "meta": null
+    }
+  ],
+  "corpus": {
+    "source": "sample",
+    "generated_at": "2026-12-20T09:00:00Z",
+    "postings_active": 1840,
+    "companies": 212,
+    "sample": true
+  },
+  "total_candidates": 37,
+  "notes": ["Showing sample data."]
+}
