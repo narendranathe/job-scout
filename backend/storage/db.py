@@ -9,10 +9,12 @@ import logging
 import os
 from collections.abc import Iterable
 from datetime import datetime, timezone
+from typing import Literal
 
 log = logging.getLogger(__name__)
 
-DB_PATH = os.environ.get("DB_PATH", os.path.join(os.path.dirname(__file__), "..", "jobscout.db"))
+_DEFAULT_DB_PATH = os.path.join(os.path.dirname(__file__), "..", "jobscout.db")
+DB_PATH = os.environ.get("DB_PATH", _DEFAULT_DB_PATH)
 
 
 def compute_content_hash(title, company, salary_max, description):
@@ -23,188 +25,135 @@ def compute_content_hash(title, company, salary_max, description):
     return hashlib.sha256(payload.encode('utf-8')).hexdigest()
 
 
-def get_conn(db_path: str = DB_PATH) -> sqlite3.Connection:
+def get_conn(db_path: str | None = None) -> sqlite3.Connection:
+    """Open a connection. ``None`` follows $DB_PATH at call time, else the default file."""
+    if db_path is None:
+        db_path = os.environ.get("DB_PATH") or _DEFAULT_DB_PATH
     conn = sqlite3.connect(db_path)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA journal_mode=WAL")
     conn.execute("PRAGMA foreign_keys=ON")
+    conn.execute("PRAGMA busy_timeout=5000")
+    conn.execute("PRAGMA synchronous=NORMAL")
     return conn
 
 
-def init_db(db_path: str = DB_PATH):
-    """Create all tables if they don't exist."""
-    conn = get_conn(db_path)
-    conn.executescript("""
-        CREATE TABLE IF NOT EXISTS jobs (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            external_id TEXT UNIQUE NOT NULL,
-            title TEXT NOT NULL,
-            company TEXT NOT NULL,
-            location TEXT DEFAULT '',
-            department TEXT DEFAULT '',
-            description TEXT DEFAULT '',
-            url TEXT DEFAULT '',
-            ats TEXT DEFAULT '',
-            is_remote INTEGER DEFAULT 0,
-            posted_at TEXT DEFAULT '',
-            salary_min INTEGER DEFAULT 0,
-            salary_max INTEGER DEFAULT 0,
-            relevance_score REAL DEFAULT 0.0,
-            matched_skills TEXT DEFAULT '',
-            sponsorship INTEGER DEFAULT 0,
-            first_seen_at TEXT NOT NULL,
-            last_seen_at TEXT NOT NULL,
-            is_active INTEGER DEFAULT 1,
-            tier TEXT DEFAULT 'tier1'
-        );
+def init_db(db_path: str | None = None) -> int:
+    """Create or upgrade the schema. Returns the schema version."""
+    from storage.migrations import migrate
 
-        CREATE INDEX IF NOT EXISTS idx_jobs_score   ON jobs(relevance_score DESC);
-        CREATE INDEX IF NOT EXISTS idx_jobs_company ON jobs(company);
-        CREATE INDEX IF NOT EXISTS idx_jobs_active  ON jobs(is_active);
-
-        CREATE TABLE IF NOT EXISTS scrape_runs (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            started_at TEXT NOT NULL,
-            finished_at TEXT,
-            companies_scraped INTEGER DEFAULT 0,
-            jobs_found INTEGER DEFAULT 0,
-            new_jobs INTEGER DEFAULT 0,
-            updated_jobs INTEGER DEFAULT 0,
-            errors INTEGER DEFAULT 0,
-            status TEXT DEFAULT 'running'
-        );
-
-        -- Application tracker: remembers every job you've interacted with
-        CREATE TABLE IF NOT EXISTS applications (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            external_id TEXT NOT NULL,          -- links to jobs.external_id
-            title TEXT NOT NULL,
-            company TEXT NOT NULL,
-            url TEXT DEFAULT '',
-            status TEXT DEFAULT 'saved',        -- saved | applied | interview | offer | rejected
-            relevance_score REAL DEFAULT 0.0,
-            salary_min INTEGER DEFAULT 0,
-            salary_max INTEGER DEFAULT 0,
-            location TEXT DEFAULT '',
-            notes TEXT DEFAULT '',
-            resume_version TEXT DEFAULT '',     -- which resume you used (e.g. "data-eng-v2")
-            saved_at TEXT NOT NULL,
-            applied_at TEXT,
-            updated_at TEXT NOT NULL
-        );
-
-        CREATE UNIQUE INDEX IF NOT EXISTS idx_applications_extid ON applications(external_id);
-        CREATE INDEX IF NOT EXISTS idx_applications_status ON applications(status);
-        CREATE INDEX IF NOT EXISTS idx_applications_company ON applications(company);
-
-        -- Resume versions: stores each resume variant + extracted skills
-        CREATE TABLE IF NOT EXISTS resume_versions (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            version_key TEXT UNIQUE NOT NULL,       -- "_DE", "_GS", "standard"
-            display_name TEXT NOT NULL,             -- "Data Engineering", "Goldman Sachs"
-            resume_text TEXT DEFAULT '',            -- full plain text of the resume
-            extracted_skills TEXT DEFAULT '[]',     -- JSON: skills auto-extracted from text
-            target_roles TEXT DEFAULT '[]',         -- JSON: ["data engineer","senior data engineer"]
-            target_companies TEXT DEFAULT '[]',     -- JSON: companies this version was sent to
-            notes TEXT DEFAULT '',
-            created_at TEXT NOT NULL DEFAULT (datetime('now')),
-            updated_at TEXT NOT NULL DEFAULT (datetime('now'))
-        );
-        CREATE INDEX IF NOT EXISTS idx_resume_versions_key ON resume_versions(version_key);
-    """)
-    conn.commit()
-    # One-time migration: add tier if existing DB lacks it
-    try:
-        conn.execute("ALTER TABLE jobs ADD COLUMN tier TEXT DEFAULT 'tier1'")
-        conn.commit()
-    except Exception:
-        pass  # Column already exists — safe to ignore
-    # content_hash columns enable applied-job dedup that survives external_id churn.
-    for ddl in (
-        "ALTER TABLE jobs ADD COLUMN content_hash TEXT",
-        "ALTER TABLE applications ADD COLUMN content_hash TEXT",
-        # cycles_missing: counts consecutive scrape cycles where a job's external_id
-        # was NOT seen. Used to distinguish "scraper hiccup" from "really removed".
-        "ALTER TABLE jobs ADD COLUMN cycles_missing INTEGER DEFAULT 0",
-    ):
-        try:
-            conn.execute(ddl)
-            conn.commit()
-        except Exception:
-            pass  # Column already exists — safe to ignore
-    try:
-        conn.execute("CREATE INDEX IF NOT EXISTS idx_app_content_hash ON applications(content_hash)")
-        conn.execute("CREATE INDEX IF NOT EXISTS idx_jobs_content_hash ON jobs(content_hash)")
-        conn.commit()
-    except Exception:
-        pass
-    conn.close()
-    log.info("Database initialized at %s", db_path)
+    if db_path is None:
+        db_path = os.environ.get("DB_PATH") or _DEFAULT_DB_PATH
+    version = migrate(db_path)
+    log.info("Database initialized at %s (schema version %d)", db_path, version)
+    return version
 
 
-def upsert_job(conn: sqlite3.Connection, job: dict) -> str:
+def meta_get(conn: sqlite3.Connection, key: str, default: str | None = None) -> str | None:
+    row = conn.execute("SELECT value FROM meta WHERE key = ?", (key,)).fetchone()
+    return default if row is None else row[0]
+
+
+def meta_set(conn: sqlite3.Connection, key: str, value: str) -> None:
+    """Write a meta value. The caller owns the commit."""
+    conn.execute(
+        "INSERT INTO meta (key, value) VALUES (?, ?) "
+        "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+        (key, value),
+    )
+
+
+# Fields whose change counts as a new version of the posting.
+_CONTENT_FIELDS = (
+    "title", "location", "department", "description_hash", "url", "is_remote",
+    "salary_min", "salary_max", "ats_published_at", "tier", "sponsorship",
+)
+
+
+def _matched_skills_value(value):
+    if value is None or isinstance(value, str):
+        return value
+    return json.dumps(value)
+
+
+def upsert_job(conn: sqlite3.Connection, job: dict) -> Literal["new", "updated", "unchanged"]:
     """
-    Insert or update a job. Returns 'new', 'updated', or 'unchanged'.
-    Deduplicates by external_id.
+    Insert or update a job, keyed by external_id. Returns 'new', 'updated' or
+    'unchanged'. Only a change in a content field rewrites the row (and so the
+    search index); every sighting refreshes last_seen_at and reopens the job.
+    Does not commit.
     """
+    for key in ("external_id", "title", "company"):
+        if not job.get(key):
+            raise ValueError(f"upsert_job needs a non-empty {key}")
+
     now = datetime.now(timezone.utc).isoformat()
+    description = job.get("description") or ""
+    description_hash = hashlib.sha256(description.encode("utf-8")).hexdigest()
     content_hash = compute_content_hash(
         job.get("title"), job.get("company"),
         job.get("salary_max", 0), job.get("description"),
     )
+    has_score = job.get("relevance_score") is not None
+    score = job.get("relevance_score") if has_score else None
+    skills = _matched_skills_value(job.get("matched_skills"))
 
     existing = conn.execute(
-        "SELECT id, relevance_score, last_seen_at FROM jobs WHERE external_id = ?",
-        (job["external_id"],)
+        "SELECT 1 FROM jobs WHERE external_id = ?", (job["external_id"],)
     ).fetchone()
 
+    changed = " OR ".join(f"jobs.{f} IS NOT excluded.{f}" for f in _CONTENT_FIELDS)
+    # A content change drops the cached score and derived data unless the
+    # caller supplies a fresh score.
+    score_set = (
+        "relevance_score = excluded.relevance_score, matched_skills = excluded.matched_skills"
+        if has_score else
+        "relevance_score = NULL, matched_skills = excluded.matched_skills"
+    )
+    cur = conn.execute(f"""
+        INSERT INTO jobs (
+            external_id, title, company, location, department,
+            description, url, ats, is_remote, posted_at,
+            salary_min, salary_max, relevance_score, matched_skills,
+            sponsorship, first_seen_at, last_seen_at, is_active, tier,
+            content_hash, description_hash, ats_published_at, norm_title
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?)
+        ON CONFLICT(external_id) DO UPDATE SET
+            title = excluded.title, location = excluded.location,
+            department = excluded.department, description = excluded.description,
+            url = excluded.url, ats = excluded.ats, is_remote = excluded.is_remote,
+            posted_at = excluded.posted_at, salary_min = excluded.salary_min,
+            salary_max = excluded.salary_max, sponsorship = excluded.sponsorship,
+            tier = excluded.tier, content_hash = excluded.content_hash,
+            description_hash = excluded.description_hash,
+            ats_published_at = excluded.ats_published_at,
+            norm_title = excluded.norm_title,
+            {score_set},
+            derived_version = NULL
+        WHERE {changed}
+    """, (
+        job["external_id"], job["title"], job["company"],
+        job.get("location", ""), job.get("department", ""),
+        description, job.get("url", ""),
+        job.get("ats", ""), int(job.get("is_remote", False)),
+        job.get("posted_at", ""),
+        job.get("salary_min", 0), job.get("salary_max", 0),
+        score, skills,
+        int(job.get("sponsorship", False)),
+        now, now,
+        job.get("tier", "tier1"),
+        content_hash, description_hash,
+        job.get("ats_published_at"), job.get("norm_title") or "",
+    ))
+    # Updating only these columns leaves the full-text trigger quiet.
+    conn.execute(
+        "UPDATE jobs SET last_seen_at = ?, cycles_missing = 0, is_active = 1, closed_at = NULL "
+        "WHERE external_id = ?",
+        (now, job["external_id"]),
+    )
     if existing is None:
-        conn.execute("""
-            INSERT INTO jobs (
-                external_id, title, company, location, department,
-                description, url, ats, is_remote, posted_at,
-                salary_min, salary_max, relevance_score, matched_skills,
-                sponsorship, first_seen_at, last_seen_at, is_active, tier,
-                content_hash
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
-        """, (
-            job["external_id"], job["title"], job["company"],
-            job.get("location", ""), job.get("department", ""),
-            job.get("description", ""), job.get("url", ""),
-            job.get("ats", ""), int(job.get("is_remote", False)),
-            job.get("posted_at", ""),
-            job.get("salary_min", 0), job.get("salary_max", 0),
-            job.get("relevance_score", 0.0),
-            json.dumps(job.get("matched_skills", [])),
-            int(job.get("sponsorship", False)),
-            now, now,
-            job.get("tier", "tier1"),
-            content_hash,
-        ))
         return "new"
-    else:
-        # Update last_seen and any changed fields. Reset cycles_missing on every
-        # sighting — a job that reappears after vanishing is treated as live again.
-        conn.execute("""
-            UPDATE jobs SET
-                title = ?, location = ?, department = ?,
-                description = ?, url = ?, is_remote = ?,
-                salary_min = ?, salary_max = ?,
-                relevance_score = ?, matched_skills = ?,
-                sponsorship = ?, last_seen_at = ?, is_active = 1,
-                tier = ?, content_hash = ?, cycles_missing = 0
-            WHERE external_id = ?
-        """, (
-            job["title"], job.get("location", ""), job.get("department", ""),
-            job.get("description", ""), job.get("url", ""),
-            int(job.get("is_remote", False)),
-            job.get("salary_min", 0), job.get("salary_max", 0),
-            job.get("relevance_score", 0.0),
-            json.dumps(job.get("matched_skills", [])),
-            int(job.get("sponsorship", False)),
-            now, job.get("tier", "tier1"), content_hash, job["external_id"],
-        ))
-        return "updated"
+    return "updated" if cur.rowcount == 1 else "unchanged"
 
 
 def mark_stale_jobs(conn: sqlite3.Connection, hours: int = 72,
