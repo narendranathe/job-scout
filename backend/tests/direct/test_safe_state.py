@@ -255,6 +255,7 @@ def run_cli(args, env_extra, tmp_path):
     env.update(env_extra)
     env["PYTHONPATH"] = str(BACKEND)
     env["DIRECT_DB_PATH"] = str(tmp_path / "unused.db")
+    env.setdefault("DIRECT_LOCAL_CANDIDATE_PATH", str(tmp_path / "no-local-candidate.json"))
     return subprocess.run([sys.executable, "-m", "direct.safe.state_cli", *args], cwd=BACKEND, env=env,
                           capture_output=True, text=True)
 
