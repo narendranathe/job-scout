@@ -327,7 +327,8 @@ def test_doctor_is_offline_and_never_creates_the_database(cli_env, monkeypatch, 
 
 def test_the_process_exit_code_is_the_doctor_result(layout, tmp_path):
     env = {k: v for k, v in os.environ.items() if not k.startswith("DIRECT_")}
-    env.update({"PYTHONPATH": str(BACKEND), "DIRECT_DB_PATH": str(tmp_path / "none.db"), "DIRECT_CANDIDATE_JSON_B64": "!!!"})
+    env.update({"PYTHONPATH": str(BACKEND), "DIRECT_DB_PATH": str(tmp_path / "none.db"), "DIRECT_CANDIDATE_JSON_B64": "!!!",
+                "DIRECT_LOCAL_CANDIDATE_PATH": str(tmp_path / "no-local-candidate.json")})
     res = subprocess.run([sys.executable, "-m", "direct", "doctor", "--ci", "--only", "profile"], cwd=BACKEND, env=env,
                          capture_output=True, text=True, timeout=60)
     assert res.returncode == 1 and res.stdout.startswith("::error")
