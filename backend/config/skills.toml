@@ -88,7 +88,7 @@ id = "dotnet"
 label = ".NET"
 aliases = ["dotnet", "asp.net", ".net core", "dot net", "asp.net core"]
 case_sensitive = false
-require_context = ["c#", "asp.net", "visual studio", "entity framework", "framework", "core", "microsoft", "azure", "wpf", "blazor", "nuget", "f#"]
+require_context = []
 
 [[skill]]
 id = "r"
@@ -130,7 +130,7 @@ id = "rails"
 label = "Rails"
 aliases = ["rails 6", "rails 7"]
 case_sensitive = true
-require_context = ["ruby", "rspec", "activerecord", "gem", "gems"]
+require_context = []
 
 [[skill]]
 id = "php"
@@ -270,14 +270,14 @@ id = "angular"
 label = "Angular"
 aliases = ["angularjs", "angular.js"]
 case_sensitive = true
-require_context = ["typescript", "javascript", "frontend", "front-end", "rxjs", "web", "ui", "framework"]
+require_context = []
 
 [[skill]]
 id = "vue"
 label = "Vue"
 aliases = ["vue.js", "vuejs", "vue js"]
 case_sensitive = true
-require_context = ["javascript", "frontend", "front-end", "nuxt", "web", "ui", "framework"]
+require_context = []
 
 [[skill]]
 id = "svelte"
@@ -417,7 +417,7 @@ id = "vite"
 label = "Vite"
 aliases = []
 case_sensitive = true
-require_context = ["javascript", "frontend", "vue", "react", "bundler", "build", "web"]
+require_context = []
 
 [[skill]]
 id = "redux"
@@ -431,21 +431,21 @@ id = "jest"
 label = "Jest"
 aliases = []
 case_sensitive = true
-require_context = ["javascript", "testing", "react", "unit", "typescript", "node.js"]
+require_context = []
 
 [[skill]]
 id = "cypress"
 label = "Cypress"
 aliases = []
 case_sensitive = true
-require_context = ["testing", "end-to-end", "e2e", "javascript", "frontend", "automation"]
+require_context = []
 
 [[skill]]
 id = "playwright"
 label = "Playwright"
 aliases = []
 case_sensitive = false
-require_context = ["testing", "end-to-end", "e2e", "browser", "automation", "javascript", "python"]
+require_context = []
 
 [[skill]]
 id = "selenium"
@@ -592,7 +592,7 @@ id = "polars"
 label = "Polars"
 aliases = []
 case_sensitive = true
-require_context = ["python", "dataframe", "dataframes", "rust", "pandas", "data"]
+require_context = []
 
 [[skill]]
 id = "dask"
@@ -739,7 +739,7 @@ id = "luigi"
 label = "Luigi"
 aliases = []
 case_sensitive = true
-require_context = ["python", "pipeline", "workflow", "spotify", "airflow"]
+require_context = []
 
 [[skill]]
 id = "nifi"
@@ -1005,7 +1005,7 @@ id = "helm"
 label = "Helm"
 aliases = ["helm charts"]
 case_sensitive = true
-require_context = ["kubernetes", "k8s", "charts", "deployment", "yaml"]
+require_context = []
 
 [[skill]]
 id = "terraform"
@@ -1061,7 +1061,7 @@ id = "argo cd"
 label = "Argo CD"
 aliases = ["argocd", "gitops"]
 case_sensitive = false
-require_context = ["argo cd", "kubernetes", "gitops", "deployment"]
+require_context = []
 
 [[skill]]
 id = "ci/cd"
@@ -1096,7 +1096,7 @@ id = "prometheus"
 label = "Prometheus"
 aliases = []
 case_sensitive = true
-require_context = ["grafana", "monitoring", "metrics", "kubernetes", "observability", "alerting", "promql"]
+require_context = []
 
 [[skill]]
 id = "grafana"
@@ -1187,7 +1187,7 @@ id = "celery"
 label = "Celery"
 aliases = []
 case_sensitive = true
-require_context = ["python", "django", "queue", "tasks", "redis", "rabbitmq", "workers"]
+require_context = []
 
 [[skill]]
 id = "zookeeper"
@@ -1213,9 +1213,9 @@ require_context = []
 [[skill]]
 id = "pytorch"
 label = "PyTorch"
-aliases = ["torch"]
+aliases = []
 case_sensitive = false
-require_context = ["deep learning", "neural", "model", "models", "tensorflow", "training", "cuda", "ml", "machine learning", "python", "gpu"]
+require_context = []
 
 [[skill]]
 id = "tensorflow"
@@ -1236,7 +1236,7 @@ id = "jax"
 label = "JAX"
 aliases = ["flax"]
 case_sensitive = true
-require_context = ["python", "tpu", "deep learning", "pytorch", "tensorflow", "xla", "gpu", "machine learning"]
+require_context = []
 
 [[skill]]
 id = "scikit-learn"
@@ -1635,7 +1635,7 @@ id = "excel"
 label = "Excel"
 aliases = ["microsoft excel", "ms excel", "advanced excel", "pivot tables", "vlookup"]
 case_sensitive = true
-require_context = ["spreadsheet", "spreadsheets", "pivot", "vlookup", "formulas", "word", "powerpoint", "microsoft", "office", "financial", "modeling", "modelling", "reporting", "data", "analysis", "sql", "tableau", "macros"]
+require_context = []
 
 [[skill]]
 id = "google sheets"

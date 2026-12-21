@@ -41,7 +41,7 @@ class SkillIndex:
     lookup: dict[str, tuple[str, bool]]
     # skill id -> normalised context phrases
     context: dict[str, tuple[str, ...]]
-    # single words (after stripping) that are keys, used to decide when to split a/b or a-b
+    # words that appear in any key, used to decide when to split a/b or a-b
     words: frozenset[str]
 
 
@@ -93,7 +93,9 @@ def _build(data: dict) -> SkillIndex:
             lookup[key] = (sid, is_bare or (have is not None and have[1]))
         if ctx:
             context[sid] = tuple(k for k in (_key(c) for c in ctx) if k)
-    words = frozenset(k for k in lookup if " " not in k)
+    # every word of every key: a token such as "a/b" or "month-end" stays whole when it is
+    # part of a longer name ("a/b testing") and is split only when it is not
+    words = frozenset(w for k in lookup for w in k.split())
     return SkillIndex(skills=skills, lookup=lookup, context=context, words=words)
 
 
@@ -114,9 +116,9 @@ def load_skills(path: str | None = None) -> SkillIndex:
 
 _HEADER_WORDS = frozenset(
     "minimum basic required preferred additional desired key core technical the what you will you'll need have must "
-    "nice to bonus points plus pluses requirements requirement qualifications skills experience and a".split()
+    "nice to haves bonus points plus pluses requirements requirement qualifications skills experience and a".split()
 )
-_PREFERRED = frozenset({"preferred", "bonus", "plus", "pluses", "nice", "desired"})
+_PREFERRED = frozenset({"preferred", "bonus", "plus", "pluses", "nice", "haves", "desired"})
 _REQUIRED = frozenset({"requirements", "requirement", "required", "qualifications", "need", "must", "have", "minimum", "basic"})
 _OTHER_HEADERS = frozenset({
     "responsibilities", "what you'll do", "what you will do", "about the role", "about us", "about the team", "the role",
@@ -126,7 +128,7 @@ _OTHER_HEADERS = frozenset({
 
 def _kind_of_header(text: str) -> str | None:
     """Return 'required' or 'preferred' when ``text`` is only header words, else None."""
-    words = text.replace("&", " and ").split()
+    words = text.replace("&", " and ").replace("-", " ").split()
     if not words or len(words) > 8:
         return None
     words = [w.strip(",.;") for w in words]

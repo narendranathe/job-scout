@@ -186,3 +186,20 @@ def test_extraction_is_dictionary_lookup(tmp_path, monkeypatch):
     assert "sql" in dict(small)
     monkeypatch.undo()
     assert extract_skills("synth tool 007 and Python", index=big_index)[0] == ("synthetic007", "other")
+
+
+def test_hyphen_and_slash_names_match():
+    assert "a/b testing" in dict(extract_skills("Experience running A/B testing"))
+    assert "financial reporting" in dict(extract_skills("month-end close process"))
+
+
+def test_unambiguous_names_need_no_context():
+    for text, sid in [("Experience with PyTorch", "pytorch"), ("Proficient in Excel", "excel"), ("Strong .NET experience", "dotnet")]:
+        assert sid in dict(extract_skills(text)), text
+
+
+def test_nice_to_have_with_hyphens_is_preferred():
+    kinds = dict(extract_skills("What you'll need\nPython\n\nNice-to-have\nKafka"))
+    assert kinds["python"] == "required"
+    assert kinds["kafka"] == "preferred"
+    assert dict(extract_skills("Nice-to-haves:\n- Kafka"))["kafka"] == "preferred"
