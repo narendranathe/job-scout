@@ -1,0 +1,112 @@
+name: Role Radar cloud index
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '48 1,8,14,20 * * *'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/role-radar.yml'
+      - 'projects/role-radar/*.py'
+      - 'projects/role-radar/requirements.txt'
+      - 'projects/role-radar/window.json'
+      - 'projects/role-radar/tests/*.py'
+permissions:
+  contents: read
+concurrency:
+  group: role-radar-index
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    if: github.ref == 'refs/heads/main'
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+      OPENBLAS_NUM_THREADS: '1'
+      TOKENIZERS_PARALLELISM: 'false'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: narendranathe/portfolio-risk-analytics
+          ref: fe06055d31656f7cbf4c16d73b40c2f5b5e741fd
+          path: projects/role-radar/deps/watch
+          sparse-checkout: projects/feed-watch
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: narendranathe/fraud-detection-ml-platform
+          ref: f341d432c25c6a279594342d34903e7c4ccd6e6f
+          path: projects/role-radar/deps/audit
+          sparse-checkout: projects/score-reconciliation
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install the CPU runtime
+        working-directory: projects/role-radar
+        run: python -m pip install -q -r requirements.txt
+      - name: Run the regression suite
+        working-directory: projects/role-radar
+        run: |
+          python -m unittest discover -s tests -v
+          node --test ../prefix-cache/cache.test.mjs
+          (cd deps/audit/projects/score-reconciliation && rustc --edition=2021 --test policy.rs -o "$RUNNER_TEMP/policy-test" && "$RUNNER_TEMP/policy-test")
+      - name: Restore the previous public index
+        working-directory: projects/role-radar
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth 1 origin '+refs/heads/radar-data*:refs/remotes/origin/radar-data*'
+          if git show-ref --quiet --verify refs/remotes/origin/radar-data; then
+            mkdir -p previous
+            git show origin/radar-data:latest.json > previous/latest.json
+            git show origin/radar-data:cache.json > previous/cache.json
+          fi
+      - name: Encode, evaluate, check source freshness and reconcile every score
+        working-directory: projects/role-radar
+        run: python -u pipeline.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: approved-index
+          path: projects/role-radar/out/*.json
+          retention-days: 3
+          if-no-files-found: error
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: publication
+      - uses: actions/download-artifact@v4
+        with:
+          name: approved-index
+          path: reviewed
+      - name: Publish only the checked data branch
+        working-directory: publication
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth 1 origin '+refs/heads/radar-data*:refs/remotes/origin/radar-data*'
+          if git show-ref --quiet --verify refs/remotes/origin/radar-data; then
+            git switch -c radar-data origin/radar-data
+          else
+            git switch --orphan radar-data
+          fi
+          for file in latest.json cache.json evidence.json; do
+            cp "../reviewed/$file" "$file"
+            git add -- "$file"
+          done
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Publish checked index from $GITHUB_SHA"
+          git push origin HEAD:refs/heads/radar-data
+
