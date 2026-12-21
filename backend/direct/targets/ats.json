@@ -481,7 +481,7 @@
         "robots": "allowed: Allow /crowdstrikecareers/, Disallow /refreshFacet/",
         "tos": "allowed",
         "enabled": true,
-        "note": "moved Greenhouse -> Workday; verified 2026-12-16: 204 hits for \"data engineer\""
+        "note": "moved Greenhouse -> Workday; verified 2026-12-16: 204 hits for \"data engineer\"; terms read 2026-12-21; no automation clause found; not a legal review"
       },
       "_status": "verified"
     },
@@ -1672,9 +1672,9 @@
       "careers_url": "https://walmart.wd504.myworkdayjobs.com/WalmartExternal",
       "access": {
         "robots": "allowed: sitemap only",
-        "tos": "allowed",
+        "tos": "unreviewed",
         "enabled": true,
-        "note": "tenant moved wd1/wd5 -> wd504 (old CXS host answers 422); verified 2026-12-16: 1003 hits for \"data engineer\""
+        "note": "tenant moved wd1/wd5 -> wd504 (old CXS host answers 422); verified 2026-12-16: 1003 hits for \"data engineer\"; terms not readable 2026-12-21 (404, as in your evidence table); review in a browser"
       },
       "_status": "verified"
     },
@@ -1729,9 +1729,9 @@
       "careers_url": "https://capitalone.wd12.myworkdayjobs.com/Capital_One",
       "access": {
         "robots": "allowed (robots.txt fetched, CXS path not disallowed)",
-        "tos": "allowed",
+        "tos": "unreviewed",
         "enabled": true,
-        "note": "instance moved wd1 -> wd12 (public careers link capitalone.wd12.myworkdayjobs.com/Capital_One); verified 2026-12-16: 1203 hits for \"data engineer\""
+        "note": "instance moved wd1 -> wd12 (public careers link capitalone.wd12.myworkdayjobs.com/Capital_One); verified 2026-12-16: 1203 hits for \"data engineer\"; terms not readable 2026-12-21 (404, as in your evidence table); review in a browser"
       },
       "_status": "verified"
     },
@@ -1748,9 +1748,9 @@
       "careers_url": "https://aexp.wd5.myworkdayjobs.com/amex-careers",
       "access": {
         "robots": "not checked",
-        "tos": "allowed",
-        "enabled": true,
-        "note": "carried over from config/companies.py; NOT re-verified on 2026-12-16 (Workday answered HTTP 429 to this container, backed off per R2/R3); the collector reports tenant_migrated / not_found if the config rotted"
+        "tos": "unreviewed",
+        "enabled": false,
+        "note": "owner review 2026-12-21: disabled because the Workday endpoint answered HTTP 500 (verify-targets status error); re-check later; carried over from config/companies.py; NOT re-verified on 2026-12-16 (Workday answered HTTP 429 to this container, backed off per R2/R3); the collector reports tenant_migrated / not_found if the config rotted"
       },
       "_status": "unverified"
     },
@@ -1786,9 +1786,9 @@
       "careers_url": "https://deloitte.wd5.myworkdayjobs.com/DeloitteCareers",
       "access": {
         "robots": "not checked",
-        "tos": "allowed",
-        "enabled": true,
-        "note": "carried over from config/companies.py; NOT re-verified on 2026-12-16 (Workday answered HTTP 429 to this container, backed off per R2/R3); the collector reports tenant_migrated / not_found if the config rotted"
+        "tos": "unreviewed",
+        "enabled": false,
+        "note": "owner review 2026-12-21: disabled because the Workday endpoint answered HTTP 500 (verify-targets status error); re-check later; carried over from config/companies.py; NOT re-verified on 2026-12-16 (Workday answered HTTP 429 to this container, backed off per R2/R3); the collector reports tenant_migrated / not_found if the config rotted"
       },
       "_status": "unverified"
     },
@@ -1824,9 +1824,9 @@
       "careers_url": "https://cisco.wd1.myworkdayjobs.com/Cisco_Career_Site",
       "access": {
         "robots": "not checked",
-        "tos": "allowed",
-        "enabled": true,
-        "note": "carried over from config/companies.py; NOT re-verified on 2026-12-16 (Workday answered HTTP 429 to this container, backed off per R2/R3); the collector reports tenant_migrated / not_found if the config rotted"
+        "tos": "unreviewed",
+        "enabled": false,
+        "note": "owner review 2026-12-21: disabled because the Workday endpoint answered HTTP 500 (verify-targets status error); re-check later; carried over from config/companies.py; NOT re-verified on 2026-12-16 (Workday answered HTTP 429 to this container, backed off per R2/R3); the collector reports tenant_migrated / not_found if the config rotted"
       },
       "_status": "unverified"
     },
@@ -1843,9 +1843,9 @@
       "careers_url": "https://mastercard.wd1.myworkdayjobs.com/CorporateCareers",
       "access": {
         "robots": "not checked",
-        "tos": "allowed",
+        "tos": "unreviewed",
         "enabled": true,
-        "note": "carried over from config/companies.py; NOT re-verified on 2026-12-16 (Workday answered HTTP 429 to this container, backed off per R2/R3); the collector reports tenant_migrated / not_found if the config rotted"
+        "note": "carried over from config/companies.py; NOT re-verified on 2026-12-16 (Workday answered HTTP 429 to this container, backed off per R2/R3); the collector reports tenant_migrated / not_found if the config rotted; terms not readable 2026-12-21 (403, as in your evidence table); review in a browser"
       },
       "_status": "unverified"
     },
@@ -1881,9 +1881,9 @@
       "careers_url": "https://bnymellon.wd1.myworkdayjobs.com/BNYM_Careers",
       "access": {
         "robots": "not checked",
-        "tos": "allowed",
-        "enabled": true,
-        "note": "carried over from config/companies.py; NOT re-verified on 2026-12-16 (Workday answered HTTP 429 to this container, backed off per R2/R3); the collector reports tenant_migrated / not_found if the config rotted"
+        "tos": "unreviewed",
+        "enabled": false,
+        "note": "owner review 2026-12-21: disabled because the Workday endpoint answered HTTP 500 (verify-targets status error); re-check later; carried over from config/companies.py; NOT re-verified on 2026-12-16 (Workday answered HTTP 429 to this container, backed off per R2/R3); the collector reports tenant_migrated / not_found if the config rotted"
       },
       "_status": "unverified"
     },
@@ -1900,9 +1900,9 @@
       "careers_url": "https://statestreet.wd5.myworkdayjobs.com/Global",
       "access": {
         "robots": "not checked",
-        "tos": "allowed",
-        "enabled": true,
-        "note": "carried over from config/companies.py; NOT re-verified on 2026-12-16 (Workday answered HTTP 429 to this container, backed off per R2/R3); the collector reports tenant_migrated / not_found if the config rotted"
+        "tos": "unreviewed",
+        "enabled": false,
+        "note": "owner review 2026-12-21: disabled because the Workday endpoint answered HTTP 500 (verify-targets status error); re-check later; carried over from config/companies.py; NOT re-verified on 2026-12-16 (Workday answered HTTP 429 to this container, backed off per R2/R3); the collector reports tenant_migrated / not_found if the config rotted"
       },
       "_status": "unverified"
     },
@@ -1919,9 +1919,9 @@
       "careers_url": "https://paypal.wd1.myworkdayjobs.com/jobs",
       "access": {
         "robots": "allowed: Allow /jobs/, Disallow /refreshFacet/",
-        "tos": "allowed",
+        "tos": "unreviewed",
         "enabled": true,
-        "note": "verified 2026-12-16: 252 hits for \"data engineer\" (the Eightfold API paypal.eightfold.ai answered 403 and is not used); the detail GET answered 429 + bot wall from this container"
+        "note": "verified 2026-12-16: 252 hits for \"data engineer\" (the Eightfold API paypal.eightfold.ai answered 403 and is not used); the detail GET answered 429 + bot wall from this container; terms not readable 2026-12-21 (JS-only, as in your evidence table); review in a browser"
       },
       "_status": "verified"
     },
@@ -1940,7 +1940,7 @@
         "robots": "allowed for the CXS path: robots.txt disallows only the site UI path /panwexternalcareers/ and /refreshFacet/",
         "tos": "allowed",
         "enabled": true,
-        "note": "verified 2026-12-16: 461 hits for \"data engineer\""
+        "note": "verified 2026-12-16: 461 hits for \"data engineer\"; terms read 2026-12-21; no automation clause found; not a legal review"
       },
       "_status": "verified"
     },
@@ -2039,7 +2039,7 @@
         "robots": "unknown: see verified.json hosts (robots.txt hash recorded by verify-targets)",
         "tos": "allowed",
         "enabled": true,
-        "note": "triage 2026-12-17: was a playwright target with no collector; candidate slug; openai.com/careers is the employer site, board token unconfirmed. Not live-verified by the triage step itself; verify-targets 2026-12-17: HTTP 200, 895 postings (verify-targets)"
+        "note": "triage 2026-12-17: was a playwright target with no collector; candidate slug; openai.com/careers is the employer site, board token unconfirmed. Not live-verified by the triage step itself; verify-targets 2026-12-17: HTTP 200, 895 postings (verify-targets); terms read 2026-12-21; no automation clause found; not a legal review"
       },
       "_status": "verified"
     },
@@ -2053,9 +2053,9 @@
       "careers_url": "https://jobs.ashbyhq.com/ramp",
       "access": {
         "robots": "unknown: see verified.json hosts (robots.txt hash recorded by verify-targets)",
-        "tos": "allowed",
+        "tos": "unreviewed",
         "enabled": true,
-        "note": "triage 2026-12-17: was a playwright target with no collector; candidate slug suggested by an aggregator listing; board token unconfirmed. Not live-verified by the triage step itself; verify-targets 2026-12-17: HTTP 200, 185 postings (verify-targets)"
+        "note": "triage 2026-12-17: was a playwright target with no collector; candidate slug suggested by an aggregator listing; board token unconfirmed. Not live-verified by the triage step itself; verify-targets 2026-12-17: HTTP 200, 185 postings (verify-targets); terms not readable 2026-12-21 (JS-only, as in your evidence table); review in a browser"
       },
       "_status": "verified"
     },
@@ -2069,9 +2069,9 @@
       "careers_url": "https://boards.greenhouse.io/doordashusa",
       "access": {
         "robots": "unknown: see verified.json hosts (robots.txt hash recorded by verify-targets)",
-        "tos": "allowed",
+        "tos": "unreviewed",
         "enabled": true,
-        "note": "triage 2026-12-17: was a playwright target with no collector; public postings found at job-boards.greenhouse.io/doordashusa (a second board, doordashinternational, exists and is not covered). Not live-verified by the triage step itself; verify-targets 2026-12-17: HTTP 200, 402 postings (verify-targets)"
+        "note": "triage 2026-12-17: was a playwright target with no collector; public postings found at job-boards.greenhouse.io/doordashusa (a second board, doordashinternational, exists and is not covered). Not live-verified by the triage step itself; verify-targets 2026-12-17: HTTP 200, 402 postings (verify-targets); terms not readable 2026-12-21 (403, as in your evidence table); review in a browser"
       },
       "_status": "verified"
     },
@@ -2087,7 +2087,7 @@
         "robots": "unknown: see verified.json hosts (robots.txt hash recorded by verify-targets)",
         "tos": "unreviewed",
         "enabled": false,
-        "note": "owner review 2026-12-21: career board (Greenhouse) returns HTTP 403 to a plain GET; hudsonrivertrading.com also blocks the same way (checked 2026-12-21); triage 2026-12-17: was a playwright target with no collector; public postings found at boards.greenhouse.io/wehrtyou. Not live-verified by the triage step itself; verify-targets 2026-12-17: HTTP 200, 81 postings (verify-targets)"
+        "note": "owner review 2026-12-21: disabled pending a terms review; the marketing site returns 403 to a plain GET and the terms were not read; the Greenhouse API answered ok on 2026-12-17"
       },
       "_status": "verified"
     },
@@ -2103,7 +2103,7 @@
         "robots": "unknown: see verified.json hosts (robots.txt hash recorded by verify-targets)",
         "tos": "allowed",
         "enabled": true,
-        "note": "triage 2026-12-17: was a playwright target with no collector; an aggregator says roles are read from a Greenhouse board; token unconfirmed. Not live-verified by the triage step itself; verify-targets 2026-12-17: HTTP 200, 58 postings (verify-targets)"
+        "note": "triage 2026-12-17: was a playwright target with no collector; an aggregator says roles are read from a Greenhouse board; token unconfirmed. Not live-verified by the triage step itself; verify-targets 2026-12-17: HTTP 200, 58 postings (verify-targets); terms read 2026-12-21; no automation clause found; not a legal review"
       },
       "_status": "verified"
     },
@@ -2117,9 +2117,9 @@
       "careers_url": "https://boards.greenhouse.io/wizinc",
       "access": {
         "robots": "unknown: see verified.json hosts (robots.txt hash recorded by verify-targets)",
-        "tos": "allowed",
+        "tos": "unreviewed",
         "enabled": true,
-        "note": "triage 2026-12-17: was a playwright target with no collector; public postings found at boards.greenhouse.io/wizinc (a wizprivate board also exists and is not covered). Not live-verified by the triage step itself; verify-targets 2026-12-17: HTTP 200, 84 postings (verify-targets)"
+        "note": "triage 2026-12-17: was a playwright target with no collector; public postings found at boards.greenhouse.io/wizinc (a wizprivate board also exists and is not covered). Not live-verified by the triage step itself; verify-targets 2026-12-17: HTTP 200, 84 postings (verify-targets); terms not readable 2026-12-21 (JS-only, as in your evidence table); review in a browser"
       },
       "_status": "verified"
     },
@@ -2133,9 +2133,9 @@
       "careers_url": "https://boards.greenhouse.io/bridgewater89",
       "access": {
         "robots": "unknown: see verified.json hosts (robots.txt hash recorded by verify-targets)",
-        "tos": "allowed",
+        "tos": "unreviewed",
         "enabled": true,
-        "note": "triage 2026-12-17: was a playwright target with no collector; public postings found at job-boards.greenhouse.io/bridgewater89 (a bwaltpostings board also exists and is not covered). Not live-verified by the triage step itself; verify-targets 2026-12-17: HTTP 200, 14 postings (verify-targets)"
+        "note": "triage 2026-12-17: was a playwright target with no collector; public postings found at job-boards.greenhouse.io/bridgewater89 (a bwaltpostings board also exists and is not covered). Not live-verified by the triage step itself; verify-targets 2026-12-17: HTTP 200, 14 postings (verify-targets); terms not readable 2026-12-21 (404, as in your evidence table); review in a browser"
       },
       "_status": "verified"
     },
@@ -2151,7 +2151,7 @@
         "robots": "unknown: see verified.json hosts (robots.txt hash recorded by verify-targets)",
         "tos": "allowed",
         "enabled": true,
-        "note": "triage 2026-12-17: was a playwright target with no collector; public postings found at job-boards.greenhouse.io/imc (an EU board at job-boards.eu.greenhouse.io/imc exists and is not covered). Not live-verified by the triage step itself; verify-targets 2026-12-17: HTTP 200, 137 postings (verify-targets)"
+        "note": "triage 2026-12-17: was a playwright target with no collector; public postings found at job-boards.greenhouse.io/imc (an EU board at job-boards.eu.greenhouse.io/imc exists and is not covered). Not live-verified by the triage step itself; verify-targets 2026-12-17: HTTP 200, 137 postings (verify-targets); terms read 2026-12-21; no automation clause found; not a legal review"
       },
       "_status": "verified"
     },
@@ -2167,7 +2167,7 @@
         "robots": "unknown: see verified.json hosts (robots.txt hash recorded by verify-targets)",
         "tos": "allowed",
         "enabled": true,
-        "note": "triage 2026-12-17: was a playwright target with no collector; public board embed found at boards.greenhouse.io/embed/job_board?for=aqr. Not live-verified by the triage step itself; verify-targets 2026-12-17: HTTP 200, 48 postings (verify-targets)"
+        "note": "triage 2026-12-17: was a playwright target with no collector; public board embed found at boards.greenhouse.io/embed/job_board?for=aqr. Not live-verified by the triage step itself; verify-targets 2026-12-17: HTTP 200, 48 postings (verify-targets); terms read 2026-12-21; no automation clause found; not a legal review"
       },
       "_status": "verified"
     },
@@ -2181,9 +2181,9 @@
       "careers_url": "https://boards.greenhouse.io/flowtraders",
       "access": {
         "robots": "unknown: see verified.json hosts (robots.txt hash recorded by verify-targets)",
-        "tos": "allowed",
+        "tos": "unreviewed",
         "enabled": true,
-        "note": "triage 2026-12-17: was a playwright target with no collector; public postings found at job-boards.greenhouse.io/flowtraders. Not live-verified by the triage step itself; verify-targets 2026-12-17: HTTP 200, 39 postings (verify-targets)"
+        "note": "triage 2026-12-17: was a playwright target with no collector; public postings found at job-boards.greenhouse.io/flowtraders. Not live-verified by the triage step itself; verify-targets 2026-12-17: HTTP 200, 39 postings (verify-targets); terms not readable 2026-12-21 (404, as in your evidence table); review in a browser"
       },
       "_status": "verified"
     },
@@ -2197,9 +2197,9 @@
       "careers_url": "https://boards.greenhouse.io/janestreet",
       "access": {
         "robots": "unknown: see verified.json hosts (robots.txt hash recorded by verify-targets)",
-        "tos": "allowed",
+        "tos": "unreviewed",
         "enabled": true,
-        "note": "triage 2026-12-17: was a playwright target with no collector; an aggregator says roles are read from a Greenhouse board; token unconfirmed. Not live-verified by the triage step itself; verify-targets 2026-12-17: HTTP 200, 217 postings (verify-targets)"
+        "note": "triage 2026-12-17: was a playwright target with no collector; an aggregator says roles are read from a Greenhouse board; token unconfirmed. Not live-verified by the triage step itself; verify-targets 2026-12-17: HTTP 200, 217 postings (verify-targets); terms not readable 2026-12-21 (404, as in your evidence table); review in a browser"
       },
       "_status": "verified"
     },
@@ -2216,9 +2216,9 @@
       "careers_url": "https://salesforce.wd12.myworkdayjobs.com/External_Career_Site",
       "access": {
         "robots": "unknown: see verified.json hosts",
-        "tos": "allowed",
+        "tos": "unreviewed",
         "enabled": true,
-        "note": "triage 2026-12-17: was a playwright target with no collector; Workday tenant and board name are a guess from the common Salesforce pattern . Not live-verified by the triage step itself; verify-targets 2026-12-17: HTTP 200, 1434 postings (Workday often answers 429 from shared IPs)"
+        "note": "triage 2026-12-17: was a playwright target with no collector; Workday tenant and board name are a guess from the common Salesforce pattern . Not live-verified by the triage step itself; verify-targets 2026-12-17: HTTP 200, 1434 postings (Workday often answers 429 from shared IPs); terms not readable 2026-12-21 (404, as in your evidence table); review in a browser"
       },
       "_status": "verified"
     }

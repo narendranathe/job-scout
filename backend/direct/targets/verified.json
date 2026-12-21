@@ -302,18 +302,15 @@
       "company": "Amazon"
     },
     {
-      "_compliance": {
-        "tos_reviewed_on": "2026-12-21"
-      },
       "_verified": {
         "checked_on": "2026-12-21",
         "count": null,
-        "detail": "HTTP 422: tenant instance or board name may have moved",
-        "http_status": 422,
-        "probe": "workday.cxs",
-        "requests": 2,
-        "skip_reason": null,
-        "status": "error"
+        "detail": "access.enabled is false: never contacted",
+        "http_status": null,
+        "probe": null,
+        "requests": 0,
+        "skip_reason": "disabled",
+        "status": "skipped"
       },
       "company": "Amex"
     },
@@ -488,18 +485,15 @@
       "company": "Bloomberg"
     },
     {
-      "_compliance": {
-        "tos_reviewed_on": "2026-12-21"
-      },
       "_verified": {
         "checked_on": "2026-12-21",
         "count": null,
-        "detail": "HTTP 422: tenant instance or board name may have moved",
-        "http_status": 422,
-        "probe": "workday.cxs",
-        "requests": 2,
-        "skip_reason": null,
-        "status": "error"
+        "detail": "access.enabled is false: never contacted",
+        "http_status": null,
+        "probe": null,
+        "requests": 0,
+        "skip_reason": "disabled",
+        "status": "skipped"
       },
       "company": "BNY Mellon"
     },
@@ -534,9 +528,6 @@
       "company": "Brex"
     },
     {
-      "_compliance": {
-        "tos_reviewed_on": "2026-12-21"
-      },
       "_verified": {
         "checked_on": "2026-12-17",
         "count": 14,
@@ -601,9 +592,6 @@
       "company": "Canva"
     },
     {
-      "_compliance": {
-        "tos_reviewed_on": "2026-12-21"
-      },
       "_verified": {
         "checked_on": "2026-12-17",
         "count": 2080,
@@ -681,18 +669,15 @@
       "company": "CircleCI"
     },
     {
-      "_compliance": {
-        "tos_reviewed_on": "2026-12-21"
-      },
       "_verified": {
         "checked_on": "2026-12-21",
         "count": null,
-        "detail": "HTTP 422: tenant instance or board name may have moved",
-        "http_status": 422,
-        "probe": "workday.cxs",
-        "requests": 2,
-        "skip_reason": null,
-        "status": "error"
+        "detail": "access.enabled is false: never contacted",
+        "http_status": null,
+        "probe": null,
+        "requests": 0,
+        "skip_reason": "disabled",
+        "status": "skipped"
       },
       "company": "Cisco"
     },
@@ -982,18 +967,15 @@
       "company": "dbt Labs"
     },
     {
-      "_compliance": {
-        "tos_reviewed_on": "2026-12-21"
-      },
       "_verified": {
         "checked_on": "2026-12-21",
         "count": null,
-        "detail": "HTTP 422: tenant instance or board name may have moved",
-        "http_status": 422,
-        "probe": "workday.cxs",
-        "requests": 2,
-        "skip_reason": null,
-        "status": "error"
+        "detail": "access.enabled is false: never contacted",
+        "http_status": null,
+        "probe": null,
+        "requests": 0,
+        "skip_reason": "disabled",
+        "status": "skipped"
       },
       "company": "Deloitte"
     },
@@ -1028,9 +1010,6 @@
       "company": "Disney"
     },
     {
-      "_compliance": {
-        "tos_reviewed_on": "2026-12-21"
-      },
       "_verified": {
         "checked_on": "2026-12-17",
         "count": 402,
@@ -1159,9 +1138,6 @@
       "company": "Flexport"
     },
     {
-      "_compliance": {
-        "tos_reviewed_on": "2026-12-21"
-      },
       "_verified": {
         "checked_on": "2026-12-17",
         "count": 39,
@@ -1430,9 +1406,6 @@
       "company": "Instacart"
     },
     {
-      "_compliance": {
-        "tos_reviewed_on": "2026-12-21"
-      },
       "_verified": {
         "checked_on": "2026-12-17",
         "count": 217,
@@ -1577,9 +1550,6 @@
       "company": "Lyft"
     },
     {
-      "_compliance": {
-        "tos_reviewed_on": "2026-12-21"
-      },
       "_verified": {
         "checked_on": "2026-12-21",
         "count": 480,
@@ -1949,9 +1919,6 @@
       "company": "Palo Alto Networks"
     },
     {
-      "_compliance": {
-        "tos_reviewed_on": "2026-12-21"
-      },
       "_verified": {
         "checked_on": "2026-12-21",
         "count": 485,
@@ -2131,9 +2098,6 @@
       "company": "Railway"
     },
     {
-      "_compliance": {
-        "tos_reviewed_on": "2026-12-21"
-      },
       "_verified": {
         "checked_on": "2026-12-17",
         "count": 185,
@@ -2245,9 +2209,6 @@
       "company": "Rubrik"
     },
     {
-      "_compliance": {
-        "tos_reviewed_on": "2026-12-21"
-      },
       "_verified": {
         "checked_on": "2026-12-17",
         "count": 1434,
@@ -2406,18 +2367,15 @@
       "company": "StarTree"
     },
     {
-      "_compliance": {
-        "tos_reviewed_on": "2026-12-21"
-      },
       "_verified": {
         "checked_on": "2026-12-21",
         "count": null,
-        "detail": "HTTP 422: tenant instance or board name may have moved",
-        "http_status": 422,
-        "probe": "workday.cxs",
-        "requests": 2,
-        "skip_reason": null,
-        "status": "error"
+        "detail": "access.enabled is false: never contacted",
+        "http_status": null,
+        "probe": null,
+        "requests": 0,
+        "skip_reason": "disabled",
+        "status": "skipped"
       },
       "company": "State Street"
     },
@@ -2670,9 +2628,6 @@
       "company": "Visa"
     },
     {
-      "_compliance": {
-        "tos_reviewed_on": "2026-12-21"
-      },
       "_verified": {
         "checked_on": "2026-12-17",
         "count": 2000,
@@ -2737,9 +2692,6 @@
       "company": "Wells Fargo"
     },
     {
-      "_compliance": {
-        "tos_reviewed_on": "2026-12-21"
-      },
       "_verified": {
         "checked_on": "2026-12-17",
         "count": 84,
