@@ -1,0 +1,2835 @@
+# Skill vocabulary used by search/skills.py.
+#
+# id: stable key stored in the database. label: display name.
+# aliases: other spellings, matched as 1 to 3 word phrases after lowercasing.
+# case_sensitive: the bare name must match the label exactly (for names that are also common words).
+# require_context: the bare name only counts when one of these words, or another known skill, is on the same line.
+# Aliases other than the bare id or label match without context.
+
+[[skill]]
+id = "python"
+label = "Python"
+aliases = ["python3"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "sql"
+label = "SQL"
+aliases = ["t-sql", "tsql", "pl/sql", "plsql", "transact-sql"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "java"
+label = "Java"
+aliases = ["java 8", "java 11", "java 17", "jvm"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "javascript"
+label = "JavaScript"
+aliases = ["js", "ecmascript", "es6"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "typescript"
+label = "TypeScript"
+aliases = []
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "scala"
+label = "Scala"
+aliases = []
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "go"
+label = "Go"
+aliases = ["golang", "go programming", "go language"]
+case_sensitive = true
+require_context = ["golang", "backend", "microservices", "concurrency", "programming", "language", "languages", "kubernetes", "grpc", "docker", "rust", "java", "python", "c++", "services", "systems"]
+
+[[skill]]
+id = "rust"
+label = "Rust"
+aliases = ["rustlang", "rust language"]
+case_sensitive = true
+require_context = ["programming", "language", "systems", "cargo", "memory safety", "c++", "go", "backend", "wasm", "webassembly", "performance", "low-level"]
+
+[[skill]]
+id = "c"
+label = "C"
+aliases = ["c language", "c programming", "ansi c", "embedded c"]
+case_sensitive = true
+require_context = ["c++", "embedded", "firmware", "linux", "kernel", "programming", "systems", "rtos", "microcontrollers", "drivers"]
+
+[[skill]]
+id = "c++"
+label = "C++"
+aliases = ["cpp", "c plus plus", "modern c++", "c++11", "c++14", "c++17", "c++20"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "c#"
+label = "C#"
+aliases = ["csharp", "c sharp"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "dotnet"
+label = ".NET"
+aliases = ["dotnet", "asp.net", ".net core", "dot net", "asp.net core"]
+case_sensitive = false
+require_context = ["c#", "asp.net", "visual studio", "entity framework", "framework", "core", "microsoft", "azure", "wpf", "blazor", "nuget", "f#"]
+
+[[skill]]
+id = "r"
+label = "R"
+aliases = ["r language", "r programming", "rstudio"]
+case_sensitive = true
+require_context = ["statistics", "statistical", "ggplot", "ggplot2", "tidyverse", "cran", "rstudio", "shiny", "regression", "data analysis", "analysis", "modeling", "modelling"]
+
+[[skill]]
+id = "swift"
+label = "Swift"
+aliases = ["swift language"]
+case_sensitive = true
+require_context = ["ios", "xcode", "apple", "swiftui", "uikit", "objective-c", "cocoa", "macos", "mobile", "app"]
+
+[[skill]]
+id = "kotlin"
+label = "Kotlin"
+aliases = []
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "dart"
+label = "Dart"
+aliases = []
+case_sensitive = true
+require_context = ["flutter", "mobile", "cross-platform", "app", "pub.dev"]
+
+[[skill]]
+id = "ruby"
+label = "Ruby"
+aliases = ["ruby on rails"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "rails"
+label = "Rails"
+aliases = ["rails 6", "rails 7"]
+case_sensitive = true
+require_context = ["ruby", "rspec", "activerecord", "gem", "gems"]
+
+[[skill]]
+id = "php"
+label = "PHP"
+aliases = []
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "perl"
+label = "Perl"
+aliases = []
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "bash"
+label = "Bash"
+aliases = ["shell scripting", "shell script", "shell scripts", "bash scripting"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "powershell"
+label = "PowerShell"
+aliases = []
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "matlab"
+label = "MATLAB"
+aliases = []
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "julia"
+label = "Julia"
+aliases = []
+case_sensitive = true
+require_context = ["scientific", "numerical", "python", "r", "matlab", "programming", "language", "computing"]
+
+[[skill]]
+id = "haskell"
+label = "Haskell"
+aliases = []
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "elixir"
+label = "Elixir"
+aliases = ["phoenix framework"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "erlang"
+label = "Erlang"
+aliases = []
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "clojure"
+label = "Clojure"
+aliases = []
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "lua"
+label = "Lua"
+aliases = []
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "objective-c"
+label = "Objective-C"
+aliases = ["objc"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "sas"
+label = "SAS"
+aliases = ["sas programming", "sas enterprise guide"]
+case_sensitive = true
+require_context = ["statistical", "statistics", "analytics", "clinical", "sql", "spss", "stata", "programming"]
+
+[[skill]]
+id = "vba"
+label = "VBA"
+aliases = ["excel macros"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "cobol"
+label = "COBOL"
+aliases = []
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "solidity"
+label = "Solidity"
+aliases = ["smart contracts"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "verilog"
+label = "Verilog"
+aliases = ["systemverilog", "vhdl"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "node.js"
+label = "Node.js"
+aliases = ["nodejs", "node js"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "react"
+label = "React"
+aliases = ["react.js", "reactjs", "react js"]
+case_sensitive = true
+require_context = []
+
+[[skill]]
+id = "angular"
+label = "Angular"
+aliases = ["angularjs", "angular.js"]
+case_sensitive = true
+require_context = ["typescript", "javascript", "frontend", "front-end", "rxjs", "web", "ui", "framework"]
+
+[[skill]]
+id = "vue"
+label = "Vue"
+aliases = ["vue.js", "vuejs", "vue js"]
+case_sensitive = true
+require_context = ["javascript", "frontend", "front-end", "nuxt", "web", "ui", "framework"]
+
+[[skill]]
+id = "svelte"
+label = "Svelte"
+aliases = ["sveltekit"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "next.js"
+label = "Next.js"
+aliases = ["nextjs", "next js"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "django"
+label = "Django"
+aliases = ["django rest framework"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "flask"
+label = "Flask"
+aliases = []
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "fastapi"
+label = "FastAPI"
+aliases = []
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "spring"
+label = "Spring"
+aliases = ["spring boot", "spring framework", "spring cloud"]
+case_sensitive = false
+require_context = ["java", "kotlin", "boot", "framework", "maven", "gradle", "microservices", "jvm", "hibernate"]
+
+[[skill]]
+id = "express"
+label = "Express"
+aliases = ["express.js", "expressjs"]
+case_sensitive = true
+require_context = ["node.js", "node", "javascript", "middleware", "api", "mern", "mean"]
+
+[[skill]]
+id = "laravel"
+label = "Laravel"
+aliases = []
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "graphql"
+label = "GraphQL"
+aliases = ["apollo graphql"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "rest api"
+label = "REST API"
+aliases = ["restful", "rest apis", "restful api", "restful apis", "rest services"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "grpc"
+label = "gRPC"
+aliases = []
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "websockets"
+label = "WebSockets"
+aliases = ["websocket"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "openapi"
+label = "OpenAPI"
+aliases = ["swagger"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "protobuf"
+label = "Protocol Buffers"
+aliases = ["protobuf", "protobufs", "protocol buffer"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "api design"
+label = "API Design"
+aliases = ["api development", "designing apis"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "html"
+label = "HTML"
+aliases = ["html5"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "css"
+label = "CSS"
+aliases = ["css3", "scss"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "tailwind css"
+label = "Tailwind CSS"
+aliases = ["tailwind", "tailwindcss"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "webpack"
+label = "Webpack"
+aliases = []
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "vite"
+label = "Vite"
+aliases = []
+case_sensitive = true
+require_context = ["javascript", "frontend", "vue", "react", "bundler", "build", "web"]
+
+[[skill]]
+id = "redux"
+label = "Redux"
+aliases = ["redux toolkit"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "jest"
+label = "Jest"
+aliases = []
+case_sensitive = true
+require_context = ["javascript", "testing", "react", "unit", "typescript", "node.js"]
+
+[[skill]]
+id = "cypress"
+label = "Cypress"
+aliases = []
+case_sensitive = true
+require_context = ["testing", "end-to-end", "e2e", "javascript", "frontend", "automation"]
+
+[[skill]]
+id = "playwright"
+label = "Playwright"
+aliases = []
+case_sensitive = false
+require_context = ["testing", "end-to-end", "e2e", "browser", "automation", "javascript", "python"]
+
+[[skill]]
+id = "selenium"
+label = "Selenium"
+aliases = ["selenium webdriver"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "web accessibility"
+label = "Web Accessibility"
+aliases = ["wcag", "a11y", "accessibility standards", "aria"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "responsive design"
+label = "Responsive Design"
+aliases = ["mobile-first", "responsive web design"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "ios"
+label = "iOS"
+aliases = ["ios development", "iphone"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "android"
+label = "Android"
+aliases = ["android sdk", "android development"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "react native"
+label = "React Native"
+aliases = []
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "flutter"
+label = "Flutter"
+aliases = []
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "swiftui"
+label = "SwiftUI"
+aliases = ["uikit"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "jetpack compose"
+label = "Jetpack Compose"
+aliases = []
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "spark"
+label = "Spark"
+aliases = ["apache spark", "pyspark", "spark sql", "spark streaming"]
+case_sensitive = false
+require_context = ["databricks", "scala", "pyspark", "hadoop", "distributed", "big data", "cluster", "etl", "dataframe", "dataframes", "emr", "delta", "hive", "jobs", "processing"]
+
+[[skill]]
+id = "kafka"
+label = "Kafka"
+aliases = ["apache kafka", "kafka streams", "confluent"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "airflow"
+label = "Airflow"
+aliases = ["apache airflow"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "dbt"
+label = "dbt"
+aliases = ["data build tool", "dbt core", "dbt cloud"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "snowflake"
+label = "Snowflake"
+aliases = ["snowflake data cloud", "snowpark"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "databricks"
+label = "Databricks"
+aliases = ["unity catalog"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "redshift"
+label = "Redshift"
+aliases = ["amazon redshift"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "bigquery"
+label = "BigQuery"
+aliases = ["big query", "google bigquery"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "pandas"
+label = "pandas"
+aliases = []
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "numpy"
+label = "NumPy"
+aliases = []
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "scipy"
+label = "SciPy"
+aliases = []
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "polars"
+label = "Polars"
+aliases = []
+case_sensitive = true
+require_context = ["python", "dataframe", "dataframes", "rust", "pandas", "data"]
+
+[[skill]]
+id = "dask"
+label = "Dask"
+aliases = []
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "etl"
+label = "ETL"
+aliases = ["data pipeline", "data pipelines", "elt", "etl/elt", "etl pipelines", "data ingestion"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "data lake"
+label = "Data Lake"
+aliases = ["data lakes", "lakehouse", "data lakehouse"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "data warehouse"
+label = "Data Warehouse"
+aliases = ["data warehousing", "dwh", "data warehouses", "enterprise data warehouse"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "delta lake"
+label = "Delta Lake"
+aliases = []
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "microsoft fabric"
+label = "Microsoft Fabric"
+aliases = ["ms fabric", "fabric lakehouse", "azure fabric"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "data mesh"
+label = "Data Mesh"
+aliases = ["data products"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "data modeling"
+label = "Data Modeling"
+aliases = ["data modelling", "dimensional modeling", "dimensional modelling", "star schema", "schema design"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "data governance"
+label = "Data Governance"
+aliases = ["data stewardship", "master data management", "mdm"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "data quality"
+label = "Data Quality"
+aliases = ["data validation", "data observability", "great expectations"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "data lineage"
+label = "Data Lineage"
+aliases = ["data catalog", "data catalogue"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "flink"
+label = "Flink"
+aliases = ["apache flink"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "kinesis"
+label = "Kinesis"
+aliases = ["amazon kinesis", "kinesis data streams"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "hadoop"
+label = "Hadoop"
+aliases = ["hdfs", "mapreduce", "yarn"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "hive"
+label = "Hive"
+aliases = ["apache hive", "hiveql"]
+case_sensitive = false
+require_context = ["hadoop", "sql", "hdfs", "spark", "presto", "warehouse", "big data"]
+
+[[skill]]
+id = "presto"
+label = "Presto"
+aliases = ["trino", "prestodb", "athena"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "apache beam"
+label = "Apache Beam"
+aliases = ["beam pipelines"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "iceberg"
+label = "Iceberg"
+aliases = ["apache iceberg", "apache hudi", "hudi"]
+case_sensitive = false
+require_context = ["lakehouse", "table format", "spark", "parquet", "data lake", "delta"]
+
+[[skill]]
+id = "dagster"
+label = "Dagster"
+aliases = []
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "prefect"
+label = "Prefect"
+aliases = []
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "luigi"
+label = "Luigi"
+aliases = []
+case_sensitive = true
+require_context = ["python", "pipeline", "workflow", "spotify", "airflow"]
+
+[[skill]]
+id = "nifi"
+label = "Apache NiFi"
+aliases = ["nifi"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "talend"
+label = "Talend"
+aliases = []
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "informatica"
+label = "Informatica"
+aliases = ["informatica powercenter"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "fivetran"
+label = "Fivetran"
+aliases = []
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "airbyte"
+label = "Airbyte"
+aliases = []
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "stream processing"
+label = "Stream Processing"
+aliases = ["streaming data", "real-time streaming", "event streaming", "stream processing"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "batch processing"
+label = "Batch Processing"
+aliases = ["batch jobs", "batch pipelines"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "cdc"
+label = "Change Data Capture"
+aliases = ["cdc", "debezium"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "olap"
+label = "OLAP"
+aliases = ["olap cubes", "analytical databases"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "parquet"
+label = "Parquet"
+aliases = ["apache parquet"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "avro"
+label = "Avro"
+aliases = ["apache avro"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "big data"
+label = "Big Data"
+aliases = ["petabyte scale", "terabyte scale", "large-scale data"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "postgresql"
+label = "PostgreSQL"
+aliases = ["postgres", "psql", "pgsql"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "mysql"
+label = "MySQL"
+aliases = ["mariadb"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "sql server"
+label = "SQL Server"
+aliases = ["microsoft sql server", "mssql", "ms sql", "ms sql server"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "oracle"
+label = "Oracle"
+aliases = ["oracle database", "oracle db", "oracle sql"]
+case_sensitive = false
+require_context = ["database", "sql", "pl/sql", "dba", "erp", "cloud", "java", "db"]
+
+[[skill]]
+id = "sqlite"
+label = "SQLite"
+aliases = []
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "mongodb"
+label = "MongoDB"
+aliases = ["mongo"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "redis"
+label = "Redis"
+aliases = []
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "cassandra"
+label = "Cassandra"
+aliases = ["apache cassandra", "scylladb"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "dynamodb"
+label = "DynamoDB"
+aliases = ["dynamo db"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "elasticsearch"
+label = "Elasticsearch"
+aliases = ["elastic search", "opensearch", "elk stack", "lucene", "solr"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "neo4j"
+label = "Neo4j"
+aliases = ["graph database", "graph databases", "cypher"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "cosmos db"
+label = "Cosmos DB"
+aliases = ["cosmosdb", "azure cosmos db"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "clickhouse"
+label = "ClickHouse"
+aliases = []
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "vector database"
+label = "Vector Database"
+aliases = ["vector databases", "vector db", "pgvector", "pinecone", "weaviate", "milvus", "faiss", "vector search"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "teradata"
+label = "Teradata"
+aliases = []
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "hbase"
+label = "HBase"
+aliases = []
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "firebase"
+label = "Firebase"
+aliases = ["firestore"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "aws"
+label = "AWS"
+aliases = ["amazon web services", "aws cloud"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "azure"
+label = "Azure"
+aliases = ["microsoft azure", "azure cloud"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "gcp"
+label = "GCP"
+aliases = ["google cloud", "google cloud platform"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "s3"
+label = "Amazon S3"
+aliases = ["s3", "aws s3"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "ec2"
+label = "EC2"
+aliases = ["amazon ec2", "aws ec2"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "aws lambda"
+label = "AWS Lambda"
+aliases = ["lambda functions", "serverless", "cloud functions"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "docker"
+label = "Docker"
+aliases = ["containerization", "containers", "dockerfile"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "kubernetes"
+label = "Kubernetes"
+aliases = ["k8s", "eks", "gke", "aks"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "helm"
+label = "Helm"
+aliases = ["helm charts"]
+case_sensitive = true
+require_context = ["kubernetes", "k8s", "charts", "deployment", "yaml"]
+
+[[skill]]
+id = "terraform"
+label = "Terraform"
+aliases = ["terragrunt"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "infrastructure as code"
+label = "Infrastructure as Code"
+aliases = ["iac", "cloudformation", "pulumi", "bicep"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "ansible"
+label = "Ansible"
+aliases = []
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "jenkins"
+label = "Jenkins"
+aliases = []
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "github actions"
+label = "GitHub Actions"
+aliases = ["gha"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "gitlab"
+label = "GitLab"
+aliases = ["gitlab ci", "gitlab ci/cd"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "circleci"
+label = "CircleCI"
+aliases = []
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "argo cd"
+label = "Argo CD"
+aliases = ["argocd", "gitops"]
+case_sensitive = false
+require_context = ["argo cd", "kubernetes", "gitops", "deployment"]
+
+[[skill]]
+id = "ci/cd"
+label = "CI/CD"
+aliases = ["cicd", "ci cd", "continuous integration", "continuous delivery", "continuous deployment", "build pipelines", "deployment pipelines"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "git"
+label = "Git"
+aliases = ["version control", "git flow"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "github"
+label = "GitHub"
+aliases = ["pull requests"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "linux"
+label = "Linux"
+aliases = ["unix", "ubuntu", "red hat", "rhel", "centos", "linux administration"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "prometheus"
+label = "Prometheus"
+aliases = []
+case_sensitive = true
+require_context = ["grafana", "monitoring", "metrics", "kubernetes", "observability", "alerting", "promql"]
+
+[[skill]]
+id = "grafana"
+label = "Grafana"
+aliases = []
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "datadog"
+label = "Datadog"
+aliases = []
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "splunk"
+label = "Splunk"
+aliases = []
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "opentelemetry"
+label = "OpenTelemetry"
+aliases = ["otel", "distributed tracing", "tracing"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "observability"
+label = "Observability"
+aliases = ["monitoring and alerting", "monitoring", "alerting"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "incident response"
+label = "Incident Response"
+aliases = ["incident management", "on-call", "postmortems", "post-mortems"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "istio"
+label = "Istio"
+aliases = ["service mesh", "envoy"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "nginx"
+label = "NGINX"
+aliases = ["load balancers", "load balancing", "haproxy"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "networking"
+label = "Networking"
+aliases = ["tcp/ip", "dns", "bgp", "network engineering", "vpn"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "sre"
+label = "Site Reliability"
+aliases = ["site reliability engineering", "reliability engineering", "slo", "slos", "error budgets"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "cloud migration"
+label = "Cloud Migration"
+aliases = ["cloud architecture", "cloud infrastructure", "cloud computing"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "rabbitmq"
+label = "RabbitMQ"
+aliases = ["message queues", "message queue", "activemq", "sqs", "pub/sub"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "celery"
+label = "Celery"
+aliases = []
+case_sensitive = true
+require_context = ["python", "django", "queue", "tasks", "redis", "rabbitmq", "workers"]
+
+[[skill]]
+id = "zookeeper"
+label = "ZooKeeper"
+aliases = ["etcd", "consul"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "machine learning"
+label = "Machine Learning"
+aliases = ["ml", "machine-learning", "ml models", "predictive modeling", "predictive modelling"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "deep learning"
+label = "Deep Learning"
+aliases = ["neural networks", "neural network", "deep neural networks"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "pytorch"
+label = "PyTorch"
+aliases = ["torch"]
+case_sensitive = false
+require_context = ["deep learning", "neural", "model", "models", "tensorflow", "training", "cuda", "ml", "machine learning", "python", "gpu"]
+
+[[skill]]
+id = "tensorflow"
+label = "TensorFlow"
+aliases = ["tf2", "tensorflow 2", "tensorflow serving"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "keras"
+label = "Keras"
+aliases = []
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "jax"
+label = "JAX"
+aliases = ["flax"]
+case_sensitive = true
+require_context = ["python", "tpu", "deep learning", "pytorch", "tensorflow", "xla", "gpu", "machine learning"]
+
+[[skill]]
+id = "scikit-learn"
+label = "scikit-learn"
+aliases = ["sklearn", "scikit learn"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "xgboost"
+label = "XGBoost"
+aliases = ["lightgbm", "gradient boosting", "catboost", "random forests"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "hugging face"
+label = "Hugging Face"
+aliases = ["huggingface", "hugging face transformers"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "transformers"
+label = "Transformers"
+aliases = ["transformer models", "attention mechanisms", "bert", "gpt"]
+case_sensitive = false
+require_context = ["attention", "bert", "nlp", "models", "pytorch", "huggingface", "hugging face", "llm", "deep learning", "architectures"]
+
+[[skill]]
+id = "llm"
+label = "LLM"
+aliases = ["llms", "large language model", "large language models", "foundation models", "language models"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "generative ai"
+label = "Generative AI"
+aliases = ["genai", "gen ai", "generative artificial intelligence", "gen-ai", "generative models"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "nlp"
+label = "NLP"
+aliases = ["natural language processing", "text mining", "natural language understanding"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "computer vision"
+label = "Computer Vision"
+aliases = ["image recognition", "object detection", "image processing", "opencv"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "reinforcement learning"
+label = "Reinforcement Learning"
+aliases = ["rl algorithms", "rlhf", "policy gradient"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "speech recognition"
+label = "Speech Recognition"
+aliases = ["speech synthesis", "asr", "text-to-speech"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "rag"
+label = "RAG"
+aliases = ["retrieval augmented generation", "retrieval-augmented generation", "retrieval augmented"]
+case_sensitive = true
+require_context = []
+
+[[skill]]
+id = "prompt engineering"
+label = "Prompt Engineering"
+aliases = ["prompt design", "prompting techniques"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "fine-tuning"
+label = "Fine-Tuning"
+aliases = ["finetuning", "fine tuning", "model fine-tuning", "lora", "peft"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "langchain"
+label = "LangChain"
+aliases = []
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "llamaindex"
+label = "LlamaIndex"
+aliases = ["llama index"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "langgraph"
+label = "LangGraph"
+aliases = []
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "vllm"
+label = "vLLM"
+aliases = ["tensorrt-llm", "llm inference", "inference engines"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "model context protocol"
+label = "Model Context Protocol"
+aliases = ["mcp", "mcp servers"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "llm evaluation"
+label = "LLM Evaluation"
+aliases = ["agentic eval", "rag eval", "llm evals", "evals", "model evaluation", "benchmarking models"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "anthropic sdk"
+label = "Anthropic SDK"
+aliases = ["anthropic api"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "claude api"
+label = "Claude API"
+aliases = ["claude sdk"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "openai api"
+label = "OpenAI API"
+aliases = ["openai sdk", "gpt-4", "chatgpt api"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "prompt caching"
+label = "Prompt Caching"
+aliases = ["context caching", "kv cache", "kv caching"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "ai agents"
+label = "AI Agents"
+aliases = ["agentic workflows", "agentic systems", "function calling", "autonomous agents", "multi-agent"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "embeddings"
+label = "Embeddings"
+aliases = ["text embeddings", "semantic search", "sentence embeddings"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "mlops"
+label = "MLOps"
+aliases = ["ml ops", "machine learning operations", "ml platform", "ml pipelines"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "mlflow"
+label = "MLflow"
+aliases = ["weights and biases", "experiment tracking", "wandb"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "kubeflow"
+label = "Kubeflow"
+aliases = ["sagemaker pipelines", "vertex ai"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "sagemaker"
+label = "SageMaker"
+aliases = ["amazon sagemaker", "azure machine learning", "azure ml"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "ray"
+label = "Ray"
+aliases = ["ray serve", "ray train", "ray tune", "rllib"]
+case_sensitive = true
+require_context = ["distributed", "python", "ml", "machine learning", "tune", "serve", "cluster", "training", "anyscale", "scale", "gpu", "pytorch", "reinforcement", "rllib"]
+
+[[skill]]
+id = "cuda"
+label = "CUDA"
+aliases = ["gpu programming", "triton kernels", "nccl", "gpu kernels"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "gpu"
+label = "GPU"
+aliases = ["gpus", "gpu computing", "tpu", "tpus", "accelerators"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "distributed training"
+label = "Distributed Training"
+aliases = ["model parallelism", "data parallelism", "deepspeed", "fsdp", "megatron"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "model serving"
+label = "Model Serving"
+aliases = ["model deployment", "model inference", "inference optimization", "onnx", "tensorrt", "model optimization"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "feature store"
+label = "Feature Store"
+aliases = ["feature stores", "feast", "tecton"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "feature engineering"
+label = "Feature Engineering"
+aliases = ["feature selection", "feature extraction"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "recommender systems"
+label = "Recommender Systems"
+aliases = ["recommendation systems", "recommendation engines", "personalization", "collaborative filtering"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "information retrieval"
+label = "Information Retrieval"
+aliases = ["search ranking", "learning to rank", "ranking models", "search relevance", "query understanding"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "robotics"
+label = "Robotics"
+aliases = ["ros", "motion planning", "slam", "autonomous systems", "autonomous vehicles"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "diffusion models"
+label = "Diffusion Models"
+aliases = ["image generation", "stable diffusion"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "data labeling"
+label = "Data Labeling"
+aliases = ["data annotation", "labeling pipelines", "human feedback"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "statistics"
+label = "Statistics"
+aliases = ["statistical analysis", "applied statistics", "inferential statistics", "statistical methods"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "statistical modeling"
+label = "Statistical Modeling"
+aliases = ["statistical modelling", "statistical models", "regression analysis", "multivariate analysis"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "bayesian"
+label = "Bayesian Statistics"
+aliases = ["bayesian inference", "bayesian methods", "bayesian modeling", "probabilistic programming", "bayesian"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "hypothesis testing"
+label = "Hypothesis Testing"
+aliases = ["significance testing", "statistical tests", "confidence intervals"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "a/b testing"
+label = "A/B Testing"
+aliases = ["ab testing", "a/b tests", "split testing", "experimentation", "experiment design", "online experiments"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "causal inference"
+label = "Causal Inference"
+aliases = ["causal analysis", "uplift modeling", "difference-in-differences", "propensity scores"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "time series"
+label = "Time Series"
+aliases = ["time-series", "time series analysis", "time series forecasting", "arima"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "forecasting"
+label = "Forecasting"
+aliases = ["demand forecasting", "sales forecasting", "forecast models", "demand planning"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "data visualization"
+label = "Data Visualization"
+aliases = ["data visualisation", "data viz", "dashboarding", "visual analytics", "dashboards"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "matplotlib"
+label = "Matplotlib"
+aliases = ["seaborn", "plotly", "ggplot2", "d3.js", "d3"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "jupyter"
+label = "Jupyter"
+aliases = ["jupyter notebook", "jupyter notebooks", "jupyterlab", "colab"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "tableau"
+label = "Tableau"
+aliases = ["tableau desktop", "tableau server"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "powerbi"
+label = "Power BI"
+aliases = ["power bi", "power bi desktop", "dax", "power query"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "looker"
+label = "Looker"
+aliases = ["lookml", "looker studio", "data studio"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "metabase"
+label = "Metabase"
+aliases = ["apache superset", "superset", "redash", "mode analytics"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "excel"
+label = "Excel"
+aliases = ["microsoft excel", "ms excel", "advanced excel", "pivot tables", "vlookup"]
+case_sensitive = true
+require_context = ["spreadsheet", "spreadsheets", "pivot", "vlookup", "formulas", "word", "powerpoint", "microsoft", "office", "financial", "modeling", "modelling", "reporting", "data", "analysis", "sql", "tableau", "macros"]
+
+[[skill]]
+id = "google sheets"
+label = "Google Sheets"
+aliases = ["spreadsheets", "spreadsheet modeling"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "google analytics"
+label = "Google Analytics"
+aliases = ["ga4", "google tag manager", "gtm tags"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "product analytics"
+label = "Product Analytics"
+aliases = ["amplitude", "mixpanel", "heap analytics", "funnel analysis", "cohort analysis", "retention analysis"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "business intelligence"
+label = "Business Intelligence"
+aliases = ["bi tools", "bi reporting", "bi development", "business reporting"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "kpi"
+label = "KPIs"
+aliases = ["kpis", "key performance indicators", "metrics definition", "metric design"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "spss"
+label = "SPSS"
+aliases = ["stata", "minitab", "jmp"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "alteryx"
+label = "Alteryx"
+aliases = []
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "customer segmentation"
+label = "Customer Segmentation"
+aliases = ["segmentation", "clustering", "customer analytics", "churn analysis", "lifetime value"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "sql optimization"
+label = "Query Optimization"
+aliases = ["query tuning", "performance tuning", "query performance", "indexing strategies"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "web scraping"
+label = "Web Scraping"
+aliases = ["scrapy", "beautifulsoup", "data scraping", "crawlers", "web crawling"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "distributed systems"
+label = "Distributed Systems"
+aliases = ["distributed computing", "consensus protocols", "distributed databases", "fault tolerance"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "microservices"
+label = "Microservices"
+aliases = ["microservice", "service-oriented architecture", "soa", "service oriented architecture"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "system design"
+label = "System Design"
+aliases = ["systems design", "software architecture", "architecture design", "design patterns", "technical design"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "event-driven architecture"
+label = "Event-Driven Architecture"
+aliases = ["event driven", "event sourcing", "cqrs", "event-driven"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "low latency"
+label = "Low Latency"
+aliases = ["low-latency", "ultra low latency", "latency-sensitive", "latency optimization"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "high performance"
+label = "High Performance"
+aliases = ["high-performance", "high performance computing", "hpc", "performance engineering"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "real-time"
+label = "Real-Time"
+aliases = ["real time", "realtime", "real-time systems", "real-time processing"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "algorithm"
+label = "Algorithms"
+aliases = ["algorithms", "data structures", "algorithm design", "complexity analysis", "competitive programming"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "concurrency"
+label = "Concurrency"
+aliases = ["multithreading", "multi-threading", "parallel programming", "parallel computing", "lock-free", "async programming", "asyncio"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "operating systems"
+label = "Operating Systems"
+aliases = ["linux kernel", "kernel development", "device drivers", "systems programming", "virtualization", "hypervisors"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "embedded systems"
+label = "Embedded Systems"
+aliases = ["embedded software", "firmware", "rtos", "microcontrollers", "embedded linux", "bare metal", "arm cortex"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "fpga"
+label = "FPGA"
+aliases = ["asic", "rtl design", "hardware description languages", "chip design", "digital design"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "pcb design"
+label = "PCB Design"
+aliases = ["pcb", "circuit design", "schematic capture", "altium", "analog design", "power electronics"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "signal processing"
+label = "Signal Processing"
+aliases = ["dsp", "digital signal processing", "rf", "radio frequency", "antenna design"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "control systems"
+label = "Control Systems"
+aliases = ["control theory", "pid control", "simulink", "embedded control", "state estimation"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "cad"
+label = "CAD"
+aliases = ["solidworks", "autocad", "computer-aided design", "3d modeling", "catia", "fusion 360"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "mechanical design"
+label = "Mechanical Design"
+aliases = ["mechanical engineering", "finite element analysis", "fea", "gd&t", "thermal analysis", "manufacturing processes"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "tdd"
+label = "Test-Driven Development"
+aliases = ["test-driven development", "test driven development", "behavior-driven development", "bdd"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "unit testing"
+label = "Unit Testing"
+aliases = ["unit tests", "integration testing", "integration tests", "pytest", "junit", "testing frameworks"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "test automation"
+label = "Test Automation"
+aliases = ["automated testing", "qa automation", "automation testing", "test frameworks", "regression testing", "end-to-end testing"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "load testing"
+label = "Load Testing"
+aliases = ["performance testing", "jmeter", "k6", "stress testing", "locust"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "code review practices"
+label = "Code Review"
+aliases = ["code reviews", "peer review", "pair programming"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "agile"
+label = "Agile"
+aliases = ["agile methodologies", "agile development", "sprint planning", "agile delivery"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "scrum"
+label = "Scrum"
+aliases = ["scrum master", "scrum ceremonies", "sprints"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "kanban"
+label = "Kanban"
+aliases = []
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "jira"
+label = "Jira"
+aliases = ["confluence", "atlassian"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "technical writing"
+label = "Technical Writing"
+aliases = ["technical documentation", "api documentation", "docs as code", "user guides", "knowledge base articles"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "mentoring"
+label = "Mentoring"
+aliases = ["coaching", "mentorship", "technical mentorship", "growing engineers"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "technical leadership"
+label = "Technical Leadership"
+aliases = ["tech lead", "technical direction", "architectural leadership", "engineering leadership"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "people management"
+label = "People Management"
+aliases = ["team management", "managing teams", "managing engineers", "direct reports", "building teams", "performance reviews"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "security engineering"
+label = "Security Engineering"
+aliases = ["application security", "appsec", "secure coding", "secure development", "devsecops", "product security", "security architecture"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "penetration testing"
+label = "Penetration Testing"
+aliases = ["pentesting", "pen testing", "pentest", "red team", "red teaming", "ethical hacking", "bug bounty"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "threat modeling"
+label = "Threat Modeling"
+aliases = ["threat modelling", "threat analysis", "attack surface", "threat intelligence", "threat detection", "threat hunting"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "siem"
+label = "SIEM"
+aliases = ["security monitoring", "soc analysis", "security operations", "edr", "intrusion detection", "log analysis", "xdr"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "owasp"
+label = "OWASP"
+aliases = ["owasp top 10", "sast", "dast", "static analysis", "vulnerability scanning"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "vulnerability management"
+label = "Vulnerability Management"
+aliases = ["vulnerability assessment", "patch management", "cve", "cves", "vulnerability remediation"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "iam"
+label = "IAM"
+aliases = ["access control", "sso", "single sign-on", "rbac", "active directory", "okta", "identity management"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "oauth"
+label = "OAuth"
+aliases = ["oauth2", "oidc", "openid connect", "saml", "jwt"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "cryptography"
+label = "Cryptography"
+aliases = ["encryption", "tls", "pki", "key management", "applied cryptography", "cryptographic protocols"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "cloud security"
+label = "Cloud Security"
+aliases = ["network security", "firewalls", "zero trust", "container security", "kubernetes security", "secrets management"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "malware analysis"
+label = "Malware Analysis"
+aliases = ["reverse engineering", "digital forensics", "forensics", "dfir", "binary analysis", "exploit development"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "grc"
+label = "GRC"
+aliases = ["security compliance", "security frameworks", "nist", "cis benchmarks", "security audits", "security policies"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "soc 2"
+label = "SOC 2"
+aliases = ["soc2", "iso 27001", "pci dss", "pci-dss", "fedramp", "hipaa compliance", "security certifications"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "gdpr"
+label = "GDPR"
+aliases = ["ccpa", "data protection", "privacy regulations", "privacy compliance", "data privacy", "privacy engineering"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "quantitative"
+label = "Quantitative Analysis"
+aliases = ["quantitative research", "quantitative analysis", "quantitative modeling", "quantitative finance", "quant research", "quantitative methods"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "systematic"
+label = "Systematic Trading"
+aliases = ["systematic strategies", "quantitative trading", "systematic trading"]
+case_sensitive = false
+require_context = ["trading", "strategies", "quant", "alpha", "portfolio", "market", "hedge", "futures"]
+
+[[skill]]
+id = "backtesting"
+label = "Backtesting"
+aliases = ["back-testing", "back testing", "strategy research", "simulation framework", "alpha research", "signal research"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "algorithmic trading"
+label = "Algorithmic Trading"
+aliases = ["algo trading", "automated trading", "execution algorithms", "trading systems", "trading strategies", "execution trading"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "hft"
+label = "High Frequency Trading"
+aliases = ["high frequency trading", "high-frequency trading", "market making", "electronic trading", "market microstructure", "order books"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "derivatives pricing"
+label = "Derivatives Pricing"
+aliases = ["options pricing", "derivatives", "fixed income", "quantitative pricing", "volatility modeling", "greeks", "exotics"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "portfolio optimization"
+label = "Portfolio Optimization"
+aliases = ["portfolio construction", "asset allocation", "portfolio management", "mean-variance", "factor models"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "risk modeling"
+label = "Risk Modeling"
+aliases = ["risk models", "value at risk", "var models", "stress testing models", "credit risk modeling", "market risk"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "monte carlo"
+label = "Monte Carlo"
+aliases = ["monte carlo simulation", "monte carlo methods", "stochastic calculus", "stochastic processes", "stochastic modeling"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "kdb+"
+label = "kdb+"
+aliases = ["kdb", "q/kdb", "kdb+/q", "kdb q"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "numerical methods"
+label = "Numerical Methods"
+aliases = ["numerical analysis", "numerical optimization", "convex optimization", "linear programming", "optimization algorithms", "operations research"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "linear algebra"
+label = "Linear Algebra"
+aliases = ["probability theory", "probability", "applied mathematics", "calculus", "mathematical modeling", "discrete mathematics"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "econometrics"
+label = "Econometrics"
+aliases = ["panel data", "econometric models", "applied economics", "macroeconomics", "microeconomics", "economic analysis"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "financial modeling"
+label = "Financial Modeling"
+aliases = ["financial modelling", "financial models", "dcf", "lbo modeling", "three-statement models", "valuation modeling"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "financial analysis"
+label = "Financial Analysis"
+aliases = ["financial analytics", "variance analysis", "profitability analysis", "unit economics", "cost analysis", "business cases"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "fp&a"
+label = "FP&A"
+aliases = ["financial planning", "budgeting", "budget planning", "financial forecasting", "annual operating plan"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "gaap"
+label = "GAAP"
+aliases = ["us gaap", "u.s. gaap", "ifrs", "accounting standards", "statutory accounting"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "financial reporting"
+label = "Financial Reporting"
+aliases = ["financial statements", "month-end close", "financial close", "management reporting", "sec reporting", "consolidation"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "accounts payable"
+label = "Accounts Payable"
+aliases = ["accounts receivable", "billing", "invoicing", "collections", "order to cash", "procure to pay"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "general ledger"
+label = "General Ledger"
+aliases = ["journal entries", "reconciliation", "reconciliations", "account reconciliation", "bookkeeping", "chart of accounts"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "auditing"
+label = "Auditing"
+aliases = ["internal audit", "external audit", "audit", "internal controls", "sox", "sarbanes-oxley", "controls testing"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "tax"
+label = "Tax"
+aliases = ["tax compliance", "tax planning", "transfer pricing", "sales tax", "indirect tax", "tax accounting"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "cpa"
+label = "CPA"
+aliases = ["certified public accountant", "cma", "cfa", "chartered accountant", "acca", "cfa charter"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "netsuite"
+label = "NetSuite"
+aliases = ["quickbooks", "xero", "sap", "sap erp", "oracle erp", "erp systems", "oracle fusion"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "anaplan"
+label = "Anaplan"
+aliases = ["hyperion", "adaptive insights", "planful", "essbase", "epm"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "revenue recognition"
+label = "Revenue Recognition"
+aliases = ["asc 606", "revenue accounting", "deferred revenue", "saas metrics", "subscription billing"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "treasury"
+label = "Treasury"
+aliases = ["cash management", "cash flow forecasting", "liquidity management", "capital markets", "fx hedging"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "valuation"
+label = "Valuation"
+aliases = ["m&a", "mergers and acquisitions", "due diligence", "investment analysis", "equity research", "private equity"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "risk management"
+label = "Risk Management"
+aliases = ["risk assessment", "enterprise risk", "operational risk", "risk mitigation", "risk controls", "credit risk"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "compliance"
+label = "Compliance"
+aliases = ["regulatory compliance", "kyc", "aml", "anti-money laundering", "regulatory reporting", "financial regulation"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "contract drafting"
+label = "Contract Drafting"
+aliases = ["contract negotiation", "contract review", "commercial contracts", "drafting agreements", "contract management", "vendor agreements"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "legal research"
+label = "Legal Research"
+aliases = ["westlaw", "lexisnexis", "legal analysis", "legal writing", "case law", "statutory interpretation", "briefs"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "litigation"
+label = "Litigation"
+aliases = ["dispute resolution", "arbitration", "e-discovery", "ediscovery", "depositions", "trial preparation"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "intellectual property"
+label = "Intellectual Property"
+aliases = ["patents", "patent prosecution", "trademarks", "copyright", "trade secrets", "licensing agreements", "open source licensing"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "corporate law"
+label = "Corporate Law"
+aliases = ["corporate governance", "securities law", "corporate transactions", "venture financing", "entity formation", "board matters"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "employment law"
+label = "Employment Law"
+aliases = ["labor law", "labour law", "employee relations law", "immigration law"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "privacy law"
+label = "Privacy Law"
+aliases = ["data protection law", "privacy counsel", "privacy impact assessments", "dpia", "cookie compliance"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "regulatory affairs"
+label = "Regulatory Affairs"
+aliases = ["regulatory strategy", "policy analysis", "government affairs", "public policy", "regulatory filings", "legislative analysis"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "talent acquisition"
+label = "Talent Acquisition"
+aliases = ["recruiting", "recruitment", "full-cycle recruiting", "technical recruiting", "executive search", "campus recruiting", "university recruiting"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "candidate sourcing"
+label = "Candidate Sourcing"
+aliases = ["sourcing candidates", "boolean search", "talent sourcing", "passive candidates", "candidate outreach", "talent mapping"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "applicant tracking systems"
+label = "Applicant Tracking Systems"
+aliases = ["ats", "greenhouse ats", "lever ats", "workable", "ashby", "icims", "candidate pipeline"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "interviewing"
+label = "Interviewing"
+aliases = ["interview scheduling", "interview process design", "structured interviews", "candidate experience", "offer negotiation", "closing candidates"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "employer branding"
+label = "Employer Branding"
+aliases = ["talent branding", "recruitment marketing", "employee value proposition", "career site"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "employee onboarding"
+label = "Employee Onboarding"
+aliases = ["new hire onboarding", "orientation programs", "offboarding", "employee lifecycle"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "employee relations"
+label = "Employee Relations"
+aliases = ["employee engagement", "conflict resolution", "workplace investigations", "employee experience", "hr business partnering", "hr partner"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "compensation"
+label = "Compensation and Benefits"
+aliases = ["compensation and benefits", "total rewards", "benefits administration", "compensation analysis", "equity compensation", "payroll", "job leveling"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "hris"
+label = "HRIS"
+aliases = ["workday", "bamboohr", "adp", "hr systems", "hr information systems", "people systems", "successfactors"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "performance management"
+label = "Performance Management"
+aliases = ["talent management", "succession planning", "performance reviews process", "calibration", "talent reviews"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "learning and development"
+label = "Learning and Development"
+aliases = ["l&d", "training programs", "leadership development", "training design", "instructional design", "organizational development", "curriculum development"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "diversity and inclusion"
+label = "Diversity and Inclusion"
+aliases = ["dei", "inclusive hiring", "belonging", "inclusion programs"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "workforce planning"
+label = "Workforce Planning"
+aliases = ["headcount planning", "org design", "organizational design", "capacity planning", "people analytics", "hr analytics", "workforce analytics"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "salesforce"
+label = "Salesforce"
+aliases = ["sfdc", "salesforce crm", "apex", "salesforce administration"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "hubspot"
+label = "HubSpot"
+aliases = []
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "crm"
+label = "CRM"
+aliases = ["customer relationship management", "crm systems", "crm tools", "crm software"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "account management"
+label = "Account Management"
+aliases = ["key accounts", "strategic accounts", "client management", "account planning", "client relationships", "customer relationships", "relationship management"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "prospecting"
+label = "Prospecting"
+aliases = ["cold calling", "outbound sales", "lead qualification", "outbound prospecting", "sales development", "cold outreach", "lead generation"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "pipeline management"
+label = "Pipeline Management"
+aliases = ["pipeline generation", "sales pipeline", "deal management", "deal cycles", "sales cycle", "closing deals", "sales operations"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "enterprise sales"
+label = "Enterprise Sales"
+aliases = ["b2b sales", "saas sales", "complex sales", "strategic sales", "mid-market sales", "full sales cycle", "channel sales"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "consultative selling"
+label = "Consultative Selling"
+aliases = ["solution selling", "challenger sale", "meddpicc", "spin selling", "value selling", "sales methodology", "sales methodologies"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "saas"
+label = "SaaS"
+aliases = ["b2b saas", "subscription software", "cloud software", "b2b", "enterprise software"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "negotiation"
+label = "Negotiation"
+aliases = ["negotiating", "commercial negotiation", "deal negotiation", "pricing and packaging", "pricing strategy", "contract terms"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "customer success"
+label = "Customer Success"
+aliases = ["client success", "customer retention", "customer health", "customer advocacy", "customer lifecycle", "customer engagement", "customer journey"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "renewals"
+label = "Renewals"
+aliases = ["renewal management", "churn reduction", "upselling", "upsell", "cross-selling", "expansion revenue", "net revenue retention"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "customer onboarding"
+label = "Customer Onboarding"
+aliases = ["customer implementation", "implementation management", "client onboarding", "customer training", "product adoption"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "customer support"
+label = "Customer Support"
+aliases = ["technical support", "support tickets", "customer service", "help desk", "service desk", "tier 2 support", "support operations"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "zendesk"
+label = "Zendesk"
+aliases = ["intercom", "freshdesk", "servicenow", "helpscout", "support tooling"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "troubleshooting"
+label = "Troubleshooting"
+aliases = ["root cause analysis", "debugging", "issue diagnosis"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "solution design"
+label = "Solution Design"
+aliases = ["solutions architecture", "solution architecture", "technical solutions", "customer architecture", "reference architectures", "technical discovery"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "technical demos"
+label = "Technical Demos"
+aliases = ["product demos", "demos", "demonstrations", "technical presentations", "sales engineering", "pre-sales", "presales"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "proof of concept"
+label = "Proof of Concept"
+aliases = ["poc", "pocs", "proofs of concept", "technical evaluations", "technical validation"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "api integration"
+label = "API Integration"
+aliases = ["integrations", "third-party integrations", "webhooks", "sdk integration", "integration engineering", "solution integration", "etl integration"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "rfp"
+label = "RFP"
+aliases = ["rfps", "rfi", "rfis", "security questionnaires", "bid management"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "seo"
+label = "SEO"
+aliases = ["search engine optimization", "search engine optimisation", "technical seo", "keyword research", "link building", "organic search"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "paid media"
+label = "Paid Media"
+aliases = ["paid search", "google ads", "ppc", "sem", "paid social", "facebook ads", "linkedin ads", "media buying", "display advertising"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "content marketing"
+label = "Content Marketing"
+aliases = ["content strategy", "content creation", "editorial calendar", "blogging", "thought leadership", "content programs"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "email marketing"
+label = "Email Marketing"
+aliases = ["lifecycle marketing", "crm marketing", "newsletters", "drip campaigns", "email campaigns", "retention marketing"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "marketing automation"
+label = "Marketing Automation"
+aliases = ["marketo", "pardot", "eloqua", "braze", "iterable", "customer.io", "klaviyo", "segment cdp"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "social media"
+label = "Social Media"
+aliases = ["social media marketing", "community management", "social strategy", "influencer marketing", "social content"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "brand strategy"
+label = "Brand Strategy"
+aliases = ["branding", "brand positioning", "brand identity", "brand management", "brand messaging", "creative direction"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "copywriting"
+label = "Copywriting"
+aliases = ["copy editing", "copyediting", "creative writing", "storytelling"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "product marketing"
+label = "Product Marketing"
+aliases = ["go-to-market", "gtm", "gtm strategy", "product launches", "positioning", "competitive intelligence", "sales enablement", "launch planning"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "demand generation"
+label = "Demand Generation"
+aliases = ["demand gen", "account-based marketing", "abm", "field marketing", "lead nurturing", "marketing funnel", "pipeline marketing"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "growth marketing"
+label = "Growth Marketing"
+aliases = ["growth hacking", "performance marketing", "conversion optimization", "cro", "user acquisition", "acquisition channels", "growth experiments"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "campaign management"
+label = "Campaign Management"
+aliases = ["marketing campaigns", "campaign planning", "campaign analytics", "campaign execution", "integrated campaigns", "marketing operations"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "market research"
+label = "Market Research"
+aliases = ["competitive analysis", "market analysis", "market sizing", "customer research", "industry analysis", "consumer insights", "survey research"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "public relations"
+label = "Public Relations"
+aliases = ["media relations", "press releases", "corporate communications", "internal communications", "crisis communications", "communications strategy", "speechwriting"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "event marketing"
+label = "Event Marketing"
+aliases = ["event planning", "event management", "conferences", "webinars", "trade shows", "community events"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "adobe creative suite"
+label = "Adobe Creative Suite"
+aliases = ["photoshop", "adobe illustrator", "indesign", "premiere pro", "after effects", "adobe creative cloud", "canva"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "developer relations"
+label = "Developer Relations"
+aliases = ["devrel", "developer advocacy", "developer evangelism", "developer community", "developer education", "sample apps", "developer experience"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "product management"
+label = "Product Management"
+aliases = ["product strategy", "product ownership", "product owner", "product development", "product lifecycle", "product discovery", "feature prioritization"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "roadmapping"
+label = "Roadmapping"
+aliases = ["roadmap", "product roadmap", "roadmap planning", "strategic roadmaps", "release roadmap", "backlog prioritization", "backlog management"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "product requirements"
+label = "Product Requirements"
+aliases = ["prd", "prds", "user stories", "requirements gathering", "acceptance criteria", "functional specifications", "product specs", "business requirements"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "stakeholder management"
+label = "Stakeholder Management"
+aliases = ["stakeholder communication", "cross-functional collaboration", "cross-functional leadership", "executive communication", "executive presentations", "influencing without authority", "stakeholder alignment"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "okrs"
+label = "OKRs"
+aliases = ["okr", "goal setting", "quarterly planning", "success metrics", "north star metrics"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "program management"
+label = "Program Management"
+aliases = ["project management", "pmp", "program delivery", "technical program management", "tpm", "program planning", "project planning", "delivery management"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "release management"
+label = "Release Management"
+aliases = ["release planning", "release engineering", "launch coordination", "release trains", "change control", "deployment planning"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "vendor management"
+label = "Vendor Management"
+aliases = ["vendor selection", "procurement", "sourcing strategy", "supplier management", "contract vendors", "strategic sourcing", "vendor relationships"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "change management"
+label = "Change Management"
+aliases = ["organizational change", "transformation programs", "digital transformation", "process change", "transition planning", "adoption programs"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "process improvement"
+label = "Process Improvement"
+aliases = ["six sigma", "continuous improvement", "kaizen", "process optimization", "process automation", "workflow automation", "operational efficiency", "process design"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "operations management"
+label = "Operations Management"
+aliases = ["business operations", "bizops", "operations strategy", "strategy and operations", "operational excellence", "operational planning", "chief of staff"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "supply chain"
+label = "Supply Chain"
+aliases = ["supply chain management", "logistics", "inventory management", "warehouse operations", "fulfillment", "procurement operations"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "business analysis"
+label = "Business Analysis"
+aliases = ["business analytics", "requirements analysis", "business process modeling", "bpmn", "gap analysis", "process mapping", "use cases"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "strategic planning"
+label = "Strategic Planning"
+aliases = ["corporate strategy", "business strategy", "strategy development", "market strategy", "strategic initiatives", "business planning", "business case development"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "budget management"
+label = "Budget Management"
+aliases = ["cost management", "cost control", "resource planning", "resource allocation", "p&l management", "p&l ownership", "financial stewardship"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "healthcare"
+label = "Healthcare"
+aliases = ["clinical", "clinical research", "clinical trials", "ehr", "epic systems", "hl7", "fhir", "patient care", "healthcare analytics"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "figma"
+label = "Figma"
+aliases = ["figjam", "design tools", "sketch app", "adobe xd", "invision", "framer"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "prototyping"
+label = "Prototyping"
+aliases = ["wireframing", "wireframes", "mockups", "interactive prototypes", "high-fidelity prototypes", "low-fidelity prototypes", "rapid prototyping"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "interaction design"
+label = "Interaction Design"
+aliases = ["interaction patterns", "ux design", "user experience design", "user flows", "service design", "experience design", "user journeys"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "visual design"
+label = "Visual Design"
+aliases = ["ui design", "user interface design", "graphic design", "typography", "layout design", "iconography", "visual identity", "brand design"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "design systems"
+label = "Design Systems"
+aliases = ["design system", "component libraries", "design tokens", "pattern libraries", "style guides", "ui kits"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "information architecture"
+label = "Information Architecture"
+aliases = ["content architecture", "navigation design", "site maps", "taxonomy design", "card sorting", "tree testing"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "motion design"
+label = "Motion Design"
+aliases = ["animation", "motion graphics", "micro-interactions", "video production", "3d animation", "storyboarding"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "user research"
+label = "User Research"
+aliases = ["ux research", "user interviews", "customer interviews", "contextual inquiry", "field research", "ethnography", "diary studies", "research synthesis", "customer discovery"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "usability testing"
+label = "Usability Testing"
+aliases = ["usability studies", "usability evaluation", "heuristic evaluation", "user testing", "moderated testing", "unmoderated testing", "think-aloud"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "survey design"
+label = "Survey Design"
+aliases = ["surveys", "questionnaire design", "survey methodology", "survey analysis", "nps", "csat", "sampling methods"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "qualitative research"
+label = "Qualitative Research"
+aliases = ["qualitative analysis", "thematic analysis", "affinity mapping", "qualitative methods", "interview analysis", "mixed methods", "qual research"]
+case_sensitive = false
+require_context = []
+
+[[skill]]
+id = "accessibility design"
+label = "Accessibility"
+aliases = ["accessibility", "inclusive design", "universal design", "screen readers", "section 508", "assistive technology"]
+case_sensitive = false
+require_context = []
