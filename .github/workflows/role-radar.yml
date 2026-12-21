@@ -71,7 +71,9 @@ jobs:
           fi
       - name: Encode, evaluate, check source freshness and reconcile every score
         working-directory: projects/role-radar
-        run: python -u pipeline.py
+        run: |
+          python -u pipeline.py
+          node --test edge/checks.mjs
       - uses: actions/upload-artifact@v4
         with:
           name: approved-index

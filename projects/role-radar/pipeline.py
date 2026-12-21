@@ -167,7 +167,18 @@ def main():
     matrix,cache,usage=refresh(rows,encoder,cache,count)
     queries=encoder.embed(list(TRACKS.values()))
     checks=evaluate(encoder)
-    check=parity(rows,encoder,matrix,queries)
+    # Repeat full verification on change or explicit runs. Scheduled runs keep
+    # a small deterministic sample so the cache has a genuine operational benefit.
+    if os.getenv("GITHUB_EVENT_NAME")=="schedule" and prev.get('version')==VERSION and prev.get('parity'):
+        sample=np.linspace(0,len(rows)-1,min(8,len(rows)),dtype=int)
+        fresh=encoder.embed([rows[i][1] for i in sample])
+        if not np.allclose(fresh,matrix[sample],atol=2e-5,rtol=0):
+            raise RuntimeError("Sample drift. Stop publication.")
+        check={**prev['parity'],'verified_sample':len(sample),
+               'note':f"Last full rebuild at {prev['parity'].get('verified_at',prev['built'])}. This scheduled run rechecked {len(sample)} evenly spaced vectors."}
+    else:
+        check=parity(rows,encoder,matrix,queries)
+        check['verified_at']=now()
     print('PARITY',check,'EVAL',checks,flush=True)
     ranked=score(rows,matrix,queries)
     approved=checks['hybrid']['top1']>=8 and check['matching_top10']==len(TRACKS)

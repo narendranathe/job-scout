@@ -4,3 +4,4 @@ deps/
 out/
 previous/
 *.tmp
+report.json

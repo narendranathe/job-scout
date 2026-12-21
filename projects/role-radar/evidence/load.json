@@ -1,0 +1,118 @@
+{
+  "started": "2026-12-21T01:54:03.384Z",
+  "runtime": "v22.24.0",
+  "cpu": 4,
+  "runner": "50710486917",
+  "sha": "8f0b33d5f72088b353a04d6a4ea1c9621f0c4475",
+  "origin": "https://role-radar.narendranath9.chatgpt.site",
+  "controlled": [
+    {
+      "size": 100,
+      "requests": 1200,
+      "concurrency": 8,
+      "seconds": 0.2,
+      "rps": 6056.14,
+      "p50_ms": 1.15,
+      "p95_ms": 2.22,
+      "p99_ms": 2.59,
+      "errors": 0,
+      "modes": {
+        "verified": 1200
+      }
+    },
+    {
+      "size": 500,
+      "requests": 1200,
+      "concurrency": 8,
+      "seconds": 0.28,
+      "rps": 4300.64,
+      "p50_ms": 1.71,
+      "p95_ms": 2.75,
+      "p99_ms": 3.7,
+      "errors": 0,
+      "modes": {
+        "verified": 1200
+      }
+    },
+    {
+      "size": 1000,
+      "requests": 1200,
+      "concurrency": 8,
+      "seconds": 0.37,
+      "rps": 3261.59,
+      "p50_ms": 2.36,
+      "p95_ms": 3.69,
+      "p99_ms": 4.05,
+      "errors": 0,
+      "modes": {
+        "verified": 1200
+      }
+    },
+    {
+      "size": 2000,
+      "requests": 1200,
+      "concurrency": 8,
+      "seconds": 0.54,
+      "rps": 2225.81,
+      "p50_ms": 3.58,
+      "p95_ms": 4.27,
+      "p99_ms": 4.37,
+      "errors": 0,
+      "modes": {
+        "verified": 1200
+      }
+    }
+  ],
+  "live": [
+    {
+      "requests": 36,
+      "concurrency": 1,
+      "seconds": 9,
+      "rps": 4,
+      "p50_ms": 41.77,
+      "p95_ms": 60.36,
+      "p99_ms": 256.2,
+      "errors": 0,
+      "modes": {
+        "verified": 36
+      }
+    },
+    {
+      "requests": 36,
+      "concurrency": 3,
+      "seconds": 4.5,
+      "rps": 8,
+      "p50_ms": 42.82,
+      "p95_ms": 161.36,
+      "p99_ms": 288.97,
+      "errors": 0,
+      "modes": {
+        "verified": 36
+      }
+    },
+    {
+      "requests": 36,
+      "concurrency": 6,
+      "seconds": 4.5,
+      "rps": 8,
+      "p50_ms": 42.77,
+      "p95_ms": 164.77,
+      "p99_ms": 165.91,
+      "errors": 0,
+      "modes": {
+        "verified": 36
+      }
+    }
+  ],
+  "health": {
+    "mode": "verified",
+    "issue": null,
+    "stale": false,
+    "exported": "2026-12-21T01:23:05.920819+00:00",
+    "run": "50709457664",
+    "source": "cc3df38a0749f70c7679f77249990687b6a6bdd3",
+    "count": 500,
+    "ok": true
+  },
+  "finished": "2026-12-21T01:54:26.711Z"
+}
