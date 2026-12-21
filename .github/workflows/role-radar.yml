@@ -62,8 +62,9 @@ jobs:
         working-directory: projects/role-radar
         run: |
           set -euo pipefail
-          git fetch --no-tags --depth 1 origin '+refs/heads/radar-data*:refs/remotes/origin/radar-data*'
-          if git show-ref --quiet --verify refs/remotes/origin/radar-data; then
+          existing=$(git ls-remote --heads origin refs/heads/radar-data)
+          if [ -n "$existing" ]; then
+            git fetch --no-tags --depth 1 origin refs/heads/radar-data:refs/remotes/origin/radar-data
             mkdir -p previous
             git show origin/radar-data:latest.json > previous/latest.json
             git show origin/radar-data:cache.json > previous/cache.json
@@ -95,8 +96,9 @@ jobs:
         working-directory: publication
         run: |
           set -euo pipefail
-          git fetch --no-tags --depth 1 origin '+refs/heads/radar-data*:refs/remotes/origin/radar-data*'
-          if git show-ref --quiet --verify refs/remotes/origin/radar-data; then
+          existing=$(git ls-remote --heads origin refs/heads/radar-data)
+          if [ -n "$existing" ]; then
+            git fetch --no-tags --depth 1 origin refs/heads/radar-data:refs/remotes/origin/radar-data
             git switch -c radar-data origin/radar-data
           else
             git switch --orphan radar-data
