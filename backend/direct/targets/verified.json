@@ -1,12 +1,15 @@
 {
   "_comment": "Verification results (python -m direct verify-targets). Per target: _verified = last live probe (status, date, http, count, requests) or a by-design skip; _compliance.tos_reviewed_on = date of the last human ToS review (stale after 180 days). hosts = decision-time robots.txt hash per collected host (drift = robots.txt now disallows a collected path). Entries carry only 'company' plus underscore keys so the target loader ignores them. No candidate facts (R5).",
-  "generated_on": "2026-12-17",
+  "generated_on": "2026-12-21",
   "hosts": {
     "aexp.wd5.myworkdayjobs.com": {
-      "checked_on": "2026-12-17",
-      "decided_on": null,
+      "changed_on": null,
+      "checked_on": "2026-12-21",
+      "decided_on": "2026-12-21",
       "disallowed_paths": [],
-      "robots_status": "unreachable"
+      "drift": null,
+      "robots_sha256": null,
+      "robots_status": "absent"
     },
     "api.ashbyhq.com": {
       "changed_on": null,
@@ -28,7 +31,7 @@
     },
     "apply.careers.microsoft.com": {
       "changed_on": null,
-      "checked_on": "2026-12-17",
+      "checked_on": "2026-12-21",
       "decided_on": "2026-12-17",
       "disallowed_paths": [],
       "drift": null,
@@ -36,10 +39,13 @@
       "robots_status": "fetched"
     },
     "bnymellon.wd1.myworkdayjobs.com": {
-      "checked_on": "2026-12-17",
-      "decided_on": null,
+      "changed_on": null,
+      "checked_on": "2026-12-21",
+      "decided_on": "2026-12-21",
       "disallowed_paths": [],
-      "robots_status": "unreachable"
+      "drift": null,
+      "robots_sha256": null,
+      "robots_status": "absent"
     },
     "boards-api.greenhouse.io": {
       "changed_on": null,
@@ -60,10 +66,13 @@
       "robots_status": "fetched"
     },
     "cisco.wd1.myworkdayjobs.com": {
-      "checked_on": "2026-12-17",
-      "decided_on": null,
+      "changed_on": null,
+      "checked_on": "2026-12-21",
+      "decided_on": "2026-12-21",
       "disallowed_paths": [],
-      "robots_status": "unreachable"
+      "drift": null,
+      "robots_sha256": null,
+      "robots_status": "absent"
     },
     "crowdstrike.wd5.myworkdayjobs.com": {
       "changed_on": null,
@@ -75,14 +84,17 @@
       "robots_status": "fetched"
     },
     "deloitte.wd5.myworkdayjobs.com": {
-      "checked_on": "2026-12-17",
-      "decided_on": null,
+      "changed_on": null,
+      "checked_on": "2026-12-21",
+      "decided_on": "2026-12-21",
       "disallowed_paths": [],
-      "robots_status": "unreachable"
+      "drift": null,
+      "robots_sha256": null,
+      "robots_status": "absent"
     },
     "explore.jobs.netflix.net": {
       "changed_on": null,
-      "checked_on": "2026-12-17",
+      "checked_on": "2026-12-21",
       "decided_on": "2026-12-17",
       "disallowed_paths": [],
       "drift": null,
@@ -90,10 +102,13 @@
       "robots_status": "fetched"
     },
     "mastercard.wd1.myworkdayjobs.com": {
-      "checked_on": "2026-12-17",
-      "decided_on": null,
+      "changed_on": null,
+      "checked_on": "2026-12-21",
+      "decided_on": "2026-12-21",
       "disallowed_paths": [],
-      "robots_status": "unreachable"
+      "drift": null,
+      "robots_sha256": "5e6710dd8e28e2980102b71d25160b2dd009d5f21926d20ad0895cf76e6fa531",
+      "robots_status": "fetched"
     },
     "morganstanley.eightfold.ai": {
       "changed_on": null,
@@ -105,22 +120,31 @@
       "robots_status": "fetched"
     },
     "nvidia.wd5.myworkdayjobs.com": {
-      "checked_on": "2026-12-17",
-      "decided_on": null,
+      "changed_on": null,
+      "checked_on": "2026-12-21",
+      "decided_on": "2026-12-21",
       "disallowed_paths": [],
-      "robots_status": "unreachable"
+      "drift": null,
+      "robots_sha256": "7759fe3fae68211164409fd1c6c9f8d577c0e9e12b5cdbe5bdd3656245f25902",
+      "robots_status": "fetched"
     },
     "paloaltonetworks.wd5.myworkdayjobs.com": {
-      "checked_on": "2026-12-17",
-      "decided_on": null,
+      "changed_on": null,
+      "checked_on": "2026-12-21",
+      "decided_on": "2026-12-21",
       "disallowed_paths": [],
-      "robots_status": "unreachable"
+      "drift": null,
+      "robots_sha256": "52199edd533846a45cad42df20146fa2499793f2bcf3dd563906c5ddcee2d130",
+      "robots_status": "fetched"
     },
     "paypal.wd1.myworkdayjobs.com": {
-      "checked_on": "2026-12-17",
-      "decided_on": null,
+      "changed_on": null,
+      "checked_on": "2026-12-21",
+      "decided_on": "2026-12-21",
       "disallowed_paths": [],
-      "robots_status": "unreachable"
+      "drift": null,
+      "robots_sha256": "bfd4bc1dbf0f81ebff89ac4ac6edf77b82d67b8ce5802bdcdcb018cfd3a89a6a",
+      "robots_status": "fetched"
     },
     "salesforce.wd12.myworkdayjobs.com": {
       "changed_on": null,
@@ -132,22 +156,31 @@
       "robots_status": "fetched"
     },
     "snapchat.wd1.myworkdayjobs.com": {
-      "checked_on": "2026-12-17",
-      "decided_on": null,
+      "changed_on": null,
+      "checked_on": "2026-12-21",
+      "decided_on": "2026-12-21",
       "disallowed_paths": [],
-      "robots_status": "unreachable"
+      "drift": null,
+      "robots_sha256": "83706e675c31e5cc42d2a5a3876757e1e6fd983f2aae626c8b243b63aa6e982a",
+      "robots_status": "fetched"
     },
     "statestreet.wd5.myworkdayjobs.com": {
-      "checked_on": "2026-12-17",
-      "decided_on": null,
+      "changed_on": null,
+      "checked_on": "2026-12-21",
+      "decided_on": "2026-12-21",
       "disallowed_paths": [],
-      "robots_status": "unreachable"
+      "drift": null,
+      "robots_sha256": null,
+      "robots_status": "absent"
     },
     "target.wd1.myworkdayjobs.com": {
-      "checked_on": "2026-12-17",
-      "decided_on": null,
+      "changed_on": null,
+      "checked_on": "2026-12-21",
+      "decided_on": "2026-12-21",
       "disallowed_paths": [],
-      "robots_status": "unreachable"
+      "drift": null,
+      "robots_sha256": null,
+      "robots_status": "absent"
     },
     "walmart.wd504.myworkdayjobs.com": {
       "changed_on": null,
@@ -172,7 +205,7 @@
   "targets": [
     {
       "_verified": {
-        "checked_on": "2026-12-17",
+        "checked_on": "2026-12-21",
         "count": null,
         "detail": "access.enabled is false: never contacted",
         "http_status": null,
@@ -270,14 +303,14 @@
     },
     {
       "_verified": {
-        "checked_on": "2026-12-17",
+        "checked_on": "2026-12-21",
         "count": null,
-        "detail": "challenge page / bot wall detected",
-        "http_status": 429,
-        "probe": "workday.cxs",
-        "requests": 1,
-        "skip_reason": null,
-        "status": "rate_limited"
+        "detail": "access.enabled is false: never contacted",
+        "http_status": null,
+        "probe": null,
+        "requests": 0,
+        "skip_reason": "disabled",
+        "status": "skipped"
       },
       "company": "Amex"
     },
@@ -346,6 +379,9 @@
       "company": "Apple"
     },
     {
+      "_compliance": {
+        "tos_reviewed_on": "2026-12-21"
+      },
       "_verified": {
         "checked_on": "2026-12-17",
         "count": 48,
@@ -394,7 +430,7 @@
     },
     {
       "_verified": {
-        "checked_on": "2026-12-17",
+        "checked_on": "2026-12-21",
         "count": null,
         "detail": "access.enabled is false: never contacted",
         "http_status": null,
@@ -450,14 +486,14 @@
     },
     {
       "_verified": {
-        "checked_on": "2026-12-17",
+        "checked_on": "2026-12-21",
         "count": null,
-        "detail": "challenge page / bot wall detected",
-        "http_status": 429,
-        "probe": "workday.cxs",
-        "requests": 1,
-        "skip_reason": null,
-        "status": "rate_limited"
+        "detail": "access.enabled is false: never contacted",
+        "http_status": null,
+        "probe": null,
+        "requests": 0,
+        "skip_reason": "disabled",
+        "status": "skipped"
       },
       "company": "BNY Mellon"
     },
@@ -570,7 +606,7 @@
     },
     {
       "_verified": {
-        "checked_on": "2026-12-17",
+        "checked_on": "2026-12-21",
         "count": null,
         "detail": "access.enabled is false: never contacted",
         "http_status": null,
@@ -634,14 +670,14 @@
     },
     {
       "_verified": {
-        "checked_on": "2026-12-17",
+        "checked_on": "2026-12-21",
         "count": null,
-        "detail": "challenge page / bot wall detected",
-        "http_status": 429,
-        "probe": "workday.cxs",
-        "requests": 1,
-        "skip_reason": null,
-        "status": "rate_limited"
+        "detail": "access.enabled is false: never contacted",
+        "http_status": null,
+        "probe": null,
+        "requests": 0,
+        "skip_reason": "disabled",
+        "status": "skipped"
       },
       "company": "Cisco"
     },
@@ -838,6 +874,9 @@
       "company": "Cribl"
     },
     {
+      "_compliance": {
+        "tos_reviewed_on": "2026-12-21"
+      },
       "_verified": {
         "checked_on": "2026-12-17",
         "count": 474,
@@ -929,14 +968,14 @@
     },
     {
       "_verified": {
-        "checked_on": "2026-12-17",
+        "checked_on": "2026-12-21",
         "count": null,
-        "detail": "challenge page / bot wall detected",
-        "http_status": 429,
-        "probe": "workday.cxs",
-        "requests": 1,
-        "skip_reason": null,
-        "status": "rate_limited"
+        "detail": "access.enabled is false: never contacted",
+        "http_status": null,
+        "probe": null,
+        "requests": 0,
+        "skip_reason": "disabled",
+        "status": "skipped"
       },
       "company": "Deloitte"
     },
@@ -959,7 +998,7 @@
     },
     {
       "_verified": {
-        "checked_on": "2026-12-17",
+        "checked_on": "2026-12-21",
         "count": null,
         "detail": "access.enabled is false: never contacted",
         "http_status": null,
@@ -1305,14 +1344,14 @@
     },
     {
       "_verified": {
-        "checked_on": "2026-12-17",
-        "count": 81,
-        "detail": "",
-        "http_status": 200,
-        "probe": "greenhouse.jobs",
-        "requests": 1,
-        "skip_reason": null,
-        "status": "ok"
+        "checked_on": "2026-12-21",
+        "count": null,
+        "detail": "access.enabled is false: never contacted",
+        "http_status": null,
+        "probe": null,
+        "requests": 0,
+        "skip_reason": "disabled",
+        "status": "skipped"
       },
       "company": "Hudson River Trading"
     },
@@ -1334,6 +1373,9 @@
       "company": "Hugging Face"
     },
     {
+      "_compliance": {
+        "tos_reviewed_on": "2026-12-21"
+      },
       "_verified": {
         "checked_on": "2026-12-17",
         "count": 137,
@@ -1394,6 +1436,9 @@
       "company": "JP Morgan Chase"
     },
     {
+      "_compliance": {
+        "tos_reviewed_on": "2026-12-21"
+      },
       "_verified": {
         "checked_on": "2026-12-17",
         "count": 58,
@@ -1506,14 +1551,14 @@
     },
     {
       "_verified": {
-        "checked_on": "2026-12-17",
-        "count": null,
-        "detail": "challenge page / bot wall detected",
-        "http_status": 429,
+        "checked_on": "2026-12-21",
+        "count": 480,
+        "detail": "",
+        "http_status": 200,
         "probe": "workday.cxs",
-        "requests": 1,
+        "requests": 2,
         "skip_reason": null,
-        "status": "rate_limited"
+        "status": "ok"
       },
       "company": "Mastercard"
     },
@@ -1570,7 +1615,7 @@
         "tos_reviewed_on": "2026-12-16"
       },
       "_verified": {
-        "checked_on": "2026-12-17",
+        "checked_on": "2026-12-21",
         "count": null,
         "detail": "HTTP 429",
         "http_status": 429,
@@ -1719,14 +1764,14 @@
         "tos_reviewed_on": "2026-12-16"
       },
       "_verified": {
-        "checked_on": "2026-12-17",
-        "count": null,
-        "detail": "HTTP 429",
-        "http_status": 429,
+        "checked_on": "2026-12-21",
+        "count": 145,
+        "detail": "",
+        "http_status": 200,
         "probe": "eightfold.apply_v2",
         "requests": 2,
         "skip_reason": null,
-        "status": "rate_limited"
+        "status": "ok"
       },
       "company": "Netflix"
     },
@@ -1766,14 +1811,14 @@
     },
     {
       "_verified": {
-        "checked_on": "2026-12-17",
+        "checked_on": "2026-12-21",
         "count": null,
-        "detail": "challenge page / bot wall detected",
-        "http_status": 429,
-        "probe": "workday.cxs",
-        "requests": 1,
-        "skip_reason": null,
-        "status": "rate_limited"
+        "detail": "access.enabled is false: never contacted",
+        "http_status": null,
+        "probe": null,
+        "requests": 0,
+        "skip_reason": "disabled",
+        "status": "skipped"
       },
       "company": "NVIDIA"
     },
@@ -1795,6 +1840,9 @@
       "company": "Okta"
     },
     {
+      "_compliance": {
+        "tos_reviewed_on": "2026-12-21"
+      },
       "_verified": {
         "checked_on": "2026-12-17",
         "count": 895,
@@ -1855,28 +1903,31 @@
       "company": "Palantir"
     },
     {
+      "_compliance": {
+        "tos_reviewed_on": "2026-12-21"
+      },
       "_verified": {
-        "checked_on": "2026-12-17",
-        "count": null,
-        "detail": "challenge page / bot wall detected",
-        "http_status": 429,
+        "checked_on": "2026-12-21",
+        "count": 1299,
+        "detail": "",
+        "http_status": 200,
         "probe": "workday.cxs",
-        "requests": 1,
+        "requests": 2,
         "skip_reason": null,
-        "status": "rate_limited"
+        "status": "ok"
       },
       "company": "Palo Alto Networks"
     },
     {
       "_verified": {
-        "checked_on": "2026-12-17",
-        "count": null,
-        "detail": "challenge page / bot wall detected",
-        "http_status": 429,
+        "checked_on": "2026-12-21",
+        "count": 485,
+        "detail": "",
+        "http_status": 200,
         "probe": "workday.cxs",
-        "requests": 1,
+        "requests": 2,
         "skip_reason": null,
-        "status": "rate_limited"
+        "status": "ok"
       },
       "company": "PayPal"
     },
@@ -1899,7 +1950,7 @@
     },
     {
       "_verified": {
-        "checked_on": "2026-12-17",
+        "checked_on": "2026-12-21",
         "count": null,
         "detail": "access.enabled is false: never contacted",
         "http_status": null,
@@ -2240,14 +2291,14 @@
     },
     {
       "_verified": {
-        "checked_on": "2026-12-17",
+        "checked_on": "2026-12-21",
         "count": null,
-        "detail": "challenge page / bot wall detected",
-        "http_status": 429,
-        "probe": "workday.cxs",
-        "requests": 1,
-        "skip_reason": null,
-        "status": "rate_limited"
+        "detail": "access.enabled is false: never contacted",
+        "http_status": null,
+        "probe": null,
+        "requests": 0,
+        "skip_reason": "disabled",
+        "status": "skipped"
       },
       "company": "Snap"
     },
@@ -2317,14 +2368,14 @@
     },
     {
       "_verified": {
-        "checked_on": "2026-12-17",
+        "checked_on": "2026-12-21",
         "count": null,
-        "detail": "challenge page / bot wall detected",
-        "http_status": 429,
-        "probe": "workday.cxs",
-        "requests": 1,
-        "skip_reason": null,
-        "status": "rate_limited"
+        "detail": "access.enabled is false: never contacted",
+        "http_status": null,
+        "probe": null,
+        "requests": 0,
+        "skip_reason": "disabled",
+        "status": "skipped"
       },
       "company": "State Street"
     },
@@ -2364,14 +2415,14 @@
     },
     {
       "_verified": {
-        "checked_on": "2026-12-17",
+        "checked_on": "2026-12-21",
         "count": null,
-        "detail": "challenge page / bot wall detected",
-        "http_status": 429,
-        "probe": "workday.cxs",
-        "requests": 1,
-        "skip_reason": null,
-        "status": "rate_limited"
+        "detail": "access.enabled is false: never contacted",
+        "http_status": null,
+        "probe": null,
+        "requests": 0,
+        "skip_reason": "disabled",
+        "status": "skipped"
       },
       "company": "Target"
     },
@@ -2672,7 +2723,7 @@
     },
     {
       "_verified": {
-        "checked_on": "2026-12-17",
+        "checked_on": "2026-12-21",
         "count": null,
         "detail": "access.enabled is false: never contacted",
         "http_status": null,
