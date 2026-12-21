@@ -1,0 +1,44 @@
+name: Role Radar release verification
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'projects/role-radar/edge/**'
+      - '.github/workflows/role-radar-check.yml'
+permissions:
+  contents: read
+concurrency:
+  group: radar-acceptance
+  cancel-in-progress: false
+jobs:
+  check:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: radar-data
+          path: approved
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check the Worker and run the bounded acceptance test
+        working-directory: projects/role-radar
+        env:
+          RADAR_INDEX: ../../approved/latest.json
+        run: |
+          node --check edge/app.js
+          node --test edge/checks.mjs
+          node edge/load.mjs --public
+      - uses: actions/upload-artifact@v4
+        with:
+          name: role-radar-load-results
+          path: projects/role-radar/report.json
+          retention-days: 30
+
