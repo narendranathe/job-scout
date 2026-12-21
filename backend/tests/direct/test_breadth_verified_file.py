@@ -47,7 +47,9 @@ def test_verified_results_are_consistent_with_the_target_set(verified, targets):
 
 def test_the_first_verification_pass_is_dated_and_budgeted(verified):
     probed = [t["_verified"] for t in verified["targets"] if t["_verified"]["status"] != "skipped" or t["_verified"]["skip_reason"] == "host_rate_limited"]
-    assert probed and all(v["checked_on"] == "2026-12-17" for v in probed)
+    # Dated, and not before the first pass.  Re-running ``verify-targets`` refreshes some of
+    # the dates, so an exact "2026-12-17" would fail the moment anyone refreshes a result.
+    assert probed and all(date.fromisoformat(v["checked_on"]) >= date(2026, 12, 17) for v in probed)
     assert not [v for v in probed if v["status"] not in rules.VERIFY_STATUSES]
 
 
