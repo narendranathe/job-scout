@@ -6,6 +6,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Security - Personal data routes need the owner
+
+Before this change the application tracker, the resume versions and `POST /api/resume` had no auth at all, and anyone who could sign up for the Supabase project passed the vault and profile checks. Now one function, `require_owner` in `backend/routes/_auth.py`, guards every route that touches the owner's data.
+
+- It accepts, in order: OPTIONS (preflight); open development mode (no `API_SECRET` and no `SUPABASE_JWT_SECRET`); `Authorization: Bearer <API_SECRET>` (constant-time compare, the `ALLOWED_ORIGINS` rule for browser callers is unchanged); a signed session cookie with the CSRF header; a Supabase JWT whose email is in `OWNER_EMAIL` (comma separated, not case sensitive). Missing or bad credentials answer 401, a valid JWT for someone else answers 403.
+- With `OWNER_EMAIL` unset every valid JWT still passes, as before, and `GET /api/admin/doctor` reports a new `owner_email` warning. Set `OWNER_EMAIL` on Render.
+- Now behind the gate: every route in `application_routes.py` and `resume_version_routes.py` (blueprint-wide, so a route added later is covered), `POST /api/resume`, `POST /api/verify-pin`, `POST /api/set-pin`, `POST /api/companies/request`, and the vault, admin, scrape and profile routes, which now use the same function instead of their own checks. Public on purpose: `/ping`, `/`, `/api/health`, `/api/stats`, `/api/data`, the roster and taxonomy lists, `/api/direct/*`, `/api/login`, `/api/logout` and `/api/vault/parse-filename`.
+- The admin routes used to accept only the `API_SECRET` token, so a signed-in owner (whose dashboard sends the Supabase token) was refused. They now accept the owner's token.
+- A Supabase token must carry `exp` and `sub`; one that never expires is refused.
+- `backend/tests/test_route_inventory.py` walks the URL map and fails when a route outside its short, commented public list answers an anonymous request. `backend/tests/test_owner_gate.py` covers the credentials above.
+- `SUPABASE_JWT_SECRET` and `OWNER_EMAIL` are cleared for every test in `conftest.py`; two test modules used to set the JWT secret for the whole run.
+
+### Changed - Dashboard sends credentials to the owner routes
+
+- Every call to the tracker, resume versions, scrape, admin and profile routes now sends `authHeaders()` (the Supabase token when signed in, else the saved API token, plus the CSRF token of a PIN session). Tracker and resume-version calls live in `frontend/src/lib/ownerApi.js`.
+- Ids and keys in URL paths go through `encodeURIComponent`. `PATCH` and `DELETE /api/applications/<id>` accept ids with slashes (Workday ids contain them); before, the server answered 404 for them.
+- A failed save, delete, status change or resume-version action shows a short message that stays until closed or 8 seconds pass. A 401 or 403 says sign-in with the owner account is needed. The Pipeline board puts a card back when its status could not be saved.
+- Marking a job applied now adds the full row to the Pipeline board; it used to add the short server reply.
+- The "I have many resumes" card sends the same headers as the other vault calls.
+
 ### Changed - Dashboard works without configuration
 
 - The dashboard no longer needs any `VITE_*` variable. Sign-in is optional and turns on only when both `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` are set; the API base defaults to the page's own origin (`VITE_API_URL`, or the saved setting, points elsewhere). `RENDER_API` and the built-in Render URL are gone; `apiBase()`, `apiUrl()` and `apiAvailable()` in `frontend/src/lib/api.js` replace them. `VITE_STATIC_MODE=1` turns the API off.
