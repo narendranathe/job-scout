@@ -25,6 +25,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - CORS preflight answers allow `PATCH` and the `X-CSRF-Token` header on app, vault and admin routes (shared constants in `core/config.py`).
 - The data export reports the real application status for each job (offer, interview, applied, saved, rejected, strongest first) instead of only applied and saved. The Jobs tab dims and sorts applied, interview and offer alike and shows a pill with the status.
 - The dashboard keeps the static snapshot unless the live feed is newer and not smaller. The header badge shows Live or Static with the data age, a tooltip that says why, and a warning style when the data is older than three hours.
+- The Pages dashboard can reach the API again, and data commits no longer wipe the free Render database. The Pages build now passes the repository variable `VITE_API_URL` to the dashboard (set it to the Render URL; empty means the page's own origin). Render redeployed on every push to main, including the bot's data commits, and each redeploy reset the SQLite database. `render.yaml` now has a build filter (`backend/**`, `Dockerfile`, `render.yaml`), the data commit message carries `[skip render]`, and `API_SECRET`, `OWNER_EMAIL` and `ALLOWED_ORIGINS` are declared without values so they are set in the Render dashboard. `backend/tests/test_render_config.py` pins this.
 
 ### Added — Direct Sourcing (2026-12-17)
 
