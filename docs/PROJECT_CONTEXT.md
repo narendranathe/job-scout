@@ -1,0 +1,81 @@
+# JobScout project context
+
+Last updated: 2026-12-22. Read this first in any new working session. It is the saved memory of the project: what it is, how it runs, what changed, what is still open, and the rules for changing it. Facts here were checked against the code and the live services on the date above; check the code before relying on a detail that may have moved.
+
+## What JobScout is
+
+A free, one-owner job hunt tool for a data or machine learning engineer. Goals, in order:
+
+1. **Discover**: scrape about 150 company career pages (Greenhouse, Lever, Ashby, SmartRecruiters, BambooHR, Workday, plus browser targets) and keep postings fresh.
+2. **Score**: rate each job against the owner's profile and resume. The dashboard has four sliders (Skills, Role Fit, Logistics, Company Tier) that re-weight the stored score.
+3. **Match**: pick the best of about 95 tailored resume PDFs for a job (the resume vault, TF-IDF plus skill match).
+4. **Alert**: Discord or Telegram message when a dream company posts a matching role.
+5. **Track**: application status and history per company.
+6. **Apply**: a separate project (AutoApply) is planned; nothing in this repo does it yet.
+
+Success looks like this: open the dashboard, see fresh relevant jobs in under a minute, know which resume to send, apply, and never lose track. It must stay free, reliable and private. A larger "v4" rewrite (type a career, search every stored posting) is planned in the open issues #133 to #155 and is mostly not built.
+
+## How it runs
+
+| Part | Where | Notes |
+| --- | --- | --- |
+| Dashboard | GitHub Pages, https://narendranathe.github.io/job-scout/ | React and Vite, built by the "Full Sweep & Deploy" workflow. Shows jobs from a static snapshot (`frontend/public/api-data.json`) and from the API when it is newer and not smaller. |
+| API | Render free web service `jobscout-api`, https://jobscout-api-lasz.onrender.com | Flask and gunicorn, one worker, SQLite. Blueprint managed from `render.yaml`. Auto-deploys on commit, filtered to `backend/`, `Dockerfile` and `render.yaml`. |
+| Scheduled scrape | GitHub Actions, `scrape-and-deploy.yml` | Runs every two hours except quiet hours, on push to backend or frontend, and by hand. Restores the database from the newest earlier run, scrapes, checks the feed (`check_feed_health.sh`), saves state, commits the feed, deploys Pages. |
+| Other workflows | `ci.yml` (tests on every PR), `direct-sweep.yml` (Direct Sourcing), `role-radar*.yml`, `prefix-cache.yml` | The last three are the owner's side projects. |
+| Direct Sourcing | `backend/direct/`, `docs/direct-sourcing.md` | A newer, stricter collector with per-target coverage status. Experimental. |
+
+Free-tier limits that matter: the Render instance spins down after about 15 minutes idle and keeps its database only until the next restart or deploy. Treat the API's data as a cache. The browser's own storage and the committed feed are the safe copies. Supabase free projects pause after a week of inactivity.
+
+## Who can call the API
+
+One owner gate (`require_owner` in `backend/routes/_auth.py`) guards every route that touches personal data: applications, resume versions, the resume vault, profile and PIN, scrape, admin, company requests. It accepts `Authorization: Bearer <API_SECRET>`, a signed session cookie with a CSRF header, or a Supabase login whose email is in `OWNER_EMAIL`. Public on purpose: `/ping`, `/`, `/api/health`, `/api/stats`, `/api/data`, `/api/direct/*`, the roster routes, `/api/login`, `/api/logout`, `/api/vault/parse-filename`. `backend/tests/test_route_inventory.py` fails if any other route answers an anonymous request.
+
+`ALLOWED_ORIGINS` is enforced inside the gate for Bearer requests that carry a browser origin. The plain `Access-Control-Allow-Origin: *` header on the response is not the protection.
+
+The dashboard sends the saved API token (browser storage key `vault_token`, set in the Settings panel) or the Supabase login token on every gated call.
+
+## Settings by name (never write values in the repo)
+
+- **Render, Environment tab:** `DB_PATH`, `FAST_INTERVAL`, `SCRAPE_DELAY`, `DREAM_COMPANIES`, `DREAM_ROLE_KEYWORDS`, `GITHUB_TOKEN` (files company-request issues; keep it limited to Issues on this repo), `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_JWT_SECRET`, `API_SECRET`, `OWNER_EMAIL`, `ALLOWED_ORIGINS`. Not set yet: `DISCORD_WEBHOOK_URL`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `VAULT_OWNER_PREFIX`, `VAULT_NAME_PREFIXES`.
+- **GitHub, repository variable:** `VITE_API_URL` (the Render URL; the Pages build reads it). As of 2026-12-22 it does not exist yet, so the live dashboard cannot reach the API.
+- **GitHub, repository secrets:** `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (these turn on the sign-in screen in the Pages build), `RENDER_URL` (unused).
+
+## Rules for changing the code
+
+- Backend: `cd backend && python -m pytest` (about 2,300 tests, under a minute, fully offline; `tests/conftest.py` blocks the network and scrubs secrets). Use a virtualenv; the system Python may lack packages.
+- Frontend: `cd frontend && npm ci && npm test && npm run build`. `node_modules` is not tracked. CI uses Node 20.
+- `backend/tests/test_repo_hygiene.py` fails on emoji, personal names in `backend/` or `frontend/src/`, references to local tool files, and issue-number process labels in source. `test_owner_neutral.py` keeps owner-specific names out of code; the vault filename prefix comes from `VAULT_OWNER_PREFIX` and `VAULT_NAME_PREFIXES`.
+- Work in a branch, open a PR, wait for the CI jobs (backend 3.11, backend 3.13, frontend), merge with a merge commit, then check the next scheduled run. A failed or partial fetch must never count as an empty board (see `backend/core/scrape_orchestrator.py`).
+- Writing style the owner wants in prose and docs: plain, simple words; no filler or stock phrases.
+- A `data:` commit from the bot lands every few hours. It carries `[skip render]` so Render does not redeploy and wipe its database.
+
+## What was done (newest first)
+
+- 2026-12-22, PRs #182 and #183: owner gate on all personal-data routes; Pages build reads `VITE_API_URL`; Render build filter and `[skip render]` on data commits; dashboard sends credentials and shows save failures.
+- 2026-12-18 to 12-21, PRs #177 to #181: removed `--preload` so the live scrape thread runs; fixed the 500 when editing an application; Resume Match chip returns real scores; CORS allows PATCH and the CSRF header; export carries real application status; the dashboard keeps the fuller, newer feed and shows its age; failed or partial fetches no longer close real postings; feed health check refuses a feed that shrank more than 25%.
+- 2026-12-17 to 12-18, PRs #168 to #176: pagination fixes, JWT-secret tests, state restore across scheduled runs, offline test harness with CI, Tune sliders wired into ranking, platinum jobs ranked by score, repo hygiene and MIT license, scrapers that raise on failure, frontend without a login wall (vitest), owner-neutral defaults.
+- Before that: Direct Sourcing foundation, honest scoring, safe real-profile mode and coverage breadth (PRs #162 to #166, #180, #181).
+
+## Open work, in rough order
+
+1. Finish the unlock and connect steps in `docs/RUNBOOK_unlock_and_connect.md` (the repository variable, the Supabase decision, a Pages rebuild, checks).
+2. Re-send local applications to the server after it resets, plus backup and import buttons and a CSV export.
+3. Wire dream-job alerts into the scheduled scrape (needs a Discord webhook or Telegram bot as a GitHub secret).
+4. "New since last visit" chip; remember filters and theme.
+5. Per-company coverage on the Companies tab and a "check manually" row for sites that cannot be scraped (most quant firm career pages return nothing).
+6. One-click "apply with top resume" that records the resume used; merge the Tracker and Pipeline tabs.
+7. A durable home for the vault PDFs and tracker (Supabase Storage bucket `resumes` already has code for PDF backup; the Supabase project is paused as of today).
+8. The v4 search work (#139 onward) in small slices. #149, #152, #153 and #154 are too large as written and should be split first.
+
+Known noise: the scrape step warns that many companies "could not be read in full" on most runs. About 20 of 24 browser targets find no postings, and Workday returns 429 from GitHub's shared addresses. It is only a warning.
+
+## Loading this file in a Claude Code CLI session
+
+Claude Code reads a project instructions file by name. The repo keeps that file out of git on purpose, so make a local one that points here:
+
+```bash
+NAME="CLAUDE"; printf '@docs/PROJECT_CONTEXT.md\n' > "$NAME.md"; echo "$NAME.md" >> .git/info/exclude
+```
+
+Cloud sessions and other tools that do not read that file should be told: "Read docs/PROJECT_CONTEXT.md first."
