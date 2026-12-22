@@ -6,6 +6,7 @@ Six routes that drive the dashboard's Tracker/Pipeline tabs:
     POST   /api/applications                   — save/update (upsert by external_id)
     DELETE /api/applications/<ext_id>          — soft-delete (status='removed')
     PATCH  /api/applications/<ext_id>          — partial update (status/notes/resume)
+                                                 (<ext_id> may contain slashes)
     GET    /api/applications/company/<name>    — full company history
     GET    /api/applications/export            — JSON dump for backup
 
@@ -151,7 +152,10 @@ def api_save_application():
         return jsonify({"error": str(e)}), 500
 
 
-@application_bp.route("/api/applications/<ext_id>", methods=["DELETE", "OPTIONS"])
+# The id routes use the ``path`` converter because Workday ids are built from
+# the posting path and contain slashes. A server decodes %2F before routing, so
+# a plain string converter would answer 404 for them.
+@application_bp.route("/api/applications/<path:ext_id>", methods=["DELETE", "OPTIONS"])
 def api_delete_application(ext_id):
     """Soft-delete a job from the tracker (sets status to 'removed')."""
     if request.method == "OPTIONS":
@@ -170,7 +174,7 @@ def api_delete_application(ext_id):
         return jsonify({"error": str(e)}), 500
 
 
-@application_bp.route("/api/applications/<string:ext_id>", methods=["PATCH"])
+@application_bp.route("/api/applications/<path:ext_id>", methods=["PATCH"])
 def patch_application(ext_id):
     """Partially update an application (status, notes, resume_version)."""
     data = request.get_json() or {}
