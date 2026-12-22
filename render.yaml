@@ -5,6 +5,15 @@ services:
     dockerfilePath: ./Dockerfile
     plan: free
     healthCheckPath: /ping
+    # Redeploy only for changes that can alter the image. The Dockerfile copies
+    # backend/ and nothing else, so frontend, docs and the exported data file
+    # (frontend/public/api-data.json) never need a deploy. Each redeploy resets
+    # the free instance's SQLite database.
+    buildFilter:
+      paths:
+        - backend/**
+        - Dockerfile
+        - render.yaml
     envVars:
       - key: DB_PATH
         value: /app/data/jobscout.db
@@ -12,3 +21,12 @@ services:
         value: "300"
       - key: SCRAPE_DELAY
         value: "0.3"
+      # Secrets and owner settings. No value here on purpose: set them in the
+      # Render dashboard (Environment tab). sync: false keeps a Blueprint sync
+      # from overwriting what you typed there.
+      - key: API_SECRET
+        sync: false
+      - key: OWNER_EMAIL
+        sync: false
+      - key: ALLOWED_ORIGINS
+        sync: false
