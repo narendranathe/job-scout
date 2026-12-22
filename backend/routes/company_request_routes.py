@@ -5,18 +5,22 @@ import urllib.request
 
 import flask
 
-from middleware.supabase_auth import require_auth
+from routes._auth import owner_required
 
 company_request_bp = flask.Blueprint("company_request", __name__)
 
 
 @company_request_bp.route("/api/companies/request", methods=["POST"])
-@require_auth
+@owner_required
 def request_company():
     data = flask.request.get_json(silent=True) or {}
     name = (data.get("company_name") or "").strip()
     if not name:
         return flask.jsonify({"error": "company_name required"}), 400
+
+    # Set by the owner gate for a JWT caller; a cookie or dev-mode caller has
+    # no address, so say so plainly instead of leaving the issue unsigned.
+    requested_by = getattr(flask.g, "email", "") or "the dashboard owner"
 
     token = os.environ.get("GITHUB_TOKEN")
     if not token:
@@ -25,7 +29,7 @@ def request_company():
     body = json.dumps({
         "title": f"[Company Request] {name}",
         "body": (
-            f"**Requested by:** {flask.g.email}\n\n"
+            f"**Requested by:** {requested_by}\n\n"
             f"Add scraping support for **{name}**.\n\n"
             "_Auto-filed by job-scout._"
         ),

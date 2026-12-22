@@ -6,11 +6,15 @@ Six routes that drive the dashboard's Tracker/Pipeline tabs:
     POST   /api/applications                   — save/update (upsert by external_id)
     DELETE /api/applications/<ext_id>          — soft-delete (status='removed')
     PATCH  /api/applications/<ext_id>          — partial update (status/notes/resume)
+                                                 (<ext_id> may contain slashes)
     GET    /api/applications/company/<name>    — full company history
     GET    /api/applications/export            — JSON dump for backup
 
-No auth gate — the dashboard owns the data and uses the same DB. If a
-deployment later wants this gated, flip check_api_secret() on the writes.
+Every route needs the owner. The blueprint-wide ``before_request`` below calls
+the shared gate (``routes._auth.require_owner``): the API_SECRET Bearer token,
+a session cookie with CSRF, or a Supabase JWT whose email is in OWNER_EMAIL.
+Preflight (OPTIONS) passes. With neither API_SECRET nor SUPABASE_JWT_SECRET set
+the gate is open, for local development only.
 """
 import json
 import logging
@@ -19,11 +23,16 @@ from datetime import datetime, timezone
 from flask import Blueprint, Response, jsonify, request
 
 from core import config as _config
+from routes._auth import gate_blueprint
 from storage.db import get_conn
 
 log = logging.getLogger("jobscout")
 
 application_bp = Blueprint("application", __name__)
+
+
+# Every route in this blueprint needs the owner, including ones added later.
+gate_blueprint(application_bp)
 
 
 @application_bp.route("/api/applications", methods=["GET"])
@@ -143,7 +152,10 @@ def api_save_application():
         return jsonify({"error": str(e)}), 500
 
 
-@application_bp.route("/api/applications/<ext_id>", methods=["DELETE", "OPTIONS"])
+# The id routes use the ``path`` converter because Workday ids are built from
+# the posting path and contain slashes. A server decodes %2F before routing, so
+# a plain string converter would answer 404 for them.
+@application_bp.route("/api/applications/<path:ext_id>", methods=["DELETE", "OPTIONS"])
 def api_delete_application(ext_id):
     """Soft-delete a job from the tracker (sets status to 'removed')."""
     if request.method == "OPTIONS":
@@ -162,7 +174,7 @@ def api_delete_application(ext_id):
         return jsonify({"error": str(e)}), 500
 
 
-@application_bp.route("/api/applications/<string:ext_id>", methods=["PATCH"])
+@application_bp.route("/api/applications/<path:ext_id>", methods=["PATCH"])
 def patch_application(ext_id):
     """Partially update an application (status, notes, resume_version)."""
     data = request.get_json() or {}

@@ -19,6 +19,11 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 SCRUBBED_ENV = (
     "SUPABASE_URL",
     "SUPABASE_SERVICE_ROLE_KEY",
+    # With a JWT secret set the API stops being open, so a value that leaked
+    # in from a test module or the shell would silently change the auth mode
+    # of every test that expects the open development default.
+    "SUPABASE_JWT_SECRET",
+    "OWNER_EMAIL",
     "GITHUB_TOKEN",
     "DISCORD_WEBHOOK_URL",
     "SLACK_WEBHOOK_URL",
