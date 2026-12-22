@@ -112,6 +112,19 @@ def test_basic_scheme_and_empty_token_get_401(client):
     assert client.get("/api/applications", headers={"Authorization": "Bearer "}).status_code == 401
 
 
+# A browser can only show "sign in with the owner account" if it can read the
+# 401 and 403 answers, so they must carry the CORS headers too.
+@pytest.mark.parametrize("path", PROTECTED_READS)
+def test_refusals_carry_cors_headers(client, path):
+    origin = {"Origin": "https://dashboard.example.org"}
+    denied = client.get(path, headers=origin)
+    assert denied.status_code == 401
+    assert denied.headers.get("Access-Control-Allow-Origin") in ("*", origin["Origin"])
+    forbidden = client.get(path, headers={**origin, **_bearer(_jwt(email=OTHER))})
+    assert forbidden.status_code == 403
+    assert forbidden.headers.get("Access-Control-Allow-Origin") in ("*", origin["Origin"])
+
+
 # --- JWT validity -----------------------------------------------------------
 
 
