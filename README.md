@@ -73,6 +73,14 @@ The `render.yaml` file defines the Render deployment. The dashboard deploys to G
 
 The maintenance endpoints (`/api/admin/*`, Bearer auth) include `doctor` (6-probe health check), `purge-stale`, `clear-cache` (VACUUM), `reextract-skills`, `vault-reindex`. Destructive ones return 409 while a scrape is running.
 
+**Who can call the API.** JobScout is a one-owner tool. Every route that touches your data (applications, resume versions, the resume vault, profile and PIN, scrape, `/api/admin/*`) goes through one check and accepts only the owner:
+
+- `Authorization: Bearer <API_SECRET>` (scripts and the scrape workflow),
+- a session cookie from `POST /api/login` plus the `X-CSRF-Token` header, or
+- a Supabase sign-in token (`SUPABASE_JWT_SECRET`) whose email is listed in `OWNER_EMAIL` (comma separated, not case sensitive). Anyone else who signs up gets 403.
+
+With neither `API_SECRET` nor `SUPABASE_JWT_SECRET` set, the API is open, for local development only. If `SUPABASE_JWT_SECRET` is set and `OWNER_EMAIL` is not, every signed-in user passes and `/api/admin/doctor` shows an `owner_email` warning. The public routes are the job feed (`/api/data`), health and stats, the wizard picker lists, the two read-only `/api/direct/*` routes, `/api/login` and `/api/vault/parse-filename`; `backend/tests/test_route_inventory.py` lists them and fails if any other route answers an anonymous request.
+
 ---
 
 ## Layout

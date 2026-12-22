@@ -1,6 +1,8 @@
 """Scrape control endpoints — extracted from server.py (5/8 server split).
 
-Two routes, both auth-gated when API_SECRET is set:
+Two routes, both behind the shared owner gate (routes._auth.require_owner):
+the API_SECRET Bearer token, a session cookie with CSRF, or a Supabase JWT of
+the owner:
 
     POST /api/scrape         — Manual trigger (returns 202 with live snapshot)
     GET  /api/scrape/status  — Poll snapshot for the in-flight or last cycle
@@ -13,7 +15,7 @@ import threading
 
 from flask import Blueprint, jsonify, request
 
-from core.config import check_api_secret
+from routes._auth import gate_blueprint
 # Import the module rather than the function so monkeypatch.setattr on
 # core.scrape_loop.run_scrape_async actually reaches us. (Tests that
 # stub the worker — see test_concurrent_scrape_requests — rely on this.)
@@ -23,6 +25,10 @@ from core.scrape_status import broker
 log = logging.getLogger("jobscout")
 
 scrape_bp = Blueprint("scrape", __name__)
+
+
+# Both scrape routes need the owner.
+gate_blueprint(scrape_bp)
 
 
 @scrape_bp.route("/api/scrape", methods=["POST", "OPTIONS"])
@@ -35,9 +41,6 @@ def api_trigger_scrape():
     """
     if request.method == "OPTIONS":
         return "", 204
-
-    if not check_api_secret(request):
-        return jsonify({"error": "unauthorized"}), 401
 
     # Atomic check-and-arm: closes the race where two concurrent POSTs both
     # pass is_running() and spawn two scrape threads. The broker is armed
@@ -67,11 +70,7 @@ def api_trigger_scrape():
 def api_scrape_status():
     """Live progress snapshot for the in-flight scrape (or last finished run).
 
-    Auth-gated symmetrically with POST /api/scrape: if API_SECRET is set, a
-    matching Bearer token is required. This prevents the snapshot leaking
-    cadence/company-name info to anonymous pollers in deployments that have
-    locked down the trigger.
+    Gated like POST /api/scrape (blueprint-wide), so the snapshot does not
+    leak cadence or company-name info to anonymous pollers.
     """
-    if not check_api_secret(request):
-        return jsonify({"error": "unauthorized"}), 401
     return jsonify(broker.snapshot()), 200, {"Access-Control-Allow-Origin": "*"}

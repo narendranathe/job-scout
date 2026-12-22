@@ -1,41 +1,61 @@
-"""Shared auth helpers for cookie sessions, CSRF, and Bearer fallback.
+"""Shared auth helpers: the owner gate, cookie sessions, CSRF, Bearer.
 
-Three auth modes the dashboard + bulk uploader use:
+JobScout is a one-owner tool, so every route that touches the owner's data
+calls ONE function, ``require_owner(request)``. It accepts, in this order:
 
-1. **Bearer token** (existing) — ``Authorization: Bearer <API_SECRET>``.
-   How ``tools/bulk_upload_to_render.py`` and curl scripts authenticate.
-   CSRF doesn't apply (request crafted by trusted code, not a browser).
+0. **OPTIONS** (CORS preflight) -- always allowed, browsers send it without
+   credentials.
 
-2. **Session cookie** (new) — ``jobscout_session=<signed-payload>``.
-   Set by ``POST /api/login`` after a valid PIN, expires after 30 days.
-   For browser sessions: state-changing requests must also carry
-   ``X-CSRF-Token: <token>`` matching the token embedded in the session.
+1. **Open (dev)** -- when neither ``API_SECRET`` nor ``SUPABASE_JWT_SECRET`` is
+   set, every request passes. Configuring either one ends the open mode.
 
-3. **Open (dev)** — when ``API_SECRET`` is unset, every request passes.
+2. **Bearer API_SECRET** -- ``Authorization: Bearer <API_SECRET>``, compared in
+   constant time. How ``tools/bulk_upload_to_render.py``, the scrape workflow
+   and curl scripts authenticate. CSRF does not apply (no cookies involved),
+   but a browser-set ``Origin`` must be in ``ALLOWED_ORIGINS`` when that list
+   is set (see ``_bearer_request_is_safe``).
 
-The signed cookie uses ``itsdangerous.URLSafeTimedSerializer`` — Flask's
+3. **Session cookie** -- ``jobscout_session=<signed-payload>``, set by
+   ``POST /api/login`` after a valid PIN, 30 days. State-changing requests
+   must also carry ``X-CSRF-Token`` matching the token inside the session.
+
+4. **Supabase JWT** -- ``Authorization: Bearer <access token>`` signed with
+   ``SUPABASE_JWT_SECRET`` (HS256, audience ``authenticated``). When
+   ``OWNER_EMAIL`` is set (comma separated, case-insensitive) the token's
+   ``email`` claim must be in it; anyone else who signed up gets 403. When
+   ``OWNER_EMAIL`` is unset every valid token passes, and the admin doctor
+   warns about it.
+
+Missing or invalid credentials answer 401. A valid JWT for a non-owner, a bad
+CSRF token and a blocked Bearer origin answer 403.
+
+The signed cookie uses ``itsdangerous.URLSafeTimedSerializer`` -- Flask's
 own session signing primitive, transitive dep, no new package. Signature
-key precedence: ``SESSION_SECRET_KEY`` env → ``API_SECRET`` env →
+key precedence: ``SESSION_SECRET_KEY`` env -> ``API_SECRET`` env ->
 file-backed shared fallback (multi-worker safe in dev; production hard-
 fails if neither env var is set).
 
 Multi-worker safety: under gunicorn's pre-fork model each forked worker
-imports modules fresh, so a ``secrets.token_hex()`` generated at import
-time would yield a DIFFERENT key per worker. A user logs in on worker 1
-and the next request hits worker 2 → signature check fails → random
-401s under load. The fallback key is therefore persisted to a shared
-file (``SESSION_KEY_FILE`` env, default ``/tmp/jobscout-session-key``)
-written atomically by the first worker and read by the rest, so every
-worker signs and verifies with the same key.
+imports modules fresh, so a ``secrets.token_hex()`` generated at import time
+would yield a DIFFERENT key per worker. A user logs in on worker 1 and the
+next request hits worker 2 -> signature check fails -> random 401s under
+load. The fallback key is therefore persisted to a shared file
+(``SESSION_KEY_FILE`` env, default ``~/.jobscout/session-key``) written
+atomically by the first worker and read by the rest, so every worker signs
+and verifies with the same key.
 
-API surface — every route blueprint should call ``require_auth(request)``
-instead of hand-rolling its own ``_check_auth``. Returns:
+API surface -- ``require_owner(request)`` returns:
 
 * ``None`` if the request is authorised (continue)
 * a ``(json, status)`` tuple if not (return directly)
+
+On success it also records who called on ``flask.g`` (``auth_method``,
+``user_id``, ``email``). ``owner_required`` wraps it as a view decorator; a
+blueprint that is private as a whole calls it from ``before_request``.
 """
 from __future__ import annotations
 
+import functools
 import logging
 import os
 import re
@@ -45,7 +65,11 @@ import threading
 import time
 from typing import Optional, Tuple
 
+import flask
+import jwt
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
+
+from middleware.supabase_auth import decode_supabase_token
 
 log = logging.getLogger(__name__)
 
@@ -263,7 +287,7 @@ def _signing_key() -> str:
 
 
 def _api_secret() -> str:
-    """Live read of API_SECRET (matches core.config.check_api_secret pattern)."""
+    """Live read of API_SECRET (matches the pattern in core.config.check_api_secret)."""
     return os.environ.get("API_SECRET", "").strip()
 
 
@@ -311,20 +335,6 @@ def read_session(cookie_value: str) -> Optional[dict]:
     except Exception as e:  # pragma: no cover — defensive
         log.warning("session cookie decode failed: %s", e)
         return None
-
-
-def _bearer_matches(request) -> bool:
-    """Constant-time comparison of the Bearer token against API_SECRET."""
-    secret = _api_secret()
-    if not secret:
-        return True  # dev mode passthrough handled by caller too
-    m = _BEARER_RE.match(request.headers.get("Authorization", ""))
-    if not m:
-        return False
-    token = m.group(1)
-    return secrets.compare_digest(
-        token.encode("utf-8"), secret.encode("utf-8")
-    )
 
 
 def _bearer_request_is_safe(request) -> bool:
@@ -426,61 +436,165 @@ def _csrf_ok(request, session: dict) -> bool:
     )
 
 
-def require_auth(request) -> Optional[Tuple[dict, int]]:
-    """Gate any request behind the unified auth check.
+def _jwt_secret() -> str:
+    """Live read of SUPABASE_JWT_SECRET (sign-in is on when it is set)."""
+    return os.environ.get("SUPABASE_JWT_SECRET", "").strip()
+
+
+def owner_emails() -> frozenset:
+    """Lower-cased addresses in OWNER_EMAIL (comma separated). Empty = unset."""
+    raw = os.environ.get("OWNER_EMAIL", "")
+    return frozenset(e.strip().lower() for e in raw.split(",") if e.strip())
+
+
+def _remember_caller(method: str, user_id: str = "", email: str = "") -> None:
+    """Record who passed the gate for the rest of the request."""
+    if flask.has_app_context():
+        flask.g.auth_method = method
+        if user_id:
+            flask.g.user_id = user_id
+            flask.g.email = email
+
+
+def _session_or_none(request) -> Optional[dict]:
+    """The decoded session cookie, or None. Never raises.
+
+    Without SESSION_SECRET_KEY or API_SECRET a production process cannot
+    sign cookies at all (``_fallback_key`` refuses). A cookie that arrives in
+    that setup is simply not a valid session.
+    """
+    if not request.cookies.get(SESSION_COOKIE_NAME, ""):
+        return None
+    try:
+        return _cookie_matches(request)
+    except RuntimeError:
+        return None
+
+
+def require_owner(request) -> Optional[Tuple[dict, int]]:
+    """The one gate for routes that touch the owner's data.
 
     Returns ``None`` when the request is allowed. Otherwise returns a
-    ``(body_dict, status_int)`` tuple the caller can ``jsonify`` and
-    return directly, so each route stays a one-liner:
+    ``(body_dict, status_int)`` tuple the caller can ``jsonify`` and return
+    directly:
 
-        deny = require_auth(request)
+        deny = require_owner(request)
         if deny is not None:
             body, status = deny
             return jsonify(body), status
 
-    Auth rules:
+    See the module docstring for the order and rules. Status codes:
 
-    * Dev mode (``API_SECRET`` unset) → always pass.
-    * Bearer token matches:
-        * If the request is a state-changing method AND has a browser-set
-          ``Origin`` / ``Sec-Fetch-Site`` header, the Origin must be in
-          ``ALLOWED_ORIGINS`` (defence against XSS-via-localStorage
-          Bearer forgery — see ``_bearer_request_is_safe``).
-        * Otherwise → pass (machine-to-machine caller, e.g. the bulk
-          uploader).
-    * Valid session cookie + (safe method OR matching CSRF header) → pass.
-    * Otherwise → 401 (no auth at all) or 403 (cookie ok, CSRF missing,
-      or Bearer from blocked origin).
+    * 401 ``unauthorized`` -- no credentials, a wrong secret, a bad cookie or
+      a JWT that fails verification. 401 ``token_expired`` for an expired JWT
+      so the dashboard can say "sign in again".
+    * 403 ``not_owner`` -- a valid JWT whose email is not in OWNER_EMAIL.
+    * 403 ``csrf_token_invalid`` -- valid cookie, missing or wrong CSRF header
+      on a state-changing request.
+    * 403 ``origin_not_allowed`` -- API_SECRET Bearer from a browser origin
+      that is not in ALLOWED_ORIGINS.
     """
-    # Dev mode bypass — preserves the existing local-dev workflow where
-    # nobody sets API_SECRET and every endpoint is open.
-    if not _api_secret():
+    if request.method == "OPTIONS":
         return None
 
-    if _bearer_matches(request):
+    api_secret = _api_secret()
+    jwt_secret = _jwt_secret()
+
+    # Open development mode: nothing is configured, nothing is protected.
+    if not api_secret and not jwt_secret:
+        _remember_caller("dev")
+        return None
+
+    match = _BEARER_RE.match(request.headers.get("Authorization", ""))
+    token = match.group(1) if match else ""
+
+    # API_SECRET Bearer (constant-time compare).
+    if api_secret and token and secrets.compare_digest(
+        token.encode("utf-8"), api_secret.encode("utf-8")
+    ):
         if not _bearer_request_is_safe(request):
             return ({"error": "origin_not_allowed"}, 403)
+        _remember_caller("secret", "scraper", "scraper@internal")
         return None
 
-    session = _cookie_matches(request)
-    if session is None:
-        return ({"error": "unauthorized"}, 401)
+    # Signed session cookie. A cookie with a bad CSRF header is remembered but
+    # does not stop a valid JWT on the same request from passing below.
+    csrf_failed = False
+    session = _session_or_none(request)
+    if session is not None:
+        if request.method not in _STATE_CHANGING_METHODS or _csrf_ok(request, session):
+            _remember_caller("cookie")
+            return None
+        csrf_failed = True
 
-    # Safe methods don't require CSRF; readers can mount no-side-effect
-    # GETs from the dashboard with just the cookie.
-    if request.method not in _STATE_CHANGING_METHODS:
-        return None
+    # Supabase JWT of the owner.
+    if token and jwt_secret:
+        try:
+            claims = decode_supabase_token(token, jwt_secret)
+        except jwt.ExpiredSignatureError:
+            return ({"error": "token_expired"}, 401)
+        except jwt.InvalidTokenError:
+            claims = None
+        if claims is not None:
+            email = str(claims.get("email") or "").strip().lower()
+            owners = owner_emails()
+            if owners and email not in owners:
+                log.warning("owner gate: valid JWT for a non-owner refused on %s", request.path)
+                return ({"error": "not_owner"}, 403)
+            _remember_caller("jwt", str(claims["sub"]), email)
+            return None
 
-    if not _csrf_ok(request, session):
+    if csrf_failed:
         return ({"error": "csrf_token_invalid"}, 403)
+    return ({"error": "unauthorized"}, 401)
 
-    return None
+
+def gate_blueprint(blueprint, public_paths=()):
+    """Put the owner gate in front of EVERY route of a blueprint.
+
+    Registers a ``before_request`` hook, so a route added to the blueprint
+    later is protected without anyone remembering to call the gate. Paths in
+    ``public_paths`` (exact match) skip it. OPTIONS preflights pass inside
+    ``require_owner``. Denials are logged with the source address and path
+    (never the credential) so brute-force attempts are visible.
+    """
+    public = frozenset(public_paths)
+
+    @blueprint.before_request
+    def _owner_gate():
+        if flask.request.path in public:
+            return None
+        deny = require_owner(flask.request)
+        if deny is None:
+            return None
+        body, status = deny
+        log.warning(
+            "owner gate refused (%s) from %s for %s",
+            status, flask.request.remote_addr, flask.request.path,
+        )
+        return flask.jsonify(body), status
+
+    return blueprint
+
+
+def owner_required(view):
+    """View decorator form of ``require_owner`` for single routes."""
+
+    @functools.wraps(view)
+    def wrapper(*args, **kwargs):
+        deny = require_owner(flask.request)
+        if deny is not None:
+            body, status = deny
+            return flask.jsonify(body), status
+        return view(*args, **kwargs)
+
+    return wrapper
 
 
 def current_session(request) -> Optional[dict]:
     """Return the decoded session payload for the request, or None.
 
-    Distinct from ``require_auth`` — this is a non-failing probe for
+    Distinct from ``require_owner`` — this is a non-failing probe for
     routes that want to behave differently for cookie-vs-Bearer callers
     (e.g. emitting CSRF tokens only when the caller is browser-based).
     """

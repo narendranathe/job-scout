@@ -1,4 +1,30 @@
+"""Supabase JWT helpers.
+
+``require_auth`` and ``check_auth`` only prove that a token is a valid sign-in
+for this Supabase project, so anyone who signs up passes. They do NOT check the
+owner. Routes use ``routes._auth.require_owner`` instead, which adds the
+OWNER_EMAIL rule and accepts the other credentials too.
+"""
 import os, functools, flask, jwt
+
+
+def decode_supabase_token(token, secret):
+    """Verify a Supabase access token and return its claims.
+
+    HS256 only, audience ``authenticated``, and both ``exp`` and ``sub`` must
+    be present (a token that never expires is not accepted). Raises a
+    ``jwt.InvalidTokenError`` subclass on any problem; an expired token raises
+    ``jwt.ExpiredSignatureError``. Shared by the decorator below and by the
+    owner gate in ``routes/_auth.py``.
+    """
+    return jwt.decode(
+        token,
+        secret,
+        algorithms=["HS256"],
+        audience="authenticated",
+        options={"require": ["exp", "sub"]},
+    )
+
 
 def require_auth(f):
     @functools.wraps(f)
@@ -16,7 +42,7 @@ def require_auth(f):
         if not supabase_secret:
             return flask.jsonify({"error": "server misconfigured: missing SUPABASE_JWT_SECRET"}), 500
         try:
-            payload = jwt.decode(token, supabase_secret, algorithms=["HS256"], audience="authenticated")
+            payload = decode_supabase_token(token, supabase_secret)
             flask.g.user_id = payload["sub"]
             flask.g.email = payload.get("email", "")
             return f(*args, **kwargs)
@@ -46,7 +72,7 @@ def check_auth():
     if not supabase_secret:
         return flask.jsonify({"error": "server misconfigured: missing SUPABASE_JWT_SECRET"}), 500
     try:
-        payload = jwt.decode(token, supabase_secret, algorithms=["HS256"], audience="authenticated")
+        payload = decode_supabase_token(token, supabase_secret)
         flask.g.user_id = payload["sub"]
         flask.g.email = payload.get("email", "")
         return None

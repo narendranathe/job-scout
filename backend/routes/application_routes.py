@@ -9,8 +9,11 @@ Six routes that drive the dashboard's Tracker/Pipeline tabs:
     GET    /api/applications/company/<name>    — full company history
     GET    /api/applications/export            — JSON dump for backup
 
-No auth gate — the dashboard owns the data and uses the same DB. If a
-deployment later wants this gated, flip check_api_secret() on the writes.
+Every route needs the owner. The blueprint-wide ``before_request`` below calls
+the shared gate (``routes._auth.require_owner``): the API_SECRET Bearer token,
+a session cookie with CSRF, or a Supabase JWT whose email is in OWNER_EMAIL.
+Preflight (OPTIONS) passes. With neither API_SECRET nor SUPABASE_JWT_SECRET set
+the gate is open, for local development only.
 """
 import json
 import logging
@@ -19,11 +22,16 @@ from datetime import datetime, timezone
 from flask import Blueprint, Response, jsonify, request
 
 from core import config as _config
+from routes._auth import gate_blueprint
 from storage.db import get_conn
 
 log = logging.getLogger("jobscout")
 
 application_bp = Blueprint("application", __name__)
+
+
+# Every route in this blueprint needs the owner, including ones added later.
+gate_blueprint(application_bp)
 
 
 @application_bp.route("/api/applications", methods=["GET"])

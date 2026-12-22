@@ -90,7 +90,7 @@ from routes.scrape_routes import scrape_bp
 app.register_blueprint(scrape_bp)
 # Profile + PIN + resume-text endpoints extracted to routes/profile_routes.py
 # Five routes: /api/profile (GET/POST), /api/resume, /api/verify-pin,
-# /api/set-pin. All write paths Bearer-gated when API_SECRET is set.
+# /api/set-pin. All but /api/login and /api/logout need the owner (routes/_auth.py).
 from routes.profile_routes import profile_bp
 app.register_blueprint(profile_bp)
 # Application tracker endpoints extracted to routes/application_routes.py (7/8).

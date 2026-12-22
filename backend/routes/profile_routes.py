@@ -10,9 +10,12 @@ Routes that share the user-profile storage layer:
     POST /api/login        — PIN → signed session cookie + CSRF token
     POST /api/logout       — clear the session cookie
 
-All write paths gate via ``routes._auth.require_auth`` which accepts
-Bearer tokens or session cookies. OPTIONS preflights pass through
-unconditionally so browser CORS works.
+Every route except ``/api/login`` and ``/api/logout`` needs the owner, through
+the shared gate ``routes._auth.require_owner``: the API_SECRET Bearer token, a
+session cookie with CSRF, or a Supabase JWT whose email is in OWNER_EMAIL.
+OPTIONS preflights pass through unconditionally so browser CORS works.
+``/api/login`` has to be reachable before there is a session, and
+``/api/logout`` is a harmless no-op without credentials.
 """
 import logging
 
@@ -23,13 +26,13 @@ from flask import Blueprint, jsonify, request
 # (and the existing pattern that mutates server.DB_PATH at fixture setup)
 # reach us via attribute lookup, not the import-time-bound name.
 from core import config as _config
-from core.config import check_api_secret
 from routes._auth import (
     issue_session,
+    owner_required,
+    require_owner,
     set_session_cookie_headers,
     clear_session_cookie_headers,
 )
-from middleware.supabase_auth import require_auth
 
 log = logging.getLogger("jobscout")
 
@@ -37,45 +40,33 @@ profile_bp = Blueprint("profile", __name__)
 
 
 def _profile_auth():
-    """Hybrid auth helper for profile write routes.
-
-    Tries Supabase JWT / API_SECRET Bearer via ``check_auth()`` first
-    (sets ``flask.g.user_id`` on success). Falls back to the legacy
-    ``routes._auth.require_auth`` which handles dev-mode passthrough
-    (API_SECRET unset) and session-cookie + CSRF.
+    """Owner gate for the profile routes, plus the profile row to use.
 
     Returns ``(deny_response, user_id)`` where deny_response is None on
-    success (caller continues) or a Flask response tuple on failure
-    (caller should return it directly).
+    success (caller continues) or a Flask response tuple on failure (caller
+    should return it directly).
+
+    Profile data is single-user: the API_SECRET caller, a cookie session and
+    open dev mode all share the "legacy" row, which is also what reads
+    default to. A Supabase JWT caller gets the row of their own user id.
     """
-    from middleware.supabase_auth import check_auth as _check_auth_jwt
-    result = _check_auth_jwt()
-    if result is None:
-        # JWT / scraper path succeeded; user_id set on flask.g.
-        # Profile data is single-user: map the API_SECRET scraper identity
-        # back to "legacy" so reads (which default to "legacy") and writes
-        # share the same row. Real Supabase JWTs get their own user_id.
-        uid = flask.g.user_id
-        if uid == "scraper":
-            uid = "legacy"
-        return None, uid
-    # Fall back to legacy (dev-mode / cookie / API_SECRET Bearer).
-    from routes._auth import require_auth as _legacy_require_auth
-    deny = _legacy_require_auth(request)
-    if deny is None:
-        return None, "legacy"
-    body, status = deny
-    return (jsonify(body), status, {"Access-Control-Allow-Origin": "*"}), "legacy"
+    deny = require_owner(request)
+    if deny is not None:
+        body, status = deny
+        return (jsonify(body), status, {"Access-Control-Allow-Origin": "*"}), "legacy"
+    if getattr(flask.g, "auth_method", "") == "jwt":
+        return None, flask.g.user_id
+    return None, "legacy"
 
 
 @profile_bp.route("/api/profile", methods=["GET"])
 def api_get_profile():
     """Get user profile (preferences + default_resume_version + onboarding flags).
 
-    Auth: uses _profile_auth() so Supabase JWT / Bearer / session-cookie
-    callers get their own user-scoped row. Unauthenticated callers fall
-    through to the "legacy" row (dev-mode passthrough when API_SECRET
-    is unset) matching the existing single-user behaviour.
+    Auth: the owner gate (see _profile_auth). A Supabase JWT caller gets
+    their own user-scoped row; the API_SECRET, cookie and open dev mode
+    callers get the shared "legacy" row. Anonymous callers get 401 unless
+    the server is in open dev mode.
     """
     deny, user_id = _profile_auth()
     if deny is not None:
@@ -104,8 +95,6 @@ def api_update_profile():
     """
     if request.method == "OPTIONS":
         return "", 204
-    # Hybrid auth: Supabase JWT (new path) then legacy Bearer/cookie (compat).
-    # check_auth() sets flask.g.user_id on success; legacy path does not.
     deny, user_id = _profile_auth()
     if deny is not None:
         return deny
@@ -175,6 +164,7 @@ def _maybe_ping_unscraped(new_tracked, prior_tracked):
 
 
 @profile_bp.route("/api/resume", methods=["POST", "OPTIONS"])
+@owner_required
 def api_upload_resume():
     """Upload resume text → extract skills → store in DB."""
     if request.method == "OPTIONS":
@@ -197,8 +187,10 @@ def api_upload_resume():
 
 
 @profile_bp.route("/api/verify-pin", methods=["POST", "OPTIONS"])
+@owner_required
 def api_verify_pin():
-    """Plain PIN verification (legacy).
+    """Plain PIN verification (legacy). Needs the owner, so it cannot be used
+    by anyone else to guess the PIN.
 
     Kept for back-compat — the dashboard's old PIN modal posts here. New
     flows should prefer ``/api/login`` which both verifies the PIN and
@@ -350,10 +342,8 @@ def api_logout():
     # Some form of auth present → apply the full gate so the CSRF /
     # Origin checks run. Failure here returns 403 so the client knows
     # the request was rejected (cookie / Bearer still valid server-
-    # side). Use the legacy require_auth here so session-cookie + CSRF
-    # flows work (cookie auth is not handled by supabase_auth).
-    from routes._auth import require_auth as _legacy_require_auth
-    deny = _legacy_require_auth(request)
+    # side). The shared gate runs here so the cookie + CSRF check applies.
+    deny = require_owner(request)
     if deny is not None:
         body, status = deny
         return jsonify(body), status, {"Access-Control-Allow-Origin": "*"}
@@ -363,9 +353,3 @@ def api_logout():
         **clear_session_cookie_headers(),
     }
     return jsonify({"status": "logged_out"}), 200, headers
-
-
-# Kept as a no-op import-time reference so static analysers don't flag
-# ``check_api_secret`` as unused — older route bodies still imported it
-# from this module via re-export. Will go in the next cleanup pass.
-_ = check_api_secret
