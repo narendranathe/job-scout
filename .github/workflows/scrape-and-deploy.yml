@@ -128,7 +128,9 @@ jobs:
           retention-days: 90
           overwrite: true
 
-      # Commit updated api-data.json to repo
+      # Commit updated api-data.json to repo. "[skip ci]" stops other workflows.
+      # "[skip render]" stops Render from redeploying the API for this commit;
+      # a redeploy resets the free instance's SQLite database.
       - name: "📤 Commit data"
         run: |
           git config user.name "JobScout Bot"
@@ -136,7 +138,7 @@ jobs:
           git add frontend/public/api-data.json
           git diff --cached --quiet || {
             JOBS=$(python3 -c "import json;d=json.load(open('frontend/public/api-data.json'));print(d['stats']['total_jobs'])" 2>/dev/null || echo "?")
-            git commit -m "data: ${JOBS} jobs · $(date -u +'%b %d %H:%M') UTC [skip ci]"
+            git commit -m "data: ${JOBS} jobs · $(date -u +'%b %d %H:%M') UTC [skip ci] [skip render]"
             git push
           }
 
@@ -174,6 +176,9 @@ jobs:
         run: npm ci || npm install && npm run build
         env:
           VITE_BASE: /job-scout/
+          # Address of the API the dashboard calls. A repository variable, not
+          # a secret. Empty means the page's own origin.
+          VITE_API_URL: ${{ vars.VITE_API_URL }}
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
 

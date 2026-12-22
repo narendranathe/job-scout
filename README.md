@@ -71,6 +71,8 @@ python main.py --stats   # Check results
 
 The `render.yaml` file defines the Render deployment. The dashboard deploys to GitHub Pages from the Actions workflow. Point it at your Render URL from the dashboard settings panel (stored in localStorage, no rebuild). Alerts fire when company is in `DREAM_COMPANIES`, the title matches `DREAM_ROLE_KEYWORDS`, and `relevance_score >= DREAM_ALERT_SCORE` (default 0.70), via Discord webhook or Telegram bot, both free.
 
+Set three variables for the API in the Render dashboard (Environment tab). `render.yaml` lists them without values, so a Blueprint sync never overwrites what you typed: `API_SECRET` (the Bearer token that guards the write endpoints), `OWNER_EMAIL` (the owner's email address) and `ALLOWED_ORIGINS` (a comma-separated list of the dashboard origins allowed to call the API, for example `https://example.github.io`). The GitHub Pages build reads the repository variable `VITE_API_URL` (Settings, Secrets and variables, Actions, Variables tab) as the API address; if it is empty the dashboard calls its own origin, so set it to your Render URL. The free Render instance keeps its database only until the next restart or deploy. To avoid needless deploys, `render.yaml` has a build filter (only `backend/`, the `Dockerfile` and `render.yaml` redeploy the service) and the bot's data commits carry `[skip render]`.
+
 The maintenance endpoints (`/api/admin/*`, Bearer auth) include `doctor` (6-probe health check), `purge-stale`, `clear-cache` (VACUUM), `reextract-skills`, `vault-reindex`. Destructive ones return 409 while a scrape is running.
 
 ---
