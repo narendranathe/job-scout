@@ -3,9 +3,11 @@
  *
  * Extracted from App.jsx. Owns its PIPELINE_STAGES constant (only used
  * here). Status changes are dispatched via setApplications + PATCH to
- * /api/applications/<ext_id>; both are passed in from App() via state.
+ * /api/applications/<ext_id>; both are passed in from App() via state, along
+ * with showNotice(text), which shows a visible message when the save fails.
  */
-import { apiAvailable, apiUrl } from "../lib/api.js";
+import { apiAvailable } from "../lib/api.js";
+import { patchApplication, failureNotice } from "../lib/ownerApi.js";
 
 const PIPELINE_STAGES = [
   { key: 'saved',      label: 'Saved',        color: '#6b7280' },
@@ -16,7 +18,7 @@ const PIPELINE_STAGES = [
 ];
 
 export function PipelineTab({ state }) {
-  const { t, applications, appLoading, fetchApplications, setApplications } = state;
+  const { t, applications, appLoading, fetchApplications, setApplications, showNotice } = state;
   const api = apiAvailable();
 
   return (
@@ -95,17 +97,18 @@ export function PipelineTab({ state }) {
                     onClick={e => e.stopPropagation()}
                     onChange={async (e) => {
                       const newStatus = e.target.value;
+                      const oldStatus = app.status;
                       setApplications(prev => prev.map(a =>
                         a.external_id === app.external_id ? { ...a, status: newStatus } : a
                       ));
-                      try {
-                        await fetch(apiUrl(`/api/applications/${app.external_id}`), {
-                          method: 'PATCH',
-                          headers: { 'Content-Type': 'application/json' },
-                          body: JSON.stringify({ status: newStatus }),
-                        });
-                      } catch (err) {
-                        console.warn('Failed to update status:', err);
+                      const r = await patchApplication(app.external_id, { status: newStatus });
+                      if (!r.ok) {
+                        console.warn('Failed to update status:', r.message);
+                        // Put the card back so the board matches the server.
+                        setApplications(prev => prev.map(a =>
+                          a.external_id === app.external_id ? { ...a, status: oldStatus } : a
+                        ));
+                        showNotice?.(failureNotice("save the new status", r));
                       }
                     }}
                     style={{

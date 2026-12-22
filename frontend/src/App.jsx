@@ -1,7 +1,15 @@
 import { useState, useMemo, useEffect, useCallback, useRef, memo } from "react";
 // API helpers live in lib/api.js: apiUrl() builds every request URL and
 // apiAvailable() is false only in static mode.
-import { STATIC_URL, apiAvailable, apiUrl, apiTarget, authHeaders } from "./lib/api.js";
+import { STATIC_URL, apiAvailable, apiUrl, apiTarget, authHeaders, failureText } from "./lib/api.js";
+// Calls to the owner-only routes (tracker, resume versions): auth headers,
+// encoded ids, and a result that says why a call failed.
+import {
+  listApplications, saveApplication, removeApplication,
+  listResumeVersions, saveResumeVersion, uploadResumeVersion,
+  compareResumeVersions, removeResumeVersion, failureNotice,
+} from "./lib/ownerApi.js";
+import { NoticeBanner } from "./components/NoticeBanner.jsx";
 import { createFeedState, feedBadge } from "./lib/feed.js";
 // Theme tokens (light + dark palettes) and font stacks live in lib/theme.js.
 import { TH, FONT_DISPLAY, FONT_BODY } from "./lib/theme.js";
@@ -277,7 +285,7 @@ function useJobData() {
 const LS_KEY = "jobscout_apps";
 // ST_COLOR + ST_LABEL imported from ./lib/jobConstants.js (top).
 
-function useApplications() {
+function useApplications(onFail, ready = true) {
   const [apps, setApps] = useState(() => {
     try { return JSON.parse(localStorage.getItem(LS_KEY) || "{}"); } catch { return {}; }
   });
@@ -286,20 +294,21 @@ function useApplications() {
     try { localStorage.setItem(LS_KEY, JSON.stringify(apps)); } catch {}
   }, [apps]);
 
-  // Sync from the API on mount if available
+  // Sync from the API once the caller can be known (signed in, or sign-in is
+  // off). Quiet on failure: the first screen explains a missing sign-in.
   useEffect(() => {
-    if (!apiAvailable()) return;
-    fetch(apiUrl("/api/applications"), {signal: AbortSignal.timeout(5000)})
-      .then(r => r.ok ? r.json() : null)
-      .then(d => {
-        if (!d?.applications) return;
+    if (!apiAvailable() || !ready) return;
+    listApplications({signal: AbortSignal.timeout(5000)})
+      .then(r => {
+        const list = r.ok ? r.data?.applications : null;
+        if (!list) return;
         setApps(prev => {
           const m = {...prev};
-          d.applications.forEach(a => { m[a.external_id] = a; });
+          list.forEach(a => { m[a.external_id] = a; });
           return m;
         });
-      }).catch(() => {});
-  }, []);
+      });
+  }, [ready]);
 
   const saveApp = useCallback((job, status = "saved") => {
     setApps(prev => {
@@ -316,31 +325,35 @@ function useApplications() {
         updated_at: now,
       };
       if (apiAvailable()) {
-        fetch(apiUrl("/api/applications"), {
-          method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(entry),
-        }).catch(() => {});
+        saveApplication(entry).then(r => {
+          if (!r.ok) onFail?.(failureNotice("save the job", r));
+        });
       }
       return {...prev, [job.external_id]: entry};
     });
-  }, []);
+  }, [onFail]);
 
   const removeApp = useCallback((extId) => {
     setApps(prev => { const n = {...prev}; delete n[extId]; return n; });
-    if (apiAvailable()) fetch(apiUrl(`/api/applications/${extId}`), {method:"DELETE"}).catch(()=>{});
-  }, []);
+    if (apiAvailable()) {
+      removeApplication(extId).then(r => {
+        if (!r.ok) onFail?.(failureNotice("delete the job", r));
+      });
+    }
+  }, [onFail]);
 
   const updateField = useCallback((extId, field, value) => {
     setApps(prev => {
       if (!prev[extId]) return prev;
       const u = {...prev[extId], [field]: value, updated_at: new Date().toISOString()};
       if (apiAvailable()) {
-        fetch(apiUrl("/api/applications"), {
-          method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(u),
-        }).catch(() => {});
+        saveApplication(u).then(r => {
+          if (!r.ok) onFail?.(failureNotice("save your change", r));
+        });
       }
       return {...prev, [extId]: u};
     });
-  }, []);
+  }, [onFail]);
 
   return {apps, saveApp, removeApp, updateField};
 }
@@ -845,8 +858,16 @@ export default function App() {
   const [so,sSo]           = useState("relevance");
   const [cq,sCq]           = useState("");
 
+  // Short visible message when a save or delete fails (see NoticeBanner).
+  const [notice, setNotice] = useState("");
+  const showNotice = useCallback((text) => setNotice(text), []);
+  const closeNotice = useCallback(() => setNotice(""), []);
+  // The owner-only routes can be called once we know who is calling: signed
+  // in, or sign-in is off and the saved token / session cookie applies.
+  const callerReady = !authEnabled || !!user;
+
   // Application tracker
-  const {apps, saveApp, removeApp, updateField} = useApplications();
+  const {apps, saveApp, removeApp, updateField} = useApplications(showNotice, callerReady);
   const [trackerFilter, setTrackerFilter]  = useState("All");
   const [editingNotes, setEditingNotes]    = useState(null);
   const [editingResume, setEditingResume]  = useState(null);
@@ -924,7 +945,7 @@ export default function App() {
       if (typeof document !== "undefined" && document.hidden) return;
       try {
         const r = await fetch(apiUrl("/api/scrape/status"),
-                              { signal: AbortSignal.timeout(5000) });
+                              { headers: {...authHeaders()}, signal: AbortSignal.timeout(5000) });
         if (!r.ok) return;
         const snap = await r.json();
         if (cancelled) return;
@@ -970,7 +991,7 @@ export default function App() {
       if (typeof document !== "undefined" && document.hidden) return;
       try {
         const r = await fetch(apiUrl("/api/scrape/status"),
-                              { signal: AbortSignal.timeout(5000) });
+                              { headers: {...authHeaders()}, signal: AbortSignal.timeout(5000) });
         if (!r.ok || cancelled) return;
         const snap = await r.json();
         if (cancelled) return;
@@ -1001,7 +1022,7 @@ export default function App() {
     setScrapeMsg(null);
     try {
       const resp = await fetch(apiUrl("/api/scrape"), {
-        method:"POST", headers:{"Content-Type":"application/json"},
+        method:"POST", headers:{"Content-Type":"application/json", ...authHeaders()},
         signal: AbortSignal.timeout(12000),
       });
       // 202 (new run) and 409 (already running) both transition us into the
@@ -1014,7 +1035,7 @@ export default function App() {
         return;
       }
       const d = await resp.json().catch(() => ({}));
-      setScrapeMsg(`Error: ${d.error || resp.status}`);
+      setScrapeMsg(`Error: ${failureText(resp.status, d.error)}`);
     } catch(e) {
       setScrapeMsg(`Could not reach the API at ${apiTarget()}: ${e.message}`);
     }
@@ -1033,11 +1054,12 @@ export default function App() {
     setDoctorLoading(true); setDoctorErr(null); setDoctorResult(null);
     try {
       const resp = await fetch(apiUrl("/api/admin/doctor"), {
+        headers: {...authHeaders()},
         signal: AbortSignal.timeout(15000),
       });
-      const d = await resp.json();
+      const d = await resp.json().catch(() => ({}));
       if (!resp.ok) {
-        setDoctorErr(d.error || `HTTP ${resp.status}`);
+        setDoctorErr(failureText(resp.status, d.error));
       } else {
         setDoctorResult(d);
       }
@@ -1074,7 +1096,7 @@ export default function App() {
     try {
       const resp = await fetch(apiUrl("/api/admin/purge-stale"), {
         method: "POST",
-        headers: {"Content-Type": "application/json"},
+        headers: {"Content-Type": "application/json", ...authHeaders()},
         body: JSON.stringify({hours: days * 24}),
         signal: AbortSignal.timeout(30000),
       });
@@ -1084,7 +1106,7 @@ export default function App() {
         setPurgeMsg("Cannot purge while scrape is running. Retry in a few minutes.");
       } else if (!resp.ok) {
         setPurgeIsErr(true);
-        setPurgeMsg(d.error || `HTTP ${resp.status}`);
+        setPurgeMsg(failureText(resp.status, d.error));
       } else {
         setPurgeIsErr(false);
         setPurgeMsg(`Purged ${d.purged} jobs (threshold: ${d.hours_threshold}h).`);
@@ -1116,7 +1138,7 @@ export default function App() {
     try {
       const resp = await fetch(apiUrl("/api/admin/clear-cache"), {
         method: "POST",
-        headers: {"Content-Type": "application/json"},
+        headers: {"Content-Type": "application/json", ...authHeaders()},
         signal: AbortSignal.timeout(60000),
       });
       const d = await resp.json().catch(() => ({}));
@@ -1125,7 +1147,7 @@ export default function App() {
         setVacuumMsg("Cannot clear cache while scrape is running. Retry in a few minutes.");
       } else if (!resp.ok) {
         setVacuumIsErr(true);
-        setVacuumMsg(d.error || `HTTP ${resp.status}`);
+        setVacuumMsg(failureText(resp.status, d.error));
       } else {
         const mb = (d.bytes_reclaimed / 1024 / 1024).toFixed(2);
         setVacuumIsErr(false);
@@ -1152,11 +1174,12 @@ export default function App() {
     try {
       const resp = await fetch(apiUrl("/api/admin/reextract-skills"), {
         method: "POST",
+        headers: {...authHeaders()},
         signal: AbortSignal.timeout(60000),
       });
-      const d = await resp.json();
+      const d = await resp.json().catch(() => ({}));
       if (!resp.ok) {
-        setReextractMsg({type:"err", text:d.error || `HTTP ${resp.status}`});
+        setReextractMsg({type:"err", text:failureText(resp.status, d.error)});
       } else {
         setReextractMsg({type:"ok",
           text:`Updated ${d.updated}/${d.total} resume versions (${d.errors} errors)`});
@@ -1181,11 +1204,12 @@ export default function App() {
     try {
       const resp = await fetch(apiUrl("/api/admin/vault-reindex"), {
         method: "POST",
+        headers: {...authHeaders()},
         signal: AbortSignal.timeout(60000),
       });
-      const d = await resp.json();
+      const d = await resp.json().catch(() => ({}));
       if (!resp.ok) {
-        setReindexMsg({type:"err", text:d.error || `HTTP ${resp.status}`});
+        setReindexMsg({type:"err", text:failureText(resp.status, d.error)});
       } else {
         setReindexMsg({type:"ok",
           text:`Indexed ${d.indexed} files in ${d.duration_ms}ms`});
@@ -1219,7 +1243,7 @@ export default function App() {
       });
       if (!resp.ok) {
         const d = await resp.json().catch(() => ({}));
-        setResetOnboardingMsg({type:"err", text: d.error || `HTTP ${resp.status}`});
+        setResetOnboardingMsg({type:"err", text: failureText(resp.status, d.error)});
       } else {
         setResetOnboardingMsg({type:"ok", text:"Onboarding reset — reload to see the wizard."});
       }
@@ -1230,64 +1254,67 @@ export default function App() {
     }
   };
 
-  const fetchApplications = useCallback(async () => {
+  // ``notify`` is true for the Refresh button: a failure the person asked for
+  // gets a message. The automatic load on start stays quiet.
+  const loadApplications = useCallback(async (notify) => {
     setAppLoading(true);
     try {
       if (!apiAvailable()) return;
-      const resp = await fetch(apiUrl("/api/applications"), {signal: AbortSignal.timeout(8000)});
-      if (resp.ok) {
-        const data = await resp.json();
-        setApplications(Array.isArray(data) ? data : (data.applications || []));
+      const r = await listApplications({signal: AbortSignal.timeout(8000)});
+      if (r.ok) {
+        const data = r.data;
+        setApplications(Array.isArray(data) ? data : (data?.applications || []));
+      } else {
+        console.warn('Could not fetch applications:', r.message);
+        if (notify) showNotice(failureNotice("load your applications", r));
       }
-    } catch (e) {
-      console.warn('Could not fetch applications:', e);
     } finally {
       setAppLoading(false);
     }
-  }, []);
+  }, [showNotice]);
 
-  useEffect(() => { fetchApplications(); }, [fetchApplications]);
+  useEffect(() => {
+    if (callerReady) loadApplications(false);
+  }, [loadApplications, callerReady]);
+  const fetchApplications = useCallback(() => loadApplications(true), [loadApplications]);
 
   // Stable "Applied" callback for <JobCard/>. POSTs to the pipeline API
   // and merges the response into the applications list. Takes the job at
   // call time so memoized JobCards don't capture stale closures.
   const markApplied = useCallback(async (job) => {
     if (!apiAvailable()) return;
-    try {
-      const resp = await fetch(apiUrl("/api/applications"), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          external_id: job.external_id,
-          title: job.title,
-          company: job.company,
-          url: job.url || '',
-          status: 'applied',
-          relevance_score: job.relevance_score || 0,
-          salary_min: job.salary_min || 0,
-          salary_max: job.salary_max || 0,
-          location: job.location || '',
-        }),
-      });
-      if (resp.ok) {
-        const newApp = await resp.json();
-        setApplications(prev => {
-          const filtered = prev.filter(a => a.external_id !== job.external_id);
-          return [...filtered, newApp];
-        });
-      }
-    } catch (err) {
-      console.warn('Mark applied failed:', err);
+    const entry = {
+      external_id: job.external_id,
+      title: job.title,
+      company: job.company,
+      url: job.url || '',
+      status: 'applied',
+      relevance_score: job.relevance_score || 0,
+      salary_min: job.salary_min || 0,
+      salary_max: job.salary_max || 0,
+      location: job.location || '',
+    };
+    const r = await saveApplication(entry);
+    if (!r.ok) {
+      console.warn('Mark applied failed:', r.message);
+      showNotice(failureNotice("mark the job as applied", r));
+      return;
     }
-  }, []);
+    // The server answers with {status, external_id} only, so show the row we
+    // sent instead of that short reply.
+    const now = new Date().toISOString();
+    setApplications(prev => {
+      const filtered = prev.filter(a => a.external_id !== job.external_id);
+      return [...filtered, {...entry, applied_at: now, updated_at: now}];
+    });
+  }, [showNotice]);
 
   const fetchResumeVersions = useCallback(async () => {
     if (!apiAvailable()) return;
-    try {
-      const r = await fetch(apiUrl("/api/resume/versions"), {signal: AbortSignal.timeout(5000)});
-      if (r.ok) setResumeVersions(await r.json());
-    } catch {}
-  }, []);
+    const r = await listResumeVersions({signal: AbortSignal.timeout(5000)});
+    if (r.ok) setResumeVersions(r.data);
+    else showNotice(failureNotice("load your resume versions", r));
+  }, [showNotice]);
 
   const submitResumeVersion = async () => {
     if (!apiAvailable() || !rvForm.version_key.trim()) return;
@@ -1301,15 +1328,13 @@ export default function App() {
         fd.append("version_key", rvForm.version_key);
         fd.append("display_name", rvForm.display_name || rvForm.version_key);
         fd.append("notes", rvForm.notes);
-        r = await fetch(apiUrl("/api/resume/versions/upload"), {method:"POST", body: fd});
+        r = await uploadResumeVersion(fd);
       } else {
         // Text paste path — use JSON
-        r = await fetch(apiUrl("/api/resume/versions"), {
-          method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(rvForm),
-        });
+        r = await saveResumeVersion(rvForm);
       }
-      const d = await r.json();
       if (r.ok) {
+        const d = r.data;
         const preview = d.skills.slice(0,5).join(", ") + (d.skills.length > 5 ? "…" : "");
         setRvResult({ok:true, msg:`Saved! ${d.skills_extracted} skills found: ${preview}`});
         setRvForm({version_key:"", display_name:"", resume_text:"", notes:""});
@@ -1317,7 +1342,10 @@ export default function App() {
         setAddingVersion(false);
         fetchResumeVersions();
       } else {
-        setRvResult({ok:false, msg:`Error: ${d.error}`});
+        // 401 and 403 read "Sign-in with the owner account is needed."; other
+        // failures keep the server's own text, as before.
+        const owner = r.status === 401 || r.status === 403;
+        setRvResult({ok:false, msg: owner ? r.message : `Error: ${r.data?.error || r.message}`});
       }
     } catch(e) { setRvResult({ok:false, msg:`Error: ${e.message}`}); }
     finally { setRvUploading(false); }
@@ -1325,18 +1353,19 @@ export default function App() {
 
   const compareVersions = async () => {
     if (!apiAvailable() || !compareA || !compareB || compareA === compareB) return;
-    try {
-      const r = await fetch(apiUrl(`/api/resume/versions/compare?a=${encodeURIComponent(compareA)}&b=${encodeURIComponent(compareB)}`));
-      if (r.ok) setCompareResult(await r.json());
-    } catch {}
+    const r = await compareResumeVersions(compareA, compareB);
+    if (r.ok) setCompareResult(r.data);
+    else showNotice(failureNotice("compare the resume versions", r));
   };
 
   const deleteResumeVersion = async (vk) => {
     if (!apiAvailable()) return;
-    try {
-      await fetch(apiUrl(`/api/resume/versions/${encodeURIComponent(vk)}`), {method:"DELETE"});
-      fetchResumeVersions();
-    } catch {}
+    const r = await removeResumeVersion(vk);
+    if (!r.ok) {
+      showNotice(failureNotice("delete the resume version", r));
+      return;
+    }
+    fetchResumeVersions();
   };
 
   const fetchVault = useCallback(async () => {
@@ -1935,7 +1964,7 @@ export default function App() {
             // Refetch profile so the LoginScreen unmounts and the rest
             // of the dashboard sees the authenticated state.
             if (apiAvailable()) {
-              fetch(apiUrl("/api/profile"))
+              fetch(apiUrl("/api/profile"), { headers: authHeaders() })
                 .then((r) => (r.ok ? r.json() : null))
                 .then((d) => d && setProfile(d))
                 .catch(() => {});
@@ -1946,6 +1975,7 @@ export default function App() {
 
       <PreviewModeBanner t={t} profile={profile} />
       <MissingPinBanner t={t} profile={profile} />
+      <NoticeBanner t={t} text={notice} onClose={closeNotice} />
 
       {/* ═══ NAV ═══ */}
       <nav style={{position:"sticky",top:0,zIndex:50,background:t.nav,backdropFilter:"blur(20px)",borderBottom:`1px solid ${t.bd}`}}>
@@ -2002,7 +2032,7 @@ export default function App() {
             // MissingPinBanner appears if PIN was skipped.
             refetch?.();
             if (apiAvailable()) {
-              fetch(apiUrl("/api/profile"))
+              fetch(apiUrl("/api/profile"), { headers: authHeaders() })
                 .then((r) => (r.ok ? r.json() : null))
                 .then((d) => {
                   if (d) {
@@ -2188,7 +2218,7 @@ export default function App() {
 
         {/* ════════════ PIPELINE ════════════ */}
         {tab==='pipeline' && (
-          <PipelineTab state={{ t, applications, appLoading, fetchApplications, setApplications }} />
+          <PipelineTab state={{ t, applications, appLoading, fetchApplications, setApplications, showNotice }} />
         )}
 
         {tab==='coverage' && <CoverageTab state={{ t, data }} />}

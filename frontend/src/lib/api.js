@@ -57,16 +57,21 @@ export function apiTarget() {
 }
 
 /**
- * Vault auth helpers.
+ * Owner auth helpers.
  *
- * When the backend has API_SECRET set, every /api/vault/* call must
- * carry ``Authorization: Bearer <token>``. We read the token from
- * localStorage (key "vault_token") so the user can set it once via the
- * SetupPanel.
+ * The API only answers its owner on every route that touches personal data
+ * (applications, resume versions, vault, profile, scrape, admin). A call has
+ * to carry one of: a Supabase access token, the saved API token, or the CSRF
+ * token of a PIN session.
  *
- * apiToken()    - safe read, returns "" outside browser
- * authHeaders() - spreadable into ``headers: { ... }`` only when a token
- *                 exists, so calls in dev (no API_SECRET) work unchanged.
+ * apiToken()     - safe read of the saved API token (localStorage key
+ *                  "vault_token"), "" outside a browser
+ * csrfHeaders()  - {"X-CSRF-Token": ...} after a PIN login, else {}
+ * authHeaders()  - spreadable into ``headers: { ... }``: Authorization from
+ *                  the signed-in Supabase session, else from the saved token,
+ *                  plus the CSRF token when there is one. Empty when the
+ *                  caller has nothing, so calls to a server in open
+ *                  development mode work unchanged.
  */
 export const apiToken = () => {
   if (typeof window === "undefined") return "";
@@ -74,9 +79,32 @@ export const apiToken = () => {
   catch { return ""; }
 };
 
+const CSRF_KEY = "jobscout_csrf";
+
+export const csrfHeaders = () => {
+  if (typeof window === "undefined") return {};
+  try {
+    const csrf = window.localStorage.getItem(CSRF_KEY) || "";
+    return csrf ? { "X-CSRF-Token": csrf } : {};
+  } catch { return {}; }
+};
+
 export const authHeaders = () => {
-  if (currentAccessToken) return { Authorization: `Bearer ${currentAccessToken}` }
+  if (currentAccessToken) return { Authorization: `Bearer ${currentAccessToken}`, ...csrfHeaders() }
   // Fallback to legacy vault_token during transition period
   const t = apiToken()
-  return t ? { Authorization: `Bearer ${t}` } : {}
+  return { ...(t ? { Authorization: `Bearer ${t}` } : {}), ...csrfHeaders() }
+}
+
+/** What a 401 or 403 means for the person using the dashboard. */
+export const OWNER_SIGN_IN_MESSAGE = "Sign-in with the owner account is needed."
+
+/**
+ * One sentence for a failed call. 401 and 403 mean "not the owner" (or not
+ * signed in), anything else keeps the status and the server's own text.
+ */
+export function failureText(status, serverError) {
+  if (status === 401 || status === 403) return OWNER_SIGN_IN_MESSAGE
+  const detail = serverError ? `: ${serverError}` : ""
+  return `The server answered ${status}${detail}.`
 }

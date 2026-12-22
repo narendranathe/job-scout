@@ -130,4 +130,44 @@ describe('lib/api', () => {
     expect(apiToken()).toBe('legacy-token')
     expect(authHeaders()).toEqual({ Authorization: 'Bearer legacy-token' })
   })
+
+  it('authHeaders adds the CSRF token a PIN login stored, next to the bearer token', async () => {
+    stubStorage({ vault_token: 'legacy-token', jobscout_csrf: 'csrf-123' })
+    vi.stubGlobal('window', { localStorage: globalThis.localStorage })
+    const { authHeaders } = await loadApi()
+    expect(authHeaders()).toEqual({
+      Authorization: 'Bearer legacy-token',
+      'X-CSRF-Token': 'csrf-123',
+    })
+  })
+
+  it('authHeaders sends the CSRF token on its own for a cookie session', async () => {
+    stubStorage({ jobscout_csrf: 'csrf-123' })
+    vi.stubGlobal('window', { localStorage: globalThis.localStorage })
+    const { authHeaders } = await loadApi()
+    expect(authHeaders()).toEqual({ 'X-CSRF-Token': 'csrf-123' })
+  })
+
+  it('authHeaders prefers the Supabase access token over the saved token', async () => {
+    stubStorage({ vault_token: 'legacy-token' })
+    vi.stubGlobal('window', { localStorage: globalThis.localStorage })
+    vi.doMock('./supabase', () => ({ currentAccessToken: 'jwt-abc' }))
+    const { authHeaders } = await loadApi()
+    expect(authHeaders()).toEqual({ Authorization: 'Bearer jwt-abc' })
+    vi.doUnmock('./supabase')
+  })
+
+  it('failureText tells a 401 or 403 to sign in with the owner account', async () => {
+    const { failureText, OWNER_SIGN_IN_MESSAGE } = await loadApi()
+    expect(OWNER_SIGN_IN_MESSAGE).toMatch(/owner account/i)
+    expect(failureText(401, 'unauthorized')).toBe(OWNER_SIGN_IN_MESSAGE)
+    expect(failureText(403, 'not_owner')).toBe(OWNER_SIGN_IN_MESSAGE)
+  })
+
+  it('failureText keeps the server message for other failures', async () => {
+    const { failureText } = await loadApi()
+    expect(failureText(500, 'disk full')).toBe('The server answered 500: disk full.')
+    expect(failureText(502)).toBe('The server answered 502.')
+    expect(failureText(404, 'Not found')).toBe('The server answered 404: Not found.')
+  })
 })
