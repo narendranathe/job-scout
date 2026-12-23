@@ -96,10 +96,11 @@ def run(args, *, now=None) -> int:
     if not args.write:
         print("\n(dry run: nothing was changed; add --write to update the candidate file)")
         return 0
-    return _write(args, report.proposed_pass, report.proposed_lane_floor, now, len(report.warnings))
+    return _write(args, report.proposed_pass, report.proposed_lane_floor, now, len(report.warnings),
+                  "more labels, or more roles from a sweep")
 
 
-def _write(args, proposed_pass, proposed_lane_floor, now, n_warnings) -> int:
+def _write(args, proposed_pass, proposed_lane_floor, now, n_warnings, fix_hint) -> int:
     from direct.config import ConfigError
     from direct.scoring import calibration
 
@@ -110,7 +111,7 @@ def _write(args, proposed_pass, proposed_lane_floor, now, n_warnings) -> int:
         return 2
     if n_warnings and not args.force:
         print(f"\nnot written: the report above has {n_warnings} warning{'s' if n_warnings != 1 else ''}. Fix what "
-              "they point at (more labels, or more roles from a sweep) and run again, or add --force to write anyway.")
+              f"they point at ({fix_hint}) and run again, or add --force to write anyway.")
         return 1
     try:
         backup = calibration.write_thresholds(target, proposed_pass, proposed_lane_floor,
@@ -163,4 +164,5 @@ def _run_by_count(args, now) -> int:
     if not args.write:
         print("\n(report only: nothing was changed. Use --write.)")
         return 0
-    return _write(args, report.proposed_pass, report.proposed_lane_floor, now, len(report.warnings))
+    return _write(args, report.proposed_pass, report.proposed_lane_floor, now, len(report.warnings),
+                  "more roles from a sweep")

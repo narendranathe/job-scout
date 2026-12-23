@@ -8,21 +8,19 @@ from pathlib import Path
 
 import pytest
 
-from direct import store
 from direct.cli import main
 from direct.collectors.base import CollectResult
 from direct.commands.sweep import ProgressPrinter
 from direct.models import CoverageEntry, NormalizedRole, Target
 from direct.pipeline import run_sweep
 from direct.scoring.embedder import Embedder
-from direct.stages import rerank as R
 from direct.stages.base import Stage, StageContext
 from direct.stages.rerank import RerankStage
 from direct.stages.semantic import SemanticStage
 from direct.testing import make_candidate
 
 from .test_foundation_cli import FIXTURES, StripeCollector
-from .test_scoring_support import NOW, chat_reply, make_ctx, make_pr, ollama_client, profile_path
+from .test_scoring_support import NOW, chat_reply, make_ctx, make_pr, ollama_client
 from .test_scoring_rerank import cand as rerank_cand, scored
 
 LINE = re.compile(r"^progress: (collect \d+/\d+ targets|semantic embedded \d+/\d+ passages \(\d+%\)|rerank \d+/\d+)$")

@@ -12,10 +12,9 @@ import pytest
 
 from direct.cli import main
 from direct.config import load_candidate
-from direct.scoring import labels
 from direct.testing import SYNTHETIC_CANDIDATE
 from tests.direct.test_calibrate_by_count import fill, thousandths
-from tests.direct.test_honest_calibrate import add as add_scored, seed
+from tests.direct.test_honest_calibrate import seed
 
 NOW = datetime(2026, 12, 16, 12, 0, 0, tzinfo=timezone.utc)
 
@@ -65,6 +64,7 @@ def test_label_mode_refuses_to_write_on_warnings(tmp_db, db_path, lab, cand, cap
     assert len(warning_lines(out)) >= 1                               # the report did print the warning
     assert "not written" in out and "--force" in out
     assert f"{len(warning_lines(out))} warning" in out                # says how many
+    assert "more labels, or more roles from a sweep" in out           # label mode may ask for labels
     assert cand.read_bytes() == before and not list(cand.parent.glob("*.bak-*"))
 
 
@@ -121,6 +121,8 @@ def test_count_mode_refuses_to_write_on_warnings(tmp_db, db_path, cand, capsys):
     assert by_count(db_path, cand, 10, "--write") == 1
     out = capsys.readouterr().out
     assert len(warning_lines(out)) == 1 and "1 warning" in out and "--force" in out and "not written" in out
+    refusal = out.split("not written", 1)[1]
+    assert "more roles from a sweep" in refusal and "label" not in refusal   # no labels in count mode
     assert cand.read_bytes() == before and not list(cand.parent.glob("*.bak-*"))
 
 
