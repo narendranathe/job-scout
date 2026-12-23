@@ -388,7 +388,10 @@ does not, scores fall back to the title alone, which is a `WARN` (`profile_text_
 with a fix hint) for a real local profile and only an `INFO` for the CI secret and under
 `--ci`, because hosted runs are lane-only by design; the placeholder profile keeps its own
 warning only), `protection` (passphrase strength, openssl, persistence), `models`
-(embedder and sqlite-vec importable; Ollama is not probed), `dependencies` (versions
+(embedder and sqlite-vec importable; Ollama is not probed; one `INFO` line says whether
+sqlite-vec can actually be loaded in this Python, that is installed and allowed to load
+extensions, and otherwise that a pure-Python fallback is used, slower with identical scores;
+it never warns and never changes an exit code), `dependencies` (versions
 against `requirements-direct.txt`), `registry` (configured, imported, stale or changed
 file), `state` (present, readable, age), `public_leaks` (structural scan of the export
 and staging directory against the allow-lists, plus a term scan of direct outputs).

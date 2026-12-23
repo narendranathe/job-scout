@@ -161,6 +161,78 @@ def test_missing_model_runtimes_warn_and_the_ollama_rerank_is_never_probed(layou
     assert "rerank_unprobed" in codes(checks, "info")
 
 
+CAN_LOAD = "vector search: sqlite-vec can load"
+CANNOT_LOAD = ("vector search: sqlite-vec cannot load extensions in this Python; "
+               "a pure-Python fallback is used (slower, identical scores)")
+
+
+def vector_lines(checks):
+    return [c for c in checks if c.group == "models" and c.message.startswith("vector search:")]
+
+
+@pytest.mark.parametrize("loadable, message", [(True, CAN_LOAD), (False, CANNOT_LOAD)])
+def test_doctor_says_whether_sqlite_vec_can_actually_load(layout, loadable, message):
+    checks, code = check_all(layout, vec_loadable=lambda: loadable)
+    (line,) = vector_lines(checks)                                   # exactly one line
+    assert line.message == message and line.level == "info" and line.fix == ""
+    assert code == 0                                                 # never a warning, never a new exit code
+    assert dc.exit_code(checks, ci=True) == 0
+
+
+def test_the_vector_search_line_does_not_change_any_exit_code(layout):
+    with_load, a = check_all(layout, vec_loadable=lambda: True)
+    without, b = check_all(layout, vec_loadable=lambda: False)
+    assert a == b == 0
+    assert [c for c in with_load if c.level in ("warn", "fail")] == [c for c in without if c.level in ("warn", "fail")]
+    broken, c = check_all(layout, vec_loadable=lambda: False, module_present=lambda name: name != "sqlite_vec")
+    assert c == 2 and "vecstore_missing" in codes(broken, "warn")      # the existing warning is untouched
+    assert len(vector_lines(broken)) == 1
+
+
+def test_the_default_probe_follows_the_real_store_loader(monkeypatch):
+    from direct.scoring import vecstore
+
+    class Loads:
+        def __init__(self, dim):
+            self.dim = dim
+
+        def close(self):
+            pass
+
+    class Refuses:
+        def __init__(self, dim):
+            raise vecstore.VectorStoreUnavailable("this sqlite3 build cannot load extensions")
+
+    class Crashes:
+        def __init__(self, dim):
+            raise RuntimeError("platform trouble")
+
+    monkeypatch.setattr(vecstore, "SqliteVecStore", Loads)
+    assert dc._vec_loadable() is True
+    monkeypatch.setattr(vecstore, "SqliteVecStore", Refuses)
+    assert dc._vec_loadable() is False
+    monkeypatch.setattr(vecstore, "SqliteVecStore", Crashes)
+    assert dc._vec_loadable() is False
+
+
+def test_the_default_context_probes_the_real_interpreter_offline(layout):
+    ctx = make_ctx(layout)
+    ctx.vec_loadable = dc._vec_loadable                                 # no override: the real probe
+    (line,) = vector_lines(dc.run_checks(ctx))
+    assert line.message in (CAN_LOAD, CANNOT_LOAD) and line.level == "info"
+
+
+def test_the_command_prints_the_vector_search_line(cli_env, monkeypatch, capsys):
+    from direct.scoring import vecstore
+
+    monkeypatch.setattr(vecstore, "SqliteVecStore", type("Refuses", (), {
+        "__init__": lambda self, dim: (_ for _ in ()).throw(vecstore.VectorStoreUnavailable("no"))}))
+    code, text = run_cli(["doctor", "--only", "models"], capsys)
+    assert CANNOT_LOAD in text and "[info] models" in text
+    code_json, text_json = run_cli(["doctor", "--only", "models", "--json"], capsys)
+    assert code_json == code and any(c["message"] == CANNOT_LOAD and c["level"] == "info" for c in json.loads(text_json)["checks"])
+
+
 def test_an_outdated_optional_dependency_warns_and_a_missing_one_is_only_noted(layout):
     checks, code = check_all(layout, dist_version=lambda name: "0.0.1" if name == "fastembed" else None)
     assert code == 2 and "dep_outdated" in codes(checks, "warn") and "dep_not_installed" in codes(checks, "info")

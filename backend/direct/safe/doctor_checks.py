@@ -79,6 +79,18 @@ def _dist_version(name: str) -> Optional[str]:
         return None
 
 
+def _vec_loadable() -> bool:
+    """True when sqlite-vec can really be loaded here: installed AND this Python's sqlite3 allows
+    loading extensions.  Asks the real store loader (an in-memory database, nothing is written)."""
+    from direct.scoring import vecstore
+
+    try:
+        vecstore.SqliteVecStore(1).close()
+    except Exception:  # noqa: BLE001 - not installed, no extension support, platform trouble: all mean "no"
+        return False
+    return True
+
+
 def _git_tracked(path: Path) -> bool:
     """True when git tracks ``path`` (False when git is missing or ``path`` is not in a repository)."""
     try:
@@ -104,6 +116,7 @@ class Context:
     dist_version: Callable[[str], Optional[str]] = _dist_version
     openssl_available: Optional[bool] = None
     git_tracked: Callable[[Path], bool] = _git_tracked
+    vec_loadable: Callable[[], bool] = _vec_loadable
     requirements_path: Path = REQUIREMENTS_DIRECT
 
     def environment(self) -> Mapping[str, str]:
@@ -281,6 +294,10 @@ def check_models(ctx: Context, prof: _Profile) -> list[Check]:
     else:
         out.append(Check("models", LEVEL_WARN, "vecstore_missing", "sqlite-vec is not installed: vector search falls back (visibly)",
                          "pip install -r backend/requirements-direct.txt"))
+    out.append(Check("models", LEVEL_INFO, "vector_search_backend",
+                     "vector search: sqlite-vec can load" if ctx.vec_loadable() else
+                     "vector search: sqlite-vec cannot load extensions in this Python; "
+                     "a pure-Python fallback is used (slower, identical scores)"))
     rerank = getattr(models, "rerank_model", "")
     out.append(Check("models", LEVEL_INFO, "rerank_unprobed",
                      f"rerank model '{rerank}' needs a local Ollama; doctor is offline and does not probe it (rerank degrades visibly when it is down)"
