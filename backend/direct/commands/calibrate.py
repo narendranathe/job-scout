@@ -136,13 +136,17 @@ def _run_by_count(args, now) -> int:
     except ConfigError as exc:
         print(f"calibrate cannot run: {exc}")
         return 2
+    no_database = "calibrate refused: no readable database with scored roles: run a sweep first"
     try:
         conn = store.open_db_readonly(getattr(args, "db", None))      # never creates or migrates the database
     except (sqlite3.Error, ValueError):
-        print("calibrate refused: no readable database with scored roles: run a sweep first")
+        print(no_database)
         return 1
     try:
         rows, excluded, embedder = calibration.eligible_scores(conn)
+    except sqlite3.Error:                    # empty or foreign file, or a database without a roles table
+        print(no_database)
+        return 1
     finally:
         conn.close()
     try:

@@ -651,7 +651,9 @@ the score of the role at rank `min(3 * N, eligible)`, rounded down and never abo
 report shows the current and proposed values and how many eligible roles pass at each, and ends with
 `(report only: nothing was changed. Use --write.)`; `--write` changes only those two keys, with the
 same backup, validation and file-mode handling as above. It refuses (exit `1`) for N below 1, N above
-the eligible count, or fewer than 100 eligible roles (run a sweep first). It prints a line starting
+the eligible count, or fewer than 100 eligible roles (run a sweep first), and with the same
+"run a sweep first" line when the database file is missing, empty or not a direct database (it
+opens the database read-only and never creates or migrates it). It prints a line starting
 with `WARNING:` when fewer than 300 eligible roles exist (the cut-off is noisy) or when N is more
 than 25 percent of them (most roles would pass). A non-whole N is a usage error (exit `2`), and
 `--labels`, `--maybe-as` and `--include-title-only` are rejected together with it. The defaults

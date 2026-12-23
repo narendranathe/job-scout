@@ -228,6 +228,32 @@ def test_a_missing_database_is_refused_and_not_created(tmp_path, cand, capsys, l
     assert not missing.exists()
 
 
+def _make_unusable_db(kind, path):
+    if kind == "empty":
+        path.write_bytes(b"")
+    elif kind == "junk":
+        path.write_bytes(b"this is not a sqlite database, just junk bytes\n" * 400)
+    else:                                                  # "no-roles-table": SQLite, but not a direct database
+        import sqlite3
+
+        conn = sqlite3.connect(path)
+        conn.execute("CREATE TABLE unrelated (x INTEGER)")
+        conn.commit()
+        conn.close()
+
+
+@pytest.mark.parametrize("kind", ["empty", "junk", "no-roles-table"])
+def test_an_unusable_database_file_is_refused_like_a_missing_one(kind, tmp_path, cand, capsys, labels_path):
+    bad = tmp_path / "not-a-direct.db"
+    _make_unusable_db(kind, bad)
+    before = bad.read_bytes()
+    assert run_cli(str(bad), cand, "--target-pass-count", "10") == 1
+    captured = capsys.readouterr()
+    assert captured.out.strip() == "calibrate refused: no readable database with scored roles: run a sweep first"
+    assert "Traceback" not in captured.err
+    assert bad.read_bytes() == before                      # never created, migrated or modified
+
+
 @pytest.mark.parametrize("extra", [["--maybe-as", "keep"], ["--maybe-as", "ignore"], ["--include-title-only"],
                                    ["--labels", "somewhere.jsonl"]])
 def test_label_flags_are_rejected_with_a_target(extra, tmp_db, db_path, cand, capsys, labels_path):
