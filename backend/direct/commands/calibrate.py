@@ -31,7 +31,9 @@ def register(subparsers):
                         "(not combinable with --labels, --maybe-as, --include-title-only)")
     p.add_argument("--labels", metavar="PATH", help="labels file (default: $DIRECT_LABELS_PATH or backend/direct/labels.local.jsonl)")
     p.add_argument("--candidate", metavar="PATH", help="candidate JSON (default: $DIRECT_CANDIDATE_PATH or backend/direct/candidate.local.json)")
-    p.add_argument("--write", action="store_true", help="write the proposed thresholds into the candidate file (backup first)")
+    p.add_argument("--write", action="store_true", help="write the proposed thresholds into the candidate file (backup first); "
+                   "refused when the report printed warnings, unless --force")
+    p.add_argument("--force", action="store_true", help="with --write: write even though the report printed warnings")
     p.add_argument("--maybe-as", choices=("ignore", "keep", "skip"), default=None,
                    help="how the fit treats 'maybe' labels (default: ignore them)")
     p.add_argument("--include-title-only", action="store_true",
@@ -94,10 +96,10 @@ def run(args, *, now=None) -> int:
     if not args.write:
         print("\n(dry run: nothing was changed; add --write to update the candidate file)")
         return 0
-    return _write(args, report.proposed_pass, report.proposed_lane_floor, now)
+    return _write(args, report.proposed_pass, report.proposed_lane_floor, now, len(report.warnings))
 
 
-def _write(args, proposed_pass, proposed_lane_floor, now) -> int:
+def _write(args, proposed_pass, proposed_lane_floor, now, n_warnings) -> int:
     from direct.config import ConfigError
     from direct.scoring import calibration
 
@@ -106,6 +108,10 @@ def _write(args, proposed_pass, proposed_lane_floor, now) -> int:
         print(f"\nnot written: {target.name} does not exist (the tracked example file is never modified); "
               "create your local candidate file first")
         return 2
+    if n_warnings and not args.force:
+        print(f"\nnot written: the report above has {n_warnings} warning{'s' if n_warnings != 1 else ''}. Fix what "
+              "they point at (more labels, or more roles from a sweep) and run again, or add --force to write anyway.")
+        return 1
     try:
         backup = calibration.write_thresholds(target, proposed_pass, proposed_lane_floor,
                                               now or datetime.now(timezone.utc))
@@ -153,4 +159,4 @@ def _run_by_count(args, now) -> int:
     if not args.write:
         print("\n(report only: nothing was changed. Use --write.)")
         return 0
-    return _write(args, report.proposed_pass, report.proposed_lane_floor, now)
+    return _write(args, report.proposed_pass, report.proposed_lane_floor, now, len(report.warnings))

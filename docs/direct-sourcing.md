@@ -586,7 +586,7 @@ python -m direct label                      # unlabelled open roles, one at a ti
 python -m direct label --verdict PASS --verdict MAYBE --company ExampleCo --limit 20
 python -m direct label --all                # include roles that already have a label
 python -m direct calibrate                  # report only
-python -m direct calibrate --write          # also update candidate.local.json (backup first)
+python -m direct calibrate --write          # also update candidate.local.json (backup first; --force if warned)
 python -m direct calibrate --target-pass-count 40   # no labels: choose the cut-off by count (below)
 ```
 
@@ -643,7 +643,10 @@ would spread your labels over 0-1 is printed for information only. `--write` cha
 `thresholds.pass` and `thresholds.lane_floor` in the candidate file (the file named by
 `--candidate`, `$DIRECT_CANDIDATE_PATH` or `candidate.local.json`; the tracked example is
 never modified), after copying it to `candidate.local.json.bak-<UTC stamp>`, and validates
-the result with the loader's own rules first. Exit codes: `0` report printed (and written
-when asked), `1` refused, `2` the candidate file could not be read or written. Re-run
+the result with the loader's own rules first. `--write` is refused (exit `1`, nothing written)
+when the report printed any `WARNING` line, in either mode: it says how many warnings there were
+and how to proceed, and `--force` overrides the refusal when you accept them. Exit codes: `0`
+report printed (and written when asked), `1` refused, `2` the candidate file could not be read or
+written. Re-run
 `calibrate` after every embedder change: thresholds fitted on the hash stand-in do not
 transfer to a real model.

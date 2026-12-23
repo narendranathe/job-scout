@@ -116,7 +116,7 @@ def test_write_updates_thresholds_with_backup_and_keeps_other_keys(tmp_db, db_pa
     skips = [round(0.30 + 0.02 * i, 4) for i in range(20)]
     seed(tmp_db, lab, keeps, skips + [0.70])
     original = cand.read_text("utf-8")
-    assert run_cli(db_path, lab, cand, "--write") == 0
+    assert run_cli(db_path, lab, cand, "--write", "--force") == 0     # 41 labels warn (below 50); --write needs --force
     new = load_candidate(cand)
     assert 0.70 < new.thresholds.pass_ <= 0.76
     assert new.thresholds.lane_floor <= new.thresholds.pass_
@@ -244,7 +244,7 @@ def test_output_and_logs_carry_no_urls_or_titles(tmp_db, db_path, lab, cand, cap
     keeps, skips = separable(20)
     seed(tmp_db, lab, keeps, skips)
     with caplog.at_level(logging.DEBUG):
-        run_cli(db_path, lab, cand, "--write")
+        run_cli(db_path, lab, cand, "--write", "--force")             # 40 labels warn; --force keeps the write path covered
     out = capsys.readouterr().out
     assert "jobs.example.test" not in out and "Data Engineer" not in out
     assert [r for r in caplog.records if "jobs.example.test" in r.getMessage()] == []
@@ -274,7 +274,7 @@ def test_label_loop_to_calibrate_round_trip(tmp_db, db_path, lab, cand, capsys):
     result = labels.label_session(tmp_db, lab, io.StringIO(answers), io.StringIO(), now=NOW)
     assert result.labelled == 36
     capsys.readouterr()
-    assert run_cli(db_path, lab, cand, "--json", "--write") == 0
+    assert run_cli(db_path, lab, cand, "--json", "--write", "--force") == 0      # 36 labels warn; --write needs --force
     out = capsys.readouterr().out
     rep = json.loads(out[:out.index("\nwrote")].split("\n(dry run")[0])
     assert 0.25 + 0.005 * 35 < rep["proposed_pass"] <= 0.70
