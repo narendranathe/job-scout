@@ -8,8 +8,10 @@
 Whether a real profile is loaded is decided by :func:`direct.config.load_candidate`
 (placeholder profile -> plain state is fine; anything else, or a profile that does not
 load, is treated as real).  ``--github-env`` receives ``DIRECT_STATE_PROTECTION`` and
-``DIRECT_STATE_UNPROTECTED`` so ``python -m direct alarms`` can raise ``state_unprotected``.
-Only the mode and a value-free reason are printed.
+``DIRECT_STATE_UNPROTECTED`` (and, when persistence is off, ``DIRECT_STATE_UNPROTECTED_REASON``,
+a fixed code such as ``passphrase_too_short``) so ``python -m direct alarms`` can raise ``state_unprotected``.
+Only the mode and a value-free reason are printed.  A passphrase shorter than 16 characters is never
+used to encrypt (see :func:`direct.scheduler.state.decide_protection`).
 """
 
 from __future__ import annotations
@@ -37,6 +39,7 @@ def _export(path: Optional[str], decision: state.StateProtection) -> None:
     with open(path, "a", encoding="utf-8") as fh:
         fh.write(f"{state.ENV_STATE_PROTECTION}={decision.mode}\n")
         fh.write(f"{state.ENV_STATE_UNPROTECTED}={'true' if decision.unprotected else 'false'}\n")
+        fh.write(f"{state.ENV_STATE_UNPROTECTED_REASON}={decision.code if decision.unprotected else ''}\n")
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
@@ -60,6 +63,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             print(f"  {result.detail}")
         if decision.unprotected:
             print(f"  state persistence is OFF: {decision.reason}")
+        elif state.passphrase_problem():
+            print(f"  note: {decision.reason}")
         return 0
     from direct.safe.statecrypt import StateCryptError
 
@@ -71,6 +76,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     print(f"state save: persistence {decision.mode} ({profile})")
     if decision.unprotected:
         print(f"  nothing was saved: {decision.reason}")
+    elif state.passphrase_problem():
+        print(f"  note: {decision.reason}")
     return 0
 
 

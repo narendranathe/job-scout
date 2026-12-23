@@ -31,10 +31,14 @@ KV_ALARMS_LAST_RUN = "scheduler.alarms_last_run_id"
 
 ENV_PASSPHRASE = "DIRECT_STATE_PASSPHRASE"
 ENV_STATE_UNPROTECTED = "DIRECT_STATE_UNPROTECTED"
+ENV_STATE_UNPROTECTED_REASON = "DIRECT_STATE_UNPROTECTED_REASON"
 ENV_STATE_PROTECTION = "DIRECT_STATE_PROTECTION"
 STATE_PLAIN_NAME = "direct.db"
 STATE_ENCRYPTED_NAME = "direct.db.enc"
 MIN_PASSPHRASE_LENGTH = 16
+CODE_NO_PASSPHRASE = "no_passphrase"
+CODE_PASSPHRASE_TOO_SHORT = "passphrase_too_short"
+CODE_NO_OPENSSL = "no_openssl"
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS scheduler_alarms (
@@ -122,10 +126,13 @@ def record_delivery(conn: Optional[sqlite3.Connection], kind: str, channel: str,
 # --------------------------------------------------------------------------- #
 # Protected state persistence
 #
-# What leaves the runner (cache, artifact) is the *staging directory*.  With the
-# placeholder profile the state may be saved as is (nothing about the owner is in
-# it).  With a real profile the state holds verdicts, reasons and claim state, so
-# it is saved only encrypted; with no passphrase it is not saved at all and the
+# What leaves the runner (cache, artifact) is the *staging directory*.  A usable
+# passphrase means the state is ALWAYS saved encrypted, whichever profile is loaded:
+# the encrypted state restored by a run may hold a real profile's verdicts even when
+# this run loads the placeholder (the profile secret was removed but the passphrase
+# kept), so the profile of the current run cannot decide whether plain is safe.
+# Without a passphrase the placeholder profile may save the state as is (nothing
+# about the owner is in it); a real profile saves nothing at all and the
 # ``state_unprotected`` alarm says so.  A plain artifact of a real-profile run
 # can therefore never exist.
 # --------------------------------------------------------------------------- #
@@ -135,6 +142,8 @@ def record_delivery(conn: Optional[sqlite3.Connection], kind: str, channel: str,
 class StateProtection:
     mode: str  # "plain" | "encrypted" | "disabled"
     reason: str = ""
+    #: why persistence is off (``disabled`` only): no_passphrase | passphrase_too_short | no_openssl
+    code: str = ""
 
     @property
     def unprotected(self) -> bool:
@@ -164,19 +173,42 @@ def passphrase_problem(env: Optional[Mapping[str, str]] = None) -> Optional[str]
     return None
 
 
-def decide_protection(real_profile: bool, env: Optional[Mapping[str, str]] = None,
-                      openssl_available: Optional[bool] = None) -> StateProtection:
+def passphrase_usable(env: Optional[Mapping[str, str]] = None) -> bool:
+    """True when a passphrase is set and long enough to encrypt the state with.
+
+    A blank value counts as unset (as in :func:`direct.safe.statecrypt.passphrase_set`); a value
+    shorter than :data:`MIN_PASSPHRASE_LENGTH` is set but never used.
+    """
     from direct.safe import statecrypt
 
+    return statecrypt.passphrase_set(env) and passphrase_problem(env) is None
+
+
+def decide_protection(real_profile: bool, env: Optional[Mapping[str, str]] = None,
+                      openssl_available: Optional[bool] = None) -> StateProtection:
+    """How the state may be saved: a usable passphrase means ``encrypted`` for every profile.
+
+    A passphrase shorter than :data:`MIN_PASSPHRASE_LENGTH` is unusable: it is treated as if none
+    were set (placeholder profile: plain; real profile: nothing is saved), and the reason says so
+    without ever carrying the value.
+    """
+    from direct.safe import statecrypt
+
+    if passphrase_usable(env):
+        if openssl_available is None:
+            openssl_available = statecrypt.openssl_path() is not None
+        if not openssl_available:
+            return StateProtection("disabled", "a passphrase is set and openssl is not installed: the state cannot be encrypted",
+                                   CODE_NO_OPENSSL)
+        return StateProtection("encrypted", "a passphrase is set; the state is saved encrypted")
+    too_short = (f"the passphrase is too short ({ENV_PASSPHRASE} needs {MIN_PASSPHRASE_LENGTH}+ characters) "
+                 "and is never used to encrypt") if passphrase_problem(env) else ""
     if not real_profile:
-        return StateProtection("plain", "placeholder profile: the state holds nothing about the candidate")
-    if openssl_available is None:
-        openssl_available = statecrypt.openssl_path() is not None
-    if not statecrypt.passphrase_set(env):
-        return StateProtection("disabled", f"a real profile is loaded and no passphrase is set ({ENV_PASSPHRASE})")
-    if not openssl_available:
-        return StateProtection("disabled", "a real profile is loaded and openssl is not installed")
-    return StateProtection("encrypted", "a real profile is loaded; the state is saved encrypted")
+        return StateProtection("plain", "placeholder profile: the state holds nothing about the candidate"
+                               + (f"; {too_short}" if too_short else " and no passphrase is set"))
+    if too_short:
+        return StateProtection("disabled", f"a real profile is loaded and {too_short}", CODE_PASSPHRASE_TOO_SHORT)
+    return StateProtection("disabled", f"a real profile is loaded and no passphrase is set ({ENV_PASSPHRASE})", CODE_NO_PASSPHRASE)
 
 
 def _remove(path: Path) -> None:
@@ -188,10 +220,11 @@ def _remove(path: Path) -> None:
 
 def save_state(db_path: Any, staging_dir: Any, *, real_profile: bool, env: Optional[Mapping[str, str]] = None,
                openssl_available: Optional[bool] = None) -> StateProtection:
-    """Put the state file into ``staging_dir`` in the only form allowed for this profile.
+    """Put the state file into ``staging_dir`` in the only form allowed here.
 
-    Never leaves a plain copy next to a real profile, and clears whatever the
-    other modes would have left behind.  Raises
+    A usable passphrase means ciphertext whatever the profile; without one only the
+    placeholder profile saves a plain copy.  Never leaves a plain copy next to a real
+    profile or a passphrase, and clears whatever the other modes would have left behind.  Raises
     :class:`direct.safe.statecrypt.StateCryptError` when encryption fails (nothing plain is written).
     """
     from direct.safe import statecrypt
@@ -222,12 +255,12 @@ def save_state(db_path: Any, staging_dir: Any, *, real_profile: bool, env: Optio
 def restore_state(staging_dir: Any, db_path: Any, *, real_profile: bool, env: Optional[Mapping[str, str]] = None) -> RestoreResult:
     """Turn what the cache or artifact restored into the working database file.
 
-    With a real profile a plain ``direct.db`` found in staging (left by an earlier placeholder-profile
-    run) is used if nothing better exists and then removed, so the publication guard never sees a
-    plain state next to a real profile.
+    With a real profile, or with a usable passphrase, a plain ``direct.db`` found in staging (left by an
+    earlier placeholder-profile run) is used if nothing better exists and then removed, so the
+    publication guard never sees a plain state next to a real profile or a passphrase.
     """
     result = _restore(staging_dir, db_path, env)
-    if real_profile:
+    if real_profile or passphrase_usable(env):
         _remove(Path(staging_dir) / STATE_PLAIN_NAME)
     return result
 
@@ -239,8 +272,11 @@ def _restore(staging_dir: Any, db_path: Any, env: Optional[Mapping[str, str]]) -
     plain, enc = stage / STATE_PLAIN_NAME, stage / STATE_ENCRYPTED_NAME
     target = Path(db_path)
     if enc.is_file():
-        if not statecrypt.passphrase_set(env):
-            return RestoreResult("encrypted_no_passphrase", f"encrypted state found but {ENV_PASSPHRASE} is not set")
+        if not passphrase_usable(env):
+            # A passphrase shorter than the minimum is never used, to decrypt either: opening the state
+            # with it would leave a real profile's verdicts in a database a placeholder run saves plain.
+            why = "is too short to use" if passphrase_problem(env) else "is not set"
+            return RestoreResult("encrypted_no_passphrase", f"encrypted state found but {ENV_PASSPHRASE} {why}")
         try:
             statecrypt.decrypt_file(enc, target, env=env)
         except statecrypt.StateCryptError as exc:
@@ -253,16 +289,31 @@ def _restore(staging_dir: Any, db_path: Any, env: Optional[Mapping[str, str]]) -
     return RestoreResult("missing", "no saved state found")
 
 
+#: ``DIRECT_STATE_UNPROTECTED_REASON`` code -> (alarm title, alarm detail); texts never carry a value
+_PROTECTION_ALARM_TEXT = {
+    CODE_NO_PASSPHRASE: (
+        "state persistence is OFF: a real candidate profile is loaded but no encryption passphrase is configured",
+        f"set the repository secret {ENV_PASSPHRASE} (16+ characters) to save the state encrypted; until then every "
+        "run starts from an empty database and first_seen_at freshness is unreliable"),
+    CODE_PASSPHRASE_TOO_SHORT: (
+        "state persistence is OFF: the encryption passphrase is too short to use",
+        f"the repository secret {ENV_PASSPHRASE} is shorter than {MIN_PASSPHRASE_LENGTH} characters and is never used "
+        f"to encrypt; replace it with {MIN_PASSPHRASE_LENGTH}+ characters to save the state encrypted; until then every "
+        "run starts from an empty database and first_seen_at freshness is unreliable"),
+    CODE_NO_OPENSSL: (
+        "state persistence is OFF: a passphrase is set but openssl is not installed, so the state cannot be encrypted",
+        "install openssl on the runner (it is present on GitHub-hosted runners); until then every run starts from an "
+        "empty database and first_seen_at freshness is unreliable"),
+}
+
+
 def protection_alarms(env: Optional[Mapping[str, str]] = None) -> list:
     """``state_unprotected`` when the workflow reported that persistence was switched off for safety."""
-    value = (os.environ if env is None else env).get(ENV_STATE_UNPROTECTED) or ""
-    if value.strip().lower() != "true":
+    source = os.environ if env is None else env
+    if (source.get(ENV_STATE_UNPROTECTED) or "").strip().lower() != "true":
         return []
     from direct.scheduler.alarms import Alarm
 
-    return [Alarm(
-        "state_unprotected", "state_unprotected", "critical",
-        "state persistence is OFF: a real candidate profile is loaded but no encryption passphrase is configured",
-        f"set the repository secret {ENV_PASSPHRASE} (16+ characters) to save the state encrypted; until then every "
-        "run starts from an empty database and first_seen_at freshness is unreliable",
-    )]
+    code = (source.get(ENV_STATE_UNPROTECTED_REASON) or "").strip()
+    title, detail = _PROTECTION_ALARM_TEXT.get(code, _PROTECTION_ALARM_TEXT[CODE_NO_PASSPHRASE])
+    return [Alarm("state_unprotected", "state_unprotected", "critical", title, detail)]
