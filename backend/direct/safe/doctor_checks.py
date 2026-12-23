@@ -429,10 +429,16 @@ def _term_hits(ctx: Context, terms: Sequence[str]) -> list[str]:
     return hits
 
 
+_PLAIN_STATE_CODES = ("plain_state_in_staging", "plain_state_with_passphrase")
+_PLAIN_STATE_FIX = ("delete the plain direct.db from the staging directory and never upload it; with a passphrase set the state "
+                    "is staged encrypted by `python -m direct.safe.state_cli save`")
+
+
 def check_public_leaks(ctx: Context, prof: _Profile) -> list[Check]:
     env, root = ctx.environment(), ctx.repo_root
     findings = guard.scan_public_paths(env=env, repo_root=root, real_profile=prof.real)
     out = [Check("public_leaks", LEVEL_FAIL, f"leak_{f.code}", f"{f.code.replace('_', ' ')}: {f.path}",
+                 _PLAIN_STATE_FIX if f.code in _PLAIN_STATE_CODES else
                  "delete the file and re-run the export in public mode (DIRECT_EXPORT_MODE=public); never upload it")
            for f in findings]
     skills = getattr(getattr(prof.candidate, "skills", None), "__dict__", {})

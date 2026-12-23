@@ -88,7 +88,8 @@ def test_doctor_is_the_first_direct_step_and_gates_the_rest(steps):
 def test_the_secrets_reach_only_the_steps_that_need_them_and_only_through_env(steps):
     holders = {n: [s["name"] for s in steps if uses_secret(s, n)] for n in (CANDIDATE_SECRET, PASSPHRASE_SECRET)}
     assert set(holders[CANDIDATE_SECRET]) == {"Doctor (preflight)", "Materialize candidate profile"}
-    assert set(holders[PASSPHRASE_SECRET]) == {"Doctor (preflight)", "Restore state (decrypt)", "Save state (encrypt)"}
+    assert set(holders[PASSPHRASE_SECRET]) == {"Doctor (preflight)", "Publication guard", "Restore state (decrypt)",
+                                               "Save state (encrypt)"}        # the guard needs it to flag plain state + passphrase
     for s in steps:                                              # never interpolated into a script
         assert "secrets." not in s.get("run", ""), s["name"]
     for name, step_names in holders.items():

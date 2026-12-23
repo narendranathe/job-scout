@@ -284,6 +284,22 @@ def test_a_plain_database_in_staging_fails_for_a_real_profile_only(layout):
     assert "leak_unexpected_staging_file" in codes(check_all(layout)[0], "fail")
 
 
+def test_a_plain_database_next_to_a_passphrase_fails_for_any_profile(layout):
+    (layout["staging"] / "direct.db").write_bytes(b"SQLite format 3\x00" + b"x" * 100)
+    placeholder = make_candidate()
+    placeholder.is_example = True
+    for loader in (lambda: placeholder, lambda: good_candidate(layout)):
+        for ci in (False, True):                                          # the workflow's guard step runs --ci --only public_leaks
+            ctx = make_ctx(layout, load_candidate=loader, ci=ci, only=("public_leaks",))
+            checks = dc.run_checks(ctx)
+            assert "leak_plain_state_with_passphrase" in codes(checks, "fail"), (ci, codes(checks))
+            assert dc.exit_code(checks, ci) == 1
+            assert "SECRETVALUE123" not in dc.render_ci(checks) + dc.render_json(checks)
+    no_passphrase = dc.run_checks(make_ctx(layout, load_candidate=lambda: placeholder, env={}, only=("public_leaks",)))
+    assert "leak_plain_state_with_passphrase" not in codes(no_passphrase)     # the placeholder profile alone may stage plain
+    assert "public_clean" in codes(no_passphrase) or codes(no_passphrase, "fail") == set()
+
+
 def test_a_real_public_export_passes_the_scan(layout):
     from direct.exporters.coverage import build_coverage, write_coverage
     from direct.exporters.shards import write_role_shards

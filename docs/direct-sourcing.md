@@ -383,8 +383,10 @@ owner's call; both are safe, and `DIRECT_STATE_ARTIFACT=false` drops the artifac
 
 **Workflow.** `direct-sweep.yml` runs `python -m direct doctor --ci` first, then
 materializes the profile, restores state through the staging directory, exports the
-coverage in public mode, re-scans it with `doctor --only public_leaks` (the upload
-needs that step to pass) and saves state through `state_cli save`.
+coverage in public mode, re-scans it and the staging directory with
+`doctor --only public_leaks` (the upload needs that step to pass; that step receives
+`DIRECT_STATE_PASSPHRASE` through `env`, like the preflight, so it can flag a plain state
+next to a passphrase) and saves state through `state_cli save`.
 
 **`python -m direct doctor`** is offline and read-only (a missing database is reported,
 never created) and prints codes, counts and ages, never candidate values or paths.
@@ -393,7 +395,10 @@ public path), `protection` (passphrase strength, openssl, persistence), `models`
 (embedder and sqlite-vec importable; Ollama is not probed), `dependencies` (versions
 against `requirements-direct.txt`), `registry` (configured, imported, stale or changed
 file), `state` (present, readable, age), `public_leaks` (structural scan of the export
-and staging directory against the allow-lists, plus a term scan of direct outputs).
+and staging directory against the allow-lists, plus a term scan of direct outputs; a plain
+`direct.db` in the staging directory is a failure next to a real profile
+(`plain_state_in_staging`) and, for any profile, while a usable passphrase is set
+(`plain_state_with_passphrase`)).
 Exit codes: `0` fine, `1` at least one failure, `2` warnings only; `--ci` prints
 GitHub annotations, defers the state and registry checks, and maps warnings to `0`
 (the workflow's degraded modes are by design and alarmed at run time) while failures

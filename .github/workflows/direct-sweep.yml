@@ -279,10 +279,14 @@ jobs:
         run: python -m direct export-coverage
         continue-on-error: true   # exit 2 = no database yet (nothing to publish)
 
+      # Also sees the passphrase (through env only, like the preflight), so that a plain
+      # direct.db in the staging directory next to a passphrase fails the guard.
       - name: Publication guard
         if: always() && steps.export.outcome == 'success'
         id: guard
         working-directory: backend
+        env:
+          DIRECT_STATE_PASSPHRASE: ${{ secrets.DIRECT_STATE_PASSPHRASE }}
         run: python -m direct doctor --ci --only public_leaks
         continue-on-error: true   # a failure blocks the upload below and fails the job at the end
 

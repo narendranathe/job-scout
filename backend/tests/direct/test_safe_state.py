@@ -366,6 +366,10 @@ def test_restore_with_a_passphrase_removes_a_leftover_plain_copy_for_any_profile
     res = state.restore_state(staging, target, real_profile=False, env=ENV_PASS)
     assert res.status == "restored_plain" and target.read_bytes() == plain_db.read_bytes()
     assert not (staging / state.STATE_PLAIN_NAME).exists()
+    from direct.safe import guard                                       # what the workflow's publication guard step sees
+
+    env = {"DIRECT_STAGING_DIR": str(staging), **ENV_PASS}
+    assert guard.scan_public_paths([staging], env=env, real_profile=False) == []
 
 
 def test_restore_without_a_passphrase_keeps_the_plain_placeholder_copy(plain_db, tmp_path):
