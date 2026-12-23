@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added - The tracker restores itself and can be backed up
+
+The free Render database is wiped on every restart or deploy, and the browser holds the only full copy of the tracker. Before, nothing sent local jobs back to a reset server, a server row could overwrite a newer local row on load, and there was no way to back up or restore.
+
+- New `POST /api/applications/import` (owner only, like the rest of the tracker routes). It takes a list, or `{"applications": [...]}`, in the same shape as `GET /api/applications/export`. A job the server lacks is inserted with its own saved, applied and updated times. A job the server has changes only when the incoming `updated_at` is strictly newer, and a removed job is brought back only by a newer row. Rows with status `removed` or an unknown status are skipped, bad rows are listed in `errors` (at most 20) and the good rows still import. Text is cut to sensible lengths. The whole import is one transaction, limited to 2000 rows and 4 MiB per request. The answer is `{inserted, updated, skipped, errors}`.
+- On load the Tracker keeps the newer `updated_at` for each job (before, the server row always won). After a successful list call it sends back the local jobs the server lacks or holds older, once per page load, and shows "Restored N saved jobs to the server." Nothing is sent after an error, a 401 or a 403, or when the API is off. If the send fails the usual failure message shows and the local jobs stay as they are.
+- The Tracker tab has Export backup (`applications-YYYY-MM-DD.json`), Export CSV (`applications-YYYY-MM-DD.csv`, with cells that start with `=`, `+`, `-` or `@` made safe for spreadsheets) and Import backup (a `.json` file; the newer copy of each job wins, the rows also go to the server, and a message says "Imported N, skipped M"). Exports hold the browser rows plus what the server has at that moment. A file that is not a backup is refused and nothing changes. The old Export JSON button is replaced by Export backup.
+- Changing a job's status no longer drops its resume version from the browser copy.
+- The helpers are plain functions in `frontend/src/lib/appsSync.js` (`mergeApplications`, `rowsToResend`, `toCsv`, `parseBackup`) with their own tests. Short messages can now have a green edge for good news.
+- README says where saved jobs live and that the resume vault PDFs must be uploaded again after the API resets.
+
 ### Security - Personal data routes need the owner
 
 Before this change the application tracker, the resume versions and `POST /api/resume` had no auth at all, and anyone who could sign up for the Supabase project passed the vault and profile checks. Now one function, `require_owner` in `backend/routes/_auth.py`, guards every route that touches the owner's data.
