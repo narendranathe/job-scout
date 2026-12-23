@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added - Direct Sourcing: choose the PASS cut-off by count, and safer saved state (2026-12-23)
+
+PRs #181, #190 and #191. Details and the rollback order: `docs/direct-sourcing.md`.
+
+- `python -m direct calibrate --target-pass-count N` picks `thresholds.pass` (and `lane_floor`) so about N roles pass, from stored scores alone: no labels file is read or created. It is a report unless `--write` is given, which makes a timestamped backup. `--write` now refuses when the report has warnings, in both modes, unless `--force` is given.
+- The sweep prints count-only progress lines on stderr (collect, semantic, rerank). Stdout and `--json` are unchanged.
+- `init` asks for the resume text path. `doctor` warns when a real local profile has no readable resume text, says whether sqlite-vec can actually load in this Python, and no longer prints the rerank model name (CI logs are public).
+- `requests` is listed in `backend/requirements-direct.txt`, because live sweeps import it.
+- Saved state: a passphrase of 16 or more characters means state is always saved encrypted, for the placeholder profile too. A shorter passphrase is never used, to encrypt or to decrypt. The publication guard fails a plain `direct.db` next to a usable passphrase. A real-profile run no longer uploads the `direct-state` artifact unless `DIRECT_STATE_ARTIFACT` is `true`.
+- The temporary file written during `calibrate --write` is created owner-only instead of being tightened afterwards.
+- `load_candidate` honours `DIRECT_LOCAL_CANDIDATE_PATH` (a missing file means no local profile), and the direct tests use it, so they no longer pick up a developer's real `candidate.local.json`. One test no longer pins the first probe date.
+
 ### Added - "New since last visit" chip, and remembered preferences
 
 A daily user opens the same top job cards every morning. Now the jobs list can show only what is new, and the page remembers a few choices.
