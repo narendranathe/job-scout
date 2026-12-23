@@ -4,6 +4,8 @@ Written 2026-12-22. Hand this file to an AI agent (a browser agent such as ChatG
 
 ## Where things stand
 
+Update 2026-12-23: steps 2 to 6 are done (variable created, Supabase build secrets deleted, Supabase restored, Pages rebuilt and checked). Only step 7, typing the API token into Settings, and the sign-ups setting in step 4 remain. The list below is the state before that.
+
 Already done by the owner: the API token (`API_SECRET`), `OWNER_EMAIL` and `ALLOWED_ORIGINS` are set on Render, and Render restarted with them. The API now answers 401 to anonymous callers on personal-data routes, which is correct.
 
 Still open, and what this runbook does:
