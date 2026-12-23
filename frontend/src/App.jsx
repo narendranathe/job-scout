@@ -2270,7 +2270,7 @@ export default function App() {
             compareA, setCompareA, compareB, setCompareB, compareVersions, compareResult, setCompareResult,
             addingVersion, setAddingVersion, rvForm, setRvForm, rvFile, setRvFile, rvResult, setRvResult, rvUploading, submitResumeVersion,
             editingNotes, setEditingNotes, editingResume, setEditingResume,
-            removeApp, saveApp, updateField, getBackupRows, importBackup,
+            removeApp, saveApp, updateField, getBackupRows, importBackup, showNotice,
           }} />
         )}
 
