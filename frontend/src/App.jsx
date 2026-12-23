@@ -20,6 +20,8 @@ import { TH, FONT_DISPLAY, FONT_BODY } from "./lib/theme.js";
 import { isWithinWindow } from "./lib/recency.js";
 // "New since last visit": a visit is a stretch of activity with gaps under 30 minutes.
 import { startVisit, touchVisit, isNewSince, countNew } from "./lib/visits.js";
+// Preferences kept between visits: theme, sort order, and the tab in the URL hash.
+import { readTheme, saveTheme, readSort, saveSort, readTabFromLocation, writeTabHash, BASE_TABS, DEFAULT_TAB } from "./lib/prefs.js";
 // Display formatting helpers extracted to lib/format.js.
 import { fmtSal } from "./lib/format.js";
 // Small presentational components.
@@ -468,7 +470,13 @@ function getPriorityGroup(companyName, priorityCompanies, mode) {
 }
 
 export default function App() {
-  const [mode,setMode] = useState("light");
+  // Saved theme first, else the system setting. Only a click on the toggle saves it.
+  const [mode,setMode] = useState(readTheme);
+  const toggleMode = () => {
+    const next = mode === "light" ? "dark" : "light";
+    setMode(next);
+    saveTheme(next);
+  };
   const [user, setUser] = useState(null)
   const [authLoading, setAuthLoading] = useState(authEnabled)
 
@@ -489,7 +497,14 @@ export default function App() {
 
   const t = TH[mode];
   const {data,loading,error,source,feedNote,health,lastUpdated,refetch} = useJobData();
-  const [tab,setTab] = useState("jobs");
+  // The open tab lives in the URL hash (#tracker). An unknown hash is ignored.
+  const [tab,setTab] = useState(() => readTabFromLocation() || DEFAULT_TAB);
+  const shownTabRef = useRef(tab);
+  useEffect(() => {
+    if (shownTabRef.current === tab) return;
+    shownTabRef.current = tab;
+    writeTabHash(tab);
+  }, [tab]);
   const [xJ,setXJ] = useState(null);
   const [priorityCompanies, setPriorityCompanies] = useState([])
   const [priorityMode, setPriorityMode] = useState('score_boost')
@@ -950,7 +965,8 @@ export default function App() {
     };
   }, []);
   const [showFilters,setShowFilters] = useState(false);
-  const [so,sSo]           = useState("relevance");
+  const [so,sSo]           = useState(readSort);
+  const changeSort = (value) => { sSo(value); saveSort(value); };
   const [cq,sCq]           = useState("");
 
   // Short visible message when a save or delete fails (see NoticeBanner).
@@ -2024,7 +2040,7 @@ export default function App() {
             <h1 style={{fontSize:22,fontWeight:700,color:t.ac,fontFamily:FONT_DISPLAY,margin:0,letterSpacing:"-0.02em"}}>JobScout</h1>
           </div>
           {settingsButton}
-          <button onClick={()=>setMode(m=>m==="light"?"dark":"light")}
+          <button onClick={toggleMode}
             style={{padding:"8px 14px",borderRadius:8,border:`1px solid ${t.bd}`,background:"transparent",color:t.txS,fontSize:16,cursor:"pointer",flexShrink:0}}>
             {mode==="light"?"Dark":"Light"}
           </button>
@@ -2045,7 +2061,7 @@ export default function App() {
 
   const trackerCount = Object.keys(apps).length;
   // Without sign-in there is no user menu, so Profile gets a tab of its own.
-  const TABS = ["jobs","rare","analytics","companies","trends","tracker","vault","pipeline","monitor","coverage", ...(authEnabled ? [] : ["profile"])];
+  const TABS = [...BASE_TABS, ...(authEnabled ? [] : ["profile"])];
 
   // Login gate: returning user with a PIN but no session cookie →
   // full-page LoginScreen blocking everything else. We skip this when
@@ -2109,7 +2125,7 @@ export default function App() {
           {/* Server settings */}
           {settingsButton}
           {/* Theme toggle */}
-          <button onClick={()=>setMode(m=>m==="light"?"dark":"light")}
+          <button onClick={toggleMode}
             style={{padding:"8px 14px",borderRadius:8,border:`1px solid ${t.bd}`,background:"transparent",color:t.txS,fontSize:16,cursor:"pointer",flexShrink:0}}>
             {mode==="light"?"Dark":"Light"}
           </button>
@@ -2240,7 +2256,7 @@ export default function App() {
             remoteOnly, setRemoteOnly, h1bOnly, setH1bOnly,
             platinumOnly, setPlatinumOnly, highCompOnly, setHighCompOnly,
             newOn, setNewOnly, newCount,
-            selPosted, setSelPosted, selSalary, setSelSalary, so, sSo,
+            selPosted, setSelPosted, selSalary, setSelSalary, so, sSo: changeSort,
             showFilters, setShowFilters, activeN, clearAll,
             opts, selRoles, setSelRoles, selExp, setSelExp,
             selStates, setSelStates, selCities, setSelCities, selATS, setSelATS,
