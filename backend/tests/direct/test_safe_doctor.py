@@ -318,7 +318,8 @@ def test_a_plain_database_next_to_a_passphrase_fails_for_any_profile(layout):
             assert "SECRETVALUE123" not in dc.render_ci(checks) + dc.render_json(checks)
     no_passphrase = dc.run_checks(make_ctx(layout, load_candidate=lambda: placeholder, env={}, only=("public_leaks",)))
     assert "leak_plain_state_with_passphrase" not in codes(no_passphrase)     # the placeholder profile alone may stage plain
-    assert "public_clean" in codes(no_passphrase) or codes(no_passphrase, "fail") == set()
+    assert codes(no_passphrase) == {"public_clean"}                           # exactly one finding: the scan is clean
+    assert codes(no_passphrase, "ok") == {"public_clean"} and codes(no_passphrase, "fail") == set()
 
 
 def test_a_real_public_export_passes_the_scan(layout):
