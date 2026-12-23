@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added - "New since last visit" chip, and remembered preferences
+
+A daily user opens the same top job cards every morning. Now the jobs list can show only what is new, and the page remembers a few choices.
+
+- The Jobs filter bar has a "New since last visit (N)" chip. A visit is a stretch of activity with no gap of more than 30 minutes. The page keeps two browser storage keys: `jobscout_visit_last` (the last activity) and `jobscout_visit_prev` (when the previous visit ended). A job is new when its `first_seen_at` is later than the end of the previous visit. A reload or a tab switch inside the same visit keeps the same baseline.
+- The chip is hidden on the very first visit (there is no baseline, so nothing counts as new) and whenever N is 0. N counts the jobs the list can show, so it does not move when other filters change. Turning the chip on keeps the sort the user picked, goes back to the first page, counts in the "Filters" total, and is cleared by Clear. It is not saved between visits.
+- Activity is recorded every 60 seconds while the page is visible, when it is hidden, and when it closes. A tab left open in the background does not stretch the visit.
+- The theme is remembered (`jobscout_theme`, saved only when the user clicks the toggle). With nothing saved, the system light or dark setting is used. The sort order is remembered (`jobscout_sort`). The open tab goes in the address as a hash, like `#tracker`; it is read on load and an unknown hash is ignored. Filter chips, search text and multi-selects are not remembered on purpose, because a stale filter that hides jobs is worse than starting clean.
+- The helpers are plain functions in `frontend/src/lib/visits.js`, `prefs.js` and `safeStorage.js`, each with tests. Blocked or full browser storage never breaks the page.
+
 ### Added - The tracker restores itself and can be backed up
 
 The free Render database is wiped on every restart or deploy, and the browser holds the only full copy of the tracker. Before, nothing sent local jobs back to a reset server, a server row could overwrite a newer local row on load, and there was no way to back up or restore.
