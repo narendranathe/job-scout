@@ -5,10 +5,13 @@ import { STATIC_URL, apiAvailable, apiUrl, apiTarget, authHeaders, failureText }
 // Calls to the owner-only routes (tracker, resume versions): auth headers,
 // encoded ids, and a result that says why a call failed.
 import {
-  listApplications, saveApplication, removeApplication,
+  listApplications, saveApplication, removeApplication, importApplications,
   listResumeVersions, saveResumeVersion, uploadResumeVersion,
   compareResumeVersions, removeResumeVersion, failureNotice,
 } from "./lib/ownerApi.js";
+import {
+  mergeApplications, rowsToResend, chunkRows, parseBackup, restoredNotice, importedNotice,
+} from "./lib/appsSync.js";
 import { NoticeBanner } from "./components/NoticeBanner.jsx";
 import { createFeedState, feedBadge } from "./lib/feed.js";
 // Theme tokens (light + dark palettes) and font stacks live in lib/theme.js.
@@ -285,10 +288,32 @@ function useJobData() {
 const LS_KEY = "jobscout_apps";
 // ST_COLOR + ST_LABEL imported from ./lib/jobConstants.js (top).
 
-function useApplications(onFail, ready = true) {
+/**
+ * Send rows to the import route, one batch at a time, and stop at the first
+ * failure. Returns { ok: true, written } where ``written`` is what the server
+ * inserted or updated, or { ok: false, result } with the failed call.
+ */
+async function sendRowsToServer(rows, timeoutMs) {
+  let written = 0;
+  for (const batch of chunkRows(rows)) {
+    const r = await importApplications(batch, {signal: AbortSignal.timeout(timeoutMs)});
+    if (!r.ok) return {ok: false, result: r};
+    const d = r.data;
+    written += typeof d?.inserted === "number" ? d.inserted + (d.updated || 0) : batch.length;
+  }
+  return {ok: true, written};
+}
+
+// ``notify(text, tone)`` shows a short message; tone is "error" (default) or "ok".
+function useApplications(notify, ready = true) {
   const [apps, setApps] = useState(() => {
     try { return JSON.parse(localStorage.getItem(LS_KEY) || "{}"); } catch { return {}; }
   });
+  // The latest rows for callbacks that run after an await.
+  const appsRef = useRef(apps);
+  appsRef.current = apps;
+  // The tracker is sent back to the server at most once per page load.
+  const resentRef = useRef(false);
 
   useEffect(() => {
     try { localStorage.setItem(LS_KEY, JSON.stringify(apps)); } catch {}
@@ -296,19 +321,29 @@ function useApplications(onFail, ready = true) {
 
   // Sync from the API once the caller can be known (signed in, or sign-in is
   // off). Quiet on failure: the first screen explains a missing sign-in.
+  // The newer updated_at wins for each job. After a successful list, the local
+  // rows the server lacks (it may have been reset) or holds older go back
+  // through the import route. A failed list never triggers a send.
   useEffect(() => {
     if (!apiAvailable() || !ready) return;
     listApplications({signal: AbortSignal.timeout(5000)})
-      .then(r => {
+      .then(async r => {
         const list = r.ok ? r.data?.applications : null;
-        if (!list) return;
-        setApps(prev => {
-          const m = {...prev};
-          list.forEach(a => { m[a.external_id] = a; });
-          return m;
-        });
+        if (!Array.isArray(list)) return;
+        const local = appsRef.current;
+        setApps(prev => mergeApplications(prev, list));
+        if (resentRef.current) return;
+        resentRef.current = true;
+        const missing = rowsToResend(local, list);
+        if (!missing.length) return;
+        const sent = await sendRowsToServer(missing, 5000);
+        if (!sent.ok) {
+          notify?.(failureNotice("restore your saved jobs to the server", sent.result));
+        } else if (sent.written > 0) {
+          notify?.(restoredNotice(sent.written), "ok");
+        }
       });
-  }, [ready]);
+  }, [ready, notify]);
 
   const saveApp = useCallback((job, status = "saved") => {
     setApps(prev => {
@@ -320,27 +355,28 @@ function useApplications(onFail, ready = true) {
         status, relevance_score: job.relevance_score || 0,
         salary_min: job.salary_min || 0, salary_max: job.salary_max || 0,
         location: job.location || "", notes: ex?.notes || "",
+        resume_version: ex?.resume_version || "",
         saved_at: ex?.saved_at || now,
         applied_at: status === "applied" ? (ex?.applied_at || now) : (ex?.applied_at || null),
         updated_at: now,
       };
       if (apiAvailable()) {
         saveApplication(entry).then(r => {
-          if (!r.ok) onFail?.(failureNotice("save the job", r));
+          if (!r.ok) notify?.(failureNotice("save the job", r));
         });
       }
       return {...prev, [job.external_id]: entry};
     });
-  }, [onFail]);
+  }, [notify]);
 
   const removeApp = useCallback((extId) => {
     setApps(prev => { const n = {...prev}; delete n[extId]; return n; });
     if (apiAvailable()) {
       removeApplication(extId).then(r => {
-        if (!r.ok) onFail?.(failureNotice("delete the job", r));
+        if (!r.ok) notify?.(failureNotice("delete the job", r));
       });
     }
-  }, [onFail]);
+  }, [notify]);
 
   const updateField = useCallback((extId, field, value) => {
     setApps(prev => {
@@ -348,14 +384,52 @@ function useApplications(onFail, ready = true) {
       const u = {...prev[extId], [field]: value, updated_at: new Date().toISOString()};
       if (apiAvailable()) {
         saveApplication(u).then(r => {
-          if (!r.ok) onFail?.(failureNotice("save your change", r));
+          if (!r.ok) notify?.(failureNotice("save your change", r));
         });
       }
       return {...prev, [extId]: u};
     });
-  }, [onFail]);
+  }, [notify]);
 
-  return {apps, saveApp, removeApp, updateField};
+  // Every saved job, local plus whatever the server holds right now. If the
+  // server cannot be reached the local rows alone are returned.
+  const getBackupRows = useCallback(async () => {
+    let merged = appsRef.current;
+    if (apiAvailable()) {
+      const r = await listApplications({signal: AbortSignal.timeout(5000)});
+      const list = r.ok ? r.data?.applications : null;
+      if (Array.isArray(list)) merged = mergeApplications(merged, list);
+    }
+    return Object.values(merged);
+  }, []);
+
+  // Load a backup file's text. A bad file changes nothing. A good one is merged
+  // into the browser copy (newer wins) and, when the API is there, sent to the
+  // import route, which applies the same rule. The notice counts the rows now
+  // taken from the file and the rest as skipped.
+  const importBackup = useCallback(async (text) => {
+    const parsed = parseBackup(text);
+    if (parsed.error) {
+      notify?.(`Could not import the backup. ${parsed.error} Nothing was changed.`);
+      return;
+    }
+    const {rows, rejected} = parsed;
+    const merged = mergeApplications(appsRef.current, rows);
+    const taken = rows.filter(r => merged[r.external_id] === r).length;
+    setApps(prev => mergeApplications(prev, rows));
+    let message = importedNotice(taken, rejected + (rows.length - taken));
+    let tone = "ok";
+    if (apiAvailable() && rows.length > 0) {
+      const sent = await sendRowsToServer(rows, 15000);
+      if (!sent.ok) {
+        message += ` ${failureNotice("send them to the server", sent.result)} They are saved in this browser.`;
+        tone = "error";
+      }
+    }
+    notify?.(message, tone);
+  }, [notify]);
+
+  return {apps, saveApp, removeApp, updateField, getBackupRows, importBackup};
 }
 
 /* ═══ Helpers ═══ */
@@ -860,14 +934,15 @@ export default function App() {
 
   // Short visible message when a save or delete fails (see NoticeBanner).
   const [notice, setNotice] = useState("");
-  const showNotice = useCallback((text) => setNotice(text), []);
+  const [noticeTone, setNoticeTone] = useState("error");
+  const showNotice = useCallback((text, tone = "error") => { setNotice(text); setNoticeTone(tone); }, []);
   const closeNotice = useCallback(() => setNotice(""), []);
   // The owner-only routes can be called once we know who is calling: signed
   // in, or sign-in is off and the saved token / session cookie applies.
   const callerReady = !authEnabled || !!user;
 
   // Application tracker
-  const {apps, saveApp, removeApp, updateField} = useApplications(showNotice, callerReady);
+  const {apps, saveApp, removeApp, updateField, getBackupRows, importBackup} = useApplications(showNotice, callerReady);
   const [trackerFilter, setTrackerFilter]  = useState("All");
   const [editingNotes, setEditingNotes]    = useState(null);
   const [editingResume, setEditingResume]  = useState(null);
@@ -1975,7 +2050,7 @@ export default function App() {
 
       <PreviewModeBanner t={t} profile={profile} />
       <MissingPinBanner t={t} profile={profile} />
-      <NoticeBanner t={t} text={notice} onClose={closeNotice} />
+      <NoticeBanner t={t} text={notice} tone={noticeTone} onClose={closeNotice} />
 
       {/* ═══ NAV ═══ */}
       <nav style={{position:"sticky",top:0,zIndex:50,background:t.nav,backdropFilter:"blur(20px)",borderBottom:`1px solid ${t.bd}`}}>
@@ -2195,7 +2270,7 @@ export default function App() {
             compareA, setCompareA, compareB, setCompareB, compareVersions, compareResult, setCompareResult,
             addingVersion, setAddingVersion, rvForm, setRvForm, rvFile, setRvFile, rvResult, setRvResult, rvUploading, submitResumeVersion,
             editingNotes, setEditingNotes, editingResume, setEditingResume,
-            removeApp, saveApp, updateField,
+            removeApp, saveApp, updateField, getBackupRows, importBackup,
           }} />
         )}
 

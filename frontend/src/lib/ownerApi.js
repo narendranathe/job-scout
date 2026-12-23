@@ -50,6 +50,9 @@ export const listApplications = (opts) => call("/api/applications", opts);
 export const saveApplication = (entry) => call("/api/applications", { method: "POST", json: entry });
 export const removeApplication = (extId) => call(appPath(extId), { method: "DELETE" });
 export const patchApplication = (extId, fields) => call(appPath(extId), { method: "PATCH", json: fields });
+/** Send many rows back to the server. Answers { inserted, updated, skipped, errors }. */
+export const importApplications = (rows, opts) =>
+  call("/api/applications/import", { method: "POST", json: { applications: rows }, ...opts });
 
 /* Resume versions */
 export const listResumeVersions = (opts) => call("/api/resume/versions", opts);
