@@ -421,7 +421,8 @@ next to a passphrase) and saves state through `state_cli save`.
 never created) and prints codes, counts and ages, never candidate values or paths.
 Groups (`--only`): `profile` (real or placeholder, file mode, tracked by git, inside a
 public path), `protection` (passphrase strength, openssl, persistence), `models`
-(embedder and sqlite-vec importable; Ollama is not probed), `dependencies` (versions
+(embedder and sqlite-vec importable; Ollama is not probed, and the rerank model is
+reported only as "configured", never by name, because CI logs are public), `dependencies` (versions
 against `requirements-direct.txt`), `registry` (configured, imported, stale or changed
 file), `state` (present, readable, age), `public_leaks` (structural scan of the export
 and staging directory against the allow-lists, plus a term scan of direct outputs; a plain

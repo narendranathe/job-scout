@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import json
 import os
 import sqlite3
@@ -24,6 +25,7 @@ from tests.direct.test_safe_support import (
     NOW,
     PRIVATE_SENTINELS,
     candidate_b64,
+    candidate_json_bytes,
     seed_private_db,
     set_public_layout,
     ts,
@@ -189,6 +191,25 @@ def test_missing_model_runtimes_warn_and_the_ollama_rerank_is_never_probed(layou
     checks, code = check_all(layout, module_present=lambda name: name not in ("fastembed", "sqlite_vec"))
     assert code == 2 and {"embedder_missing", "vecstore_missing"} <= codes(checks, "warn")
     assert "rerank_unprobed" in codes(checks, "info")
+
+
+RERANK_SENTINEL = "SECRETRERANK-MODEL-901"
+
+
+def test_doctor_never_prints_the_rerank_model_name_in_any_mode(layout):
+    cand = good_candidate(layout, models={"embedder": "fastembed", "rerank_model": RERANK_SENTINEL})
+    assert cand.models.rerank_model == RERANK_SENTINEL                     # control: the profile really carries it
+    for ci in (False, True):
+        ctx = make_ctx(layout, load_candidate=lambda: cand, ci=ci)
+        checks = dc.run_checks(ctx)
+        for text in (dc.render_text(checks), dc.render_ci(checks), dc.render_json(checks, ci)):
+            assert RERANK_SENTINEL not in text and "SECRETRERANK" not in text
+        rerank = next(c for c in checks if c.code == "rerank_unprobed")
+        assert rerank.level == "info" and "rerank model is configured" in rerank.message
+        assert "Ollama" in rerank.message and "does not probe" in rerank.message
+    blank = good_candidate(layout, models={"embedder": "fastembed", "rerank_model": ""})
+    checks = dc.run_checks(make_ctx(layout, load_candidate=lambda: blank))
+    assert "no rerank model configured" in next(c for c in checks if c.code == "rerank_unprobed").message
 
 
 def test_an_outdated_optional_dependency_warns_and_a_missing_one_is_only_noted(layout):
@@ -364,6 +385,19 @@ def test_the_command_with_a_real_secret_profile_prints_no_candidate_value(cli_en
     code, text = run_cli(["doctor", "--json"], capsys)
     doc = json.loads(text)
     assert doc["exit_code"] == code and {c["group"] for c in doc["checks"]} >= {"profile", "protection", "public_leaks"}
+
+
+def test_the_command_never_prints_the_rerank_model_name_from_a_real_secret_profile(cli_env, monkeypatch, capsys):
+    doc = json.loads(candidate_json_bytes())
+    doc["models"]["rerank_model"] = RERANK_SENTINEL
+    monkeypatch.setenv("DIRECT_CANDIDATE_JSON_B64", base64.b64encode(json.dumps(doc).encode()).decode())
+    monkeypatch.setenv("DIRECT_STATE_PASSPHRASE", STRONG)
+    for argv in (["doctor"], ["doctor", "--ci"], ["doctor", "--json"], ["doctor", "--only", "models"],
+                 ["doctor", "--ci", "--json", "--only", "models"]):
+        _, text = run_cli(argv, capsys)
+        assert "rerank" in text.lower()                                      # the line is there ...
+        assert RERANK_SENTINEL not in text and "SECRETRERANK" not in text, argv   # ... without the name
+        assert not [x for x in PRIVATE_SENTINELS + (STRONG,) if x in text], argv
 
 
 def test_doctor_is_offline_and_never_creates_the_database(cli_env, monkeypatch, capsys):

@@ -4,7 +4,8 @@
 can be used safely, and will the digest be meaningful?".  It runs **offline** (no
 network probe of Ollama, nothing is downloaded), reads the database read-only (a
 missing file is reported, never created) and never prints a candidate value:
-messages carry codes, counts, ages and file kinds, not paths or profile content.
+messages carry codes, counts, ages and file kinds, not paths or profile content, and not
+even the name of the rerank model (CI logs are public).
 
 Every check yields a :class:`Check` with a level:
 
@@ -265,9 +266,10 @@ def check_models(ctx: Context, prof: _Profile) -> list[Check]:
     else:
         out.append(Check("models", LEVEL_WARN, "vecstore_missing", "sqlite-vec is not installed: vector search falls back (visibly)",
                          "pip install -r backend/requirements-direct.txt"))
+    # the model name is a profile value and CI logs are public: say that one is configured, never which
     rerank = getattr(models, "rerank_model", "")
     out.append(Check("models", LEVEL_INFO, "rerank_unprobed",
-                     f"rerank model '{rerank}' needs a local Ollama; doctor is offline and does not probe it (rerank degrades visibly when it is down)"
+                     "a rerank model is configured; it needs a local Ollama, doctor is offline and does not probe it (rerank degrades visibly when it is down)"
                      if rerank else "no rerank model configured"))
     return out
 
