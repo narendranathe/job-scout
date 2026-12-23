@@ -302,3 +302,28 @@ def test_budget_abort_keeps_stdout_and_exit_code(tmp_path, patched_discovery, ca
                  "--max-requests", "1"]) == 3
     captured = capsys.readouterr()
     assert captured.out.startswith("aborted:") and "progress" not in captured.out
+
+
+def test_budget_abort_still_prints_the_final_throttled_progress_line(tmp_path, monkeypatch, capsys):
+    from direct import config
+    from direct.collectors import base
+    from direct.http import BudgetExceeded
+
+    class RunsOutOfBudget:
+        ats = "examplehub"
+        order = 0
+        calls = 0
+
+        def collect(self, target, client, ctx):
+            RunsOutOfBudget.calls += 1
+            if RunsOutOfBudget.calls == 3:                          # the third of 40 targets hits the cap
+                raise BudgetExceeded("request budget of 2 exhausted")
+            return CollectResult([], CoverageEntry(target.company, target.ats, "ok"))
+
+    monkeypatch.setattr(base, "discover_collectors", lambda *a, **k: {"examplehub": [RunsOutOfBudget()]})
+    monkeypatch.setattr(config, "load_targets", lambda *a, **k: targets(40))
+    assert main(["--db", str(tmp_path / "abort.db"), "sweep", "--fixtures-dir", str(FIXTURES)]) == 3
+    captured = capsys.readouterr()
+    # 0/40 printed at once; 1/40 and 2/40 were throttled (step 3), so 2/40 is pending when the abort lands
+    assert captured.err.splitlines() == ["progress: collect 0/40 targets", "progress: collect 2/40 targets"]
+    assert captured.out.startswith("aborted:") and "progress" not in captured.out

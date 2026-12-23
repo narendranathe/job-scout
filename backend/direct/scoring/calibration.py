@@ -536,6 +536,7 @@ def calibrate_by_count(rows: Sequence[tuple], *, target: int, current_pass: floa
         if milli > 1000:
             raise CalibrationRefused(f"more than {target} roles tie at the top score, so no cut-off keeps only {target}")
     proposed = milli / 1000
+    # the min() with ``proposed`` cannot bind today (the rank 3 * N score floors below ``pass``); it is a defensive guard
     lane = min(floor3(ordered[min(LANE_RANK_FACTOR * target, m) - 1]), proposed)
     warnings = []
     if m < NOISY_BELOW:
