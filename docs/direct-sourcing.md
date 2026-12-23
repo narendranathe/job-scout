@@ -158,8 +158,20 @@ python -m direct alarms --dry-run
 python -m direct eval                                        # offline golden set (exit 1 = threshold failed)
 ```
 
+`requirements-direct.txt` lists `requests>=2.31.0` (the same minimum as `requirements.txt`)
+because a live sweep imports it for the real HTTP transport; installing only the direct
+requirements therefore still gives a working sweep. The other packages there stay optional.
+
 Offline demo with canned responses: `python -m direct sweep --fixtures-dir DIR`
 (reads `DIR/routes.json`, no network).
+
+While a sweep runs it prints progress to **stderr** (stdout and `--json` are unchanged):
+`progress: collect 12/163 targets`, `progress: semantic embedded 3200/9800 passages (33%)`
+and `progress: rerank 4/30`. The lines hold counts only (never a company, title or URL) and
+are throttled by count, not by clock: at most about 20 lines per stage, the first one at
+once and a last one when the stage ends or stops. Code that calls `run_sweep` without a
+`progress` callback gets no output; a callback `progress(stage, done, total)` reaches the
+slow stages through `StageContext.tick`.
 
 Environment: `DIRECT_DB_PATH` (default `backend/direct/direct.db`), `DIRECT_CACHE_DIR`
 (HTTP response cache keyed by content hash, with ETag / If-Modified-Since),
@@ -424,9 +436,16 @@ next to a passphrase) and saves state through `state_cli save`.
 **`python -m direct doctor`** is offline and read-only (a missing database is reported,
 never created) and prints codes, counts and ages, never candidate values or paths.
 Groups (`--only`): `profile` (real or placeholder, file mode, tracked by git, inside a
-public path), `protection` (passphrase strength, openssl, persistence), `models`
+public path, and whether `profile_text_path` names a readable, non-empty file: when it
+does not, scores fall back to the title alone, which is a `WARN` (`profile_text_missing`,
+with a fix hint) for a real local profile and only an `INFO` for the CI secret and under
+`--ci`, because hosted runs are lane-only by design; the placeholder profile keeps its own
+warning only), `protection` (passphrase strength, openssl, persistence), `models`
 (embedder and sqlite-vec importable; Ollama is not probed, and the rerank model is
-reported only as "configured", never by name, because CI logs are public), `dependencies` (versions
+reported only as "configured", never by name, because CI logs are public; one `INFO` line says whether
+sqlite-vec can actually be loaded in this Python, that is installed and allowed to load
+extensions, and otherwise that a pure-Python fallback is used, slower with identical scores;
+it never warns and never changes an exit code), `dependencies` (versions
 against `requirements-direct.txt`), `registry` (configured, imported, stale or changed
 file), `state` (present, readable, age), `public_leaks` (structural scan of the export
 and staging directory against the allow-lists, plus a term scan of direct outputs; a plain
@@ -440,7 +459,9 @@ still stop the run.
 
 **`python -m direct init`** asks for the profile interactively. Hidden questions (visa
 need, compensation, every skill list) use `getpass`; nothing typed is printed back or
-logged; invalid answers name the question and the allowed set, never the value. The file
+logged; invalid answers name the question and the allowed set, never the value. One
+ordinary (not hidden) question asks for the path of your resume text file (plain text,
+blank to skip) and sets `profile_text_path`; semantic scores need that text. The file
 is created `0600` (`O_EXCL`, or a `0600` temp file with `--force`), refused inside a
 public path, and written only after the whole profile validated.
 
@@ -643,7 +664,8 @@ python -m direct label                      # unlabelled open roles, one at a ti
 python -m direct label --verdict PASS --verdict MAYBE --company ExampleCo --limit 20
 python -m direct label --all                # include roles that already have a label
 python -m direct calibrate                  # report only
-python -m direct calibrate --write          # also update candidate.local.json (backup first)
+python -m direct calibrate --write          # also update candidate.local.json (backup first; --force if warned)
+python -m direct calibrate --target-pass-count 40   # no labels: choose the cut-off by count (below)
 ```
 
 `label` reads answers from stdin, so it works interactively or piped. It shows the
@@ -673,13 +695,42 @@ with fewer than 5 usable keep or skip roles. It prints:
   overstated confidence: fewer than 50 labels, a wide interval, hold-out F-score far below
   fit F-score, a poor keep / skip separation, a hash stand-in embedder.
 
+**Without labels: `calibrate --target-pass-count N`.** If you would rather not label roles,
+say how many of the stored roles should pass and let the score decide. It uses only the scores
+already stored (it never reads or creates a labels file) and prints counts and thresholds only.
+Eligible roles follow the same rules as above: open, verdict PASS / MAYBE / LOW (a knocked-out or
+unscored role can never pass), a stored semantic score from the most common embedder, not scored
+from the title alone; the report lists what was left out, by reason. Proposed `thresholds.pass` is
+the smallest 3-decimal value `t` such that at most N eligible roles score `>= t` (ties can make the
+real count lower than N, and the report prints the real count; with N equal to the eligible count
+every role passes and `pass` is the lowest score rounded down). Proposed `thresholds.lane_floor` is
+the score of the role at rank `min(3 * N, eligible)`, rounded down and never above `pass`. The
+report shows the current and proposed values and how many eligible roles pass at each, and ends with
+`(report only: nothing was changed. Use --write.)`; `--write` changes only those two keys, with the
+same backup, validation and file-mode handling as above. It refuses (exit `1`) for N below 1, N above
+the eligible count, or fewer than 100 eligible roles (run a sweep first), and with the same
+"run a sweep first" line when the database file is missing, empty or not a direct database (it
+opens the database read-only and never creates or migrates it). It prints a line starting
+with `WARNING:` when fewer than 300 eligible roles exist (the cut-off is noisy) or when N is more
+than 25 percent of them (most roles would pass). A non-whole N is a usage error (exit `2`), and
+`--labels`, `--maybe-as` and `--include-title-only` are rejected together with it. The defaults
+(`pass` 0.62, `lane_floor` 0.35) are placeholders: on a real database about a third of all roles
+can land at PASS, which is why the cut-off is better chosen by the number you want to read.
+
 Thresholds are on the stored 0-1 score scale, so a proposal takes effect as fitted. The
 embedder's cosine-to-score range is a fixed per-embedder property; the cosine range that
 would spread your labels over 0-1 is printed for information only. `--write` changes only
 `thresholds.pass` and `thresholds.lane_floor` in the candidate file (the file named by
 `--candidate`, `$DIRECT_CANDIDATE_PATH` or `candidate.local.json`; the tracked example is
 never modified), after copying it to `candidate.local.json.bak-<UTC stamp>`, and validates
-the result with the loader's own rules first. Exit codes: `0` report printed (and written
-when asked), `1` refused, `2` the candidate file could not be read or written. Re-run
+the result with the loader's own rules first. The new content goes into a temp file created
+owner-only (`0600`, exclusive create) before anything is written; it takes the candidate file's
+own mode and then atomically replaces it, so the profile is never in a wider-mode file than the
+original (a stale temp file left by a crashed run is removed first). `--write` is refused
+(exit `1`, nothing written)
+when the report printed any `WARNING` line, in either mode: it says how many warnings there were
+and how to proceed, and `--force` overrides the refusal when you accept them. Exit codes: `0`
+report printed (and written when asked), `1` refused, `2` the candidate file could not be read or
+written. Re-run
 `calibrate` after every embedder change: thresholds fitted on the hash stand-in do not
 transfer to a real model.

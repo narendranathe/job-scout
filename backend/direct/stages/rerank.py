@@ -198,6 +198,7 @@ class RerankStage(Stage):
         done = failed = 0
         stop_reason = ""
         for pr in top:
+            ctx.tick("rerank", done + failed, len(top))
             if clock() >= deadline:
                 stop_reason = "stage deadline reached"
                 break
@@ -225,6 +226,7 @@ class RerankStage(Stage):
                 self._cache_put(ctx, key, result)
             self._apply(ctx, pr, result, model, was_cached, forbidden)
             done += 1
+        ctx.tick("rerank", done + failed, len(top))
 
         if stop_reason:
             if done:

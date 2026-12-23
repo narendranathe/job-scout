@@ -327,17 +327,22 @@ Contract:
 * Model/runtime missing -> `ctx.degrade("semantic", "embedder missing")` and
   return roles unchanged (shows in coverage `flags.degraded`).
 * `StageContext(conn, candidate, client, now, run_flags, cut_counts, targets,
-  mode, degraded)`.
+  mode, degraded, progress)`. `progress` is an optional `progress(stage, done,
+  total)` callback (None for library callers); a slow stage reports counts with
+  `ctx.tick(stage, done, total)`, a no-op without a callback.
 * Knockouts run before any score threshold; all candidate-specific data comes
   from `ctx.candidate`, never from constants in code.
 
 ## 6. Sweep / coverage - `direct/pipeline.py`
 
-`run_sweep(conn, targets, collectors, stages, client, candidate, now, mode)`:
-per-target isolation; upsert via store; `reconcile_closed` only when the
-collector status is exactly `ok` (an `empty` result never closes); stages in
-order; persist verdict/score/reasons; build coverage; `record_run`. `mode`
-`fast` runs only tier 0/1 targets. Running twice never changes `first_seen_at`.
+`run_sweep(conn, targets, collectors, stages, client, candidate, now, mode, *,
+run_flags=None, import_errors=None, progress=None)`: the optional `progress`
+callback gets counts only (`collect` per target; stages add theirs through
+`ctx.tick`); None keeps a library call silent. Per-target isolation; upsert
+via store; `reconcile_closed` only when the collector status is exactly `ok`
+(an `empty` result never closes); stages in order; persist
+verdict/score/reasons; build coverage; `record_run`. `mode` `fast` runs only
+tier 0/1 targets. Running twice never changes `first_seen_at`.
 
 Coverage JSON (stored in `runs.coverage`):
 

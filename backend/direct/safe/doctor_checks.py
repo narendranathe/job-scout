@@ -80,6 +80,18 @@ def _dist_version(name: str) -> Optional[str]:
         return None
 
 
+def _vec_loadable() -> bool:
+    """True when sqlite-vec can really be loaded here: installed AND this Python's sqlite3 allows
+    loading extensions.  Asks the real store loader (an in-memory database, nothing is written)."""
+    from direct.scoring import vecstore
+
+    try:
+        vecstore.SqliteVecStore(1).close()
+    except Exception:  # noqa: BLE001 - not installed, no extension support, platform trouble: all mean "no"
+        return False
+    return True
+
+
 def _git_tracked(path: Path) -> bool:
     """True when git tracks ``path`` (False when git is missing or ``path`` is not in a repository)."""
     try:
@@ -105,6 +117,7 @@ class Context:
     dist_version: Callable[[str], Optional[str]] = _dist_version
     openssl_available: Optional[bool] = None
     git_tracked: Callable[[Path], bool] = _git_tracked
+    vec_loadable: Callable[[], bool] = _vec_loadable
     requirements_path: Path = REQUIREMENTS_DIRECT
 
     def environment(self) -> Mapping[str, str]:
@@ -176,6 +189,25 @@ def _load_profile(ctx: Context) -> _Profile:
 # --------------------------------------------------------------------------- #
 
 
+def _profile_text_check(ctx: Context, cand: object, *, hosted: bool) -> list[Check]:
+    """Without readable profile text the semantic stage cannot embed: scores fall back to the title alone.
+
+    A local run can fix that (WARN).  A hosted run (the CI secret, or ``--ci``) is lane-only by design, so
+    there it is only worth knowing (INFO).  Never prints the path or any of the text."""
+    from direct.stages.semantic import read_profile_text
+
+    if read_profile_text(getattr(cand, "profile_text_path", None)) is not None:
+        return []
+    if hosted or ctx.ci:
+        return [Check("profile", LEVEL_INFO, "profile_text_missing",
+                      "no readable profile text here (unset, missing or empty): scores fall back to the title alone; "
+                      "hosted runs are lane-only by design")]
+    return [Check("profile", LEVEL_WARN, "profile_text_missing",
+                  "profile_text_path is unset, or its file is missing or empty: scores fall back to the title alone "
+                  "(lane-only matching, no semantic score)",
+                  "set profile_text_path to a plain-text file with your resume text (`python -m direct init` asks for it)")]
+
+
 def check_profile(ctx: Context, prof: _Profile) -> list[Check]:
     out: list[Check] = []
     if prof.error:
@@ -191,6 +223,7 @@ def check_profile(ctx: Context, prof: _Profile) -> list[Check]:
     source = str(getattr(cand, "source", ""))
     kind = _source_kind(source)
     out.append(Check("profile", LEVEL_OK, "profile_real", f"a real profile is loaded (from {kind})"))
+    out.extend(_profile_text_check(ctx, cand, hosted=kind == "the CI secret"))
     path = Path(source) if kind != "the CI secret" and source and Path(source).is_file() else None
     if path is not None:
         mode = stat.S_IMODE(path.stat().st_mode)
@@ -266,6 +299,10 @@ def check_models(ctx: Context, prof: _Profile) -> list[Check]:
     else:
         out.append(Check("models", LEVEL_WARN, "vecstore_missing", "sqlite-vec is not installed: vector search falls back (visibly)",
                          "pip install -r backend/requirements-direct.txt"))
+    out.append(Check("models", LEVEL_INFO, "vector_search_backend",
+                     "vector search: sqlite-vec can load" if ctx.vec_loadable() else
+                     "vector search: sqlite-vec cannot load extensions in this Python; "
+                     "a pure-Python fallback is used (slower, identical scores)"))
     # the model name is a profile value and CI logs are public: say that one is configured, never which
     rerank = getattr(models, "rerank_model", "")
     out.append(Check("models", LEVEL_INFO, "rerank_unprobed",

@@ -53,11 +53,14 @@ def layout(tmp_path, monkeypatch):
                                  ts(24))
     conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
     conn.close()
-    return {"root": tmp_path, "public": public, "staging": staging, "db": db, "registry": reg}
+    text = tmp_path / "profile-text.txt"
+    text.write_text("Synthetic profile text about data pipelines and fakeskill-a.\n")
+    return {"root": tmp_path, "public": public, "staging": staging, "db": db, "registry": reg, "text": text}
 
 
 def good_candidate(layout, **kw):
     kw.setdefault("models", {"embedder": "fastembed"})
+    kw.setdefault("profile_text_path", str(layout["text"]))          # a real profile has resume text to score against
     return make_candidate(registry_path=str(layout["registry"]), **kw)
 
 
@@ -193,6 +196,78 @@ def test_missing_model_runtimes_warn_and_the_ollama_rerank_is_never_probed(layou
     assert "rerank_unprobed" in codes(checks, "info")
 
 
+CAN_LOAD = "vector search: sqlite-vec can load"
+CANNOT_LOAD = ("vector search: sqlite-vec cannot load extensions in this Python; "
+               "a pure-Python fallback is used (slower, identical scores)")
+
+
+def vector_lines(checks):
+    return [c for c in checks if c.group == "models" and c.message.startswith("vector search:")]
+
+
+@pytest.mark.parametrize("loadable, message", [(True, CAN_LOAD), (False, CANNOT_LOAD)])
+def test_doctor_says_whether_sqlite_vec_can_actually_load(layout, loadable, message):
+    checks, code = check_all(layout, vec_loadable=lambda: loadable)
+    (line,) = vector_lines(checks)                                   # exactly one line
+    assert line.message == message and line.level == "info" and line.fix == ""
+    assert code == 0                                                 # never a warning, never a new exit code
+    assert dc.exit_code(checks, ci=True) == 0
+
+
+def test_the_vector_search_line_does_not_change_any_exit_code(layout):
+    with_load, a = check_all(layout, vec_loadable=lambda: True)
+    without, b = check_all(layout, vec_loadable=lambda: False)
+    assert a == b == 0
+    assert [c for c in with_load if c.level in ("warn", "fail")] == [c for c in without if c.level in ("warn", "fail")]
+    broken, c = check_all(layout, vec_loadable=lambda: False, module_present=lambda name: name != "sqlite_vec")
+    assert c == 2 and "vecstore_missing" in codes(broken, "warn")      # the existing warning is untouched
+    assert len(vector_lines(broken)) == 1
+
+
+def test_the_default_probe_follows_the_real_store_loader(monkeypatch):
+    from direct.scoring import vecstore
+
+    class Loads:
+        def __init__(self, dim):
+            self.dim = dim
+
+        def close(self):
+            pass
+
+    class Refuses:
+        def __init__(self, dim):
+            raise vecstore.VectorStoreUnavailable("this sqlite3 build cannot load extensions")
+
+    class Crashes:
+        def __init__(self, dim):
+            raise RuntimeError("platform trouble")
+
+    monkeypatch.setattr(vecstore, "SqliteVecStore", Loads)
+    assert dc._vec_loadable() is True
+    monkeypatch.setattr(vecstore, "SqliteVecStore", Refuses)
+    assert dc._vec_loadable() is False
+    monkeypatch.setattr(vecstore, "SqliteVecStore", Crashes)
+    assert dc._vec_loadable() is False
+
+
+def test_the_default_context_probes_the_real_interpreter_offline(layout):
+    ctx = make_ctx(layout)
+    ctx.vec_loadable = dc._vec_loadable                                 # no override: the real probe
+    (line,) = vector_lines(dc.run_checks(ctx))
+    assert line.message in (CAN_LOAD, CANNOT_LOAD) and line.level == "info"
+
+
+def test_the_command_prints_the_vector_search_line(cli_env, monkeypatch, capsys):
+    from direct.scoring import vecstore
+
+    monkeypatch.setattr(vecstore, "SqliteVecStore", type("Refuses", (), {
+        "__init__": lambda self, dim: (_ for _ in ()).throw(vecstore.VectorStoreUnavailable("no"))}))
+    code, text = run_cli(["doctor", "--only", "models"], capsys)
+    assert CANNOT_LOAD in text and "[info] models" in text
+    code_json, text_json = run_cli(["doctor", "--only", "models", "--json"], capsys)
+    assert code_json == code and any(c["message"] == CANNOT_LOAD and c["level"] == "info" for c in json.loads(text_json)["checks"])
+
+
 RERANK_SENTINEL = "SECRETRERANK-MODEL-901"
 
 
@@ -215,6 +290,60 @@ def test_doctor_never_prints_the_rerank_model_name_in_any_mode(layout):
 def test_an_outdated_optional_dependency_warns_and_a_missing_one_is_only_noted(layout):
     checks, code = check_all(layout, dist_version=lambda name: "0.0.1" if name == "fastembed" else None)
     assert code == 2 and "dep_outdated" in codes(checks, "warn") and "dep_not_installed" in codes(checks, "info")
+
+
+# ---------------------------------------------------------------- the profile text
+
+
+def test_a_real_local_profile_without_resume_text_warns_with_a_fix(layout):
+    gone, blank = layout["root"] / "gone.txt", layout["root"] / "blank.txt"
+    blank.write_text(" \n\t \n")
+    for kw in ({"profile_text_path": None}, {"profile_text_path": str(gone)}, {"profile_text_path": str(blank)}):
+        cand = good_candidate(layout, **kw)
+        checks, code = check_all(layout, load_candidate=lambda: cand)
+        found = [c for c in checks if c.code == "profile_text_missing"]
+        assert len(found) == 1, kw
+        assert found[0].level == "warn" and found[0].group == "profile" and found[0].fix
+        assert "title" in found[0].message and code == 2
+
+
+def test_a_readable_profile_text_is_not_reported(layout):
+    checks, code = check_all(layout)
+    assert "profile_text_missing" not in codes(checks) and code == 0
+
+
+def test_the_ci_secret_profile_only_gets_an_info_note(layout):
+    cand = good_candidate(layout, profile_text_path=None)
+    cand.source = "secret:DIRECT_CANDIDATE_JSON_B64"                  # hosted runs are lane-only by design
+    checks, code = check_all(layout, load_candidate=lambda: cand)
+    found = next(c for c in checks if c.code == "profile_text_missing")
+    assert found.level == "info" and code == 0
+    assert "profile_text_missing" not in codes(checks, "warn")
+
+
+def test_ci_preflight_downgrades_the_finding_to_info(layout):
+    cand = good_candidate(layout, profile_text_path=None)
+    checks, code = check_all(layout, load_candidate=lambda: cand, ci=True)
+    assert next(c for c in checks if c.code == "profile_text_missing").level == "info" and code == 0
+    assert "profile_text_missing" not in dc.render_ci(checks).split("\n[", 1)[0]       # no warning annotation for it
+    local, local_code = check_all(layout, load_candidate=lambda: cand)               # the same profile without --ci warns
+    assert next(c for c in local if c.code == "profile_text_missing").level == "warn" and local_code == 2
+
+
+def test_the_placeholder_profile_keeps_only_its_own_warning(layout):
+    cand = make_candidate()
+    cand.is_example = True
+    checks, code = check_all(layout, load_candidate=lambda: cand)
+    assert "profile_text_missing" not in codes(checks) and "profile_example" in codes(checks, "warn")
+
+
+def test_the_profile_text_finding_never_prints_the_path_or_any_text(layout):
+    secret_path = layout["root"] / "SECRETRESUME-PATH-1.txt"
+    cand = good_candidate(layout, profile_text_path=str(secret_path))
+    checks, _ = check_all(layout, load_candidate=lambda: cand)
+    shown = dc.render_text(checks) + dc.render_json(checks) + dc.render_ci(checks)
+    assert "profile_text_missing" in shown and "SECRETRESUME" not in shown and str(layout["root"]) not in shown
+    assert "fakeskill-a" not in shown
 
 
 # ---------------------------------------------------------------- registry and state
@@ -386,6 +515,24 @@ def test_the_command_with_a_real_secret_profile_prints_no_candidate_value(cli_en
     code, text = run_cli(["doctor", "--json"], capsys)
     doc = json.loads(text)
     assert doc["exit_code"] == code and {c["group"] for c in doc["checks"]} >= {"profile", "protection", "public_leaks"}
+
+
+def test_the_command_reports_the_missing_profile_text_by_level(cli_env, tmp_path, monkeypatch, capsys):
+    data = json.loads(json.dumps(__import__("direct.testing", fromlist=["x"]).SYNTHETIC_CANDIDATE))
+    local = tmp_path / "local-profile.json"
+    local.write_text(json.dumps(data))
+    os.chmod(local, 0o600)
+    monkeypatch.setenv("DIRECT_CANDIDATE_PATH", str(local))
+    code, text = run_cli(["doctor", "--only", "profile", "--json"], capsys)
+    found = next(c for c in json.loads(text)["checks"] if c["code"] == "profile_text_missing")
+    assert found["level"] == "warn" and code == 2
+    code, text = run_cli(["doctor", "--only", "profile", "--json", "--ci"], capsys)
+    found = next(c for c in json.loads(text)["checks"] if c["code"] == "profile_text_missing")
+    assert found["level"] == "info" and code == 0
+    monkeypatch.delenv("DIRECT_CANDIDATE_PATH")
+    monkeypatch.setenv("DIRECT_CANDIDATE_JSON_B64", candidate_b64())
+    code, text = run_cli(["doctor", "--only", "profile", "--json"], capsys)
+    assert next(c for c in json.loads(text)["checks"] if c["code"] == "profile_text_missing")["level"] == "info"
 
 
 def test_the_command_never_prints_the_rerank_model_name_from_a_real_secret_profile(cli_env, monkeypatch, capsys):
