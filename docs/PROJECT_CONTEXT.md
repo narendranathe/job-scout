@@ -53,6 +53,7 @@ The dashboard sends the saved API token (browser storage key `vault_token`, set 
 
 ## What was done (newest first)
 
+- 2026-12-23, PRs #181, #190 and #191: Direct Sourcing follow-ups. `calibrate --target-pass-count N` chooses the PASS cut-off without labels; `--write` refuses on warnings unless `--force`; sweep progress lines on stderr; `init` asks for the resume text path; `doctor` is clearer and never prints the rerank model name; saved state is always encrypted when a usable passphrase is set, and a real-profile run no longer uploads the state artifact by default; the direct tests ignore a developer's real profile. Each branch was built test first, audited independently and checked by CI before merging.
 - 2026-12-23, PR #186: the tracker restores itself. `POST /api/applications/import` (owner gate, one transaction, newer `updated_at` wins, original dates kept); after a successful list the dashboard sends back local rows the server lacks, once per page load; the load-time merge now keeps the newer row; Tracker tab has Export backup, Export CSV and Import backup (the two exports show only when there is at least one job). Checked live in a headless browser. Pipeline board may show the pre-restore list until reload; a job removed on another device stays in a browser that still has it.
 - 2026-12-23: Render API ran about 16 hours with no restart across several bot data commits, so the build filter and `[skip render]` work. `VITE_API_URL` created, Supabase build secrets removed, Supabase restored, Pages rebuilt by hand; live dashboard confirmed to open to 500 jobs with no login.
 - 2026-12-22, PRs #182 and #183: owner gate on all personal-data routes; Pages build reads `VITE_API_URL`; Render build filter and `[skip render]` on data commits; dashboard sends credentials and shows save failures.
@@ -62,6 +63,7 @@ The dashboard sends the saved API token (browser storage key `vault_token`, set 
 
 ## Open work, in rough order
 
+0. Direct Sourcing, owner side (nothing in the repo blocks these): run a sweep, then `python -m direct calibrate --target-pass-count N` and `--write` once the report has no warnings, then re-sweep and look at a dry-run digest. Read the Terms pages of the 11 enabled targets that are still `unreviewed` (the record says which; unreadable pages were not stamped). The `direct-sweep.yml` workflow is disabled on purpose; turn it on only after the first-run steps in `docs/direct-sourcing.md`.
 1. Type the API token into the dashboard's Settings panel once per browser, then confirm a saved application survives a reload (step 7 of `docs/RUNBOOK_unlock_and_connect.md`). Steps 2 to 6 were done on 2026-12-23: the dashboard opens to jobs with no login screen and the bundle contains the API address.
 2. Retry the Pages deploy once when it fails with the transient "Fetching artifact metadata failed" error (about one scheduled run in five; the scrape step passes and the next run repairs it).
 3. Wire dream-job alerts into the scheduled scrape (needs a Discord webhook or Telegram bot as a GitHub secret).
