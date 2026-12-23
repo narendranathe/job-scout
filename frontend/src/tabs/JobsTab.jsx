@@ -21,6 +21,7 @@ export function JobsTab({ state }) {
     q, sQ,
     remoteOnly, setRemoteOnly, h1bOnly, setH1bOnly,
     platinumOnly, setPlatinumOnly, highCompOnly, setHighCompOnly,
+    newOn, setNewOnly, newCount,
     selPosted, setSelPosted, selSalary, setSelSalary, so, sSo,
     showFilters, setShowFilters, activeN, clearAll,
     opts, selRoles, setSelRoles, selExp, setSelExp,
@@ -54,6 +55,12 @@ export function JobsTab({ state }) {
             }
           }}
         />
+        {newCount>0 && (
+          <button onClick={()=>setNewOnly(r=>!r)} aria-pressed={newOn}
+            style={{padding:"12px 14px",borderRadius:9,border:`1.5px solid ${newOn?t.bl:t.bd}`,background:newOn?`${t.bl}12`:"transparent",color:newOn?t.bl:t.txM,fontSize:15,fontWeight:600,cursor:"pointer",fontFamily:"inherit",whiteSpace:"nowrap"}}>
+            New since last visit ({newCount})
+          </button>
+        )}
         <button onClick={()=>setRemoteOnly(r=>!r)}
           style={{padding:"12px 14px",borderRadius:9,border:`1.5px solid ${remoteOnly?t.ac:t.bd}`,background:remoteOnly?t.acL:"transparent",color:remoteOnly?t.ac:t.txM,fontSize:15,fontWeight:600,cursor:"pointer",fontFamily:"inherit",whiteSpace:"nowrap"}}>
           Remote

@@ -4,7 +4,8 @@
 can be used safely, and will the digest be meaningful?".  It runs **offline** (no
 network probe of Ollama, nothing is downloaded), reads the database read-only (a
 missing file is reported, never created) and never prints a candidate value:
-messages carry codes, counts, ages and file kinds, not paths or profile content.
+messages carry codes, counts, ages and file kinds, not paths or profile content, and not
+even the name of the rerank model (CI logs are public).
 
 Every check yields a :class:`Check` with a level:
 
@@ -259,18 +260,22 @@ def check_protection(ctx: Context, prof: _Profile) -> list[Check]:
                          "use a random passphrase of 16 or more characters (for example `openssl rand -base64 24`)"))
     openssl = ctx.openssl_available if ctx.openssl_available is not None else statecrypt.openssl_path() is not None
     decision = state.decide_protection(prof.real, env, openssl_available=openssl)
-    if not prof.real:
-        out.append(Check("protection", LEVEL_OK, "state_plain_ok", "placeholder profile: the saved state holds nothing about the candidate"))
-    elif decision.mode == "encrypted":
-        out.append(Check("protection", LEVEL_OK, "state_encrypted", "a real profile with a passphrase: the state is saved encrypted"))
+    if decision.mode == "encrypted":
+        out.append(Check("protection", LEVEL_OK, "state_encrypted",
+                         "a real profile with a passphrase: the state is saved encrypted" if prof.real
+                         else "a passphrase is set: the state is saved encrypted, whichever profile a run loads"))
     elif statecrypt.passphrase_set(env) and not openssl:
         out.append(Check("protection", LEVEL_FAIL, "openssl_missing",
                          "a passphrase is set but openssl is not installed: the state cannot be encrypted",
                          "install openssl (it is present on GitHub-hosted runners)"))
+    elif not prof.real:
+        out.append(Check("protection", LEVEL_OK, "state_plain_ok", "placeholder profile: the saved state holds nothing about the candidate"))
     else:
         level = LEVEL_WARN if ctx.ci else LEVEL_INFO
+        cause = ("a real profile with a too short DIRECT_STATE_PASSPHRASE (never used)" if decision.code == state.CODE_PASSPHRASE_TOO_SHORT
+                 else "a real profile without DIRECT_STATE_PASSPHRASE")
         out.append(Check("protection", level, "state_unprotected",
-                         "a real profile without DIRECT_STATE_PASSPHRASE: a hosted run will not persist state (alarmed)",
+                         f"{cause}: a hosted run will not persist state (alarmed)",
                          "set the repository secret DIRECT_STATE_PASSPHRASE (16+ characters), or keep real-profile runs local"))
     return out
 
@@ -298,9 +303,10 @@ def check_models(ctx: Context, prof: _Profile) -> list[Check]:
                      "vector search: sqlite-vec can load" if ctx.vec_loadable() else
                      "vector search: sqlite-vec cannot load extensions in this Python; "
                      "a pure-Python fallback is used (slower, identical scores)"))
+    # the model name is a profile value and CI logs are public: say that one is configured, never which
     rerank = getattr(models, "rerank_model", "")
     out.append(Check("models", LEVEL_INFO, "rerank_unprobed",
-                     f"rerank model '{rerank}' needs a local Ollama; doctor is offline and does not probe it (rerank degrades visibly when it is down)"
+                     "a rerank model is configured; it needs a local Ollama, doctor is offline and does not probe it (rerank degrades visibly when it is down)"
                      if rerank else "no rerank model configured"))
     return out
 
@@ -462,10 +468,16 @@ def _term_hits(ctx: Context, terms: Sequence[str]) -> list[str]:
     return hits
 
 
+_PLAIN_STATE_CODES = ("plain_state_in_staging", "plain_state_with_passphrase")
+_PLAIN_STATE_FIX = ("delete the plain direct.db from the staging directory and never upload it; with a passphrase set the state "
+                    "is staged encrypted by `python -m direct.safe.state_cli save`")
+
+
 def check_public_leaks(ctx: Context, prof: _Profile) -> list[Check]:
     env, root = ctx.environment(), ctx.repo_root
     findings = guard.scan_public_paths(env=env, repo_root=root, real_profile=prof.real)
     out = [Check("public_leaks", LEVEL_FAIL, f"leak_{f.code}", f"{f.code.replace('_', ' ')}: {f.path}",
+                 _PLAIN_STATE_FIX if f.code in _PLAIN_STATE_CODES else
                  "delete the file and re-run the export in public mode (DIRECT_EXPORT_MODE=public); never upload it")
            for f in findings]
     skills = getattr(getattr(prof.candidate, "skills", None), "__dict__", {})

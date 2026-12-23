@@ -210,10 +210,11 @@ eval gate, sweep, coverage export, digest, alarms, save state.
   freshness signal, and runner disks vanish. The file is saved and restored with
   `actions/cache` (primary) and a 90-day artifact (fallback restored with
   `gh run download`). Artifacts of a public repository are downloadable by anyone,
-  so with a real profile on the runner set the repository variable
-  `DIRECT_STATE_ARTIFACT=false`. If nothing restores, the step "Verify restored
-  state" exports `DIRECT_STATE_RESTORED=false` and the critical `state_not_restored`
-  alarm fires. The very first run ever is started with the `bootstrap` dispatch input.
+  so the artifact is not uploaded by default for a real-profile run (see "State
+  artifact default" in the safe real-profile section below). If nothing restores, the
+  step "Verify restored state" exports `DIRECT_STATE_RESTORED=false` and the critical
+  `state_not_restored` alarm fires. The very first run ever is started with the
+  `bootstrap` dispatch input.
 * **Alarm inputs.** `DIRECT_STATE_RESTORED`, `DIRECT_STATE_DETAIL`,
   `DIRECT_SWEEP_OUTCOME`, `DIRECT_EXPECTED_DEGRADED`.
 * **Digest.** New PASS roles, grouped by company, with age from `first_seen_at`;
@@ -359,13 +360,35 @@ derived values (verdicts, skills), so nothing in the workflow prints any.
 
 **Encrypted state or none.** `direct.db` carries `first_seen_at` and, with a real
 profile, verdicts and claim state. What the cache and the artifact save is the staging
-directory (`.direct-staging`), decided by `python -m direct.safe.state_cli`:
+directory (`.direct-staging`), decided by `python -m direct.safe.state_cli`. A usable
+passphrase decides first, because the state a run restores can hold a real profile's
+verdicts even when that run loads the placeholder profile (for example after the
+profile secret was removed but the passphrase was kept):
 
-| profile | `DIRECT_STATE_PASSPHRASE` | staged and saved |
-|---------|---------------------------|------------------|
-| placeholder | any | plain `direct.db` (nothing about you) |
-| real | 16+ characters, `openssl` present | `direct.db.enc` (ciphertext only) |
-| real | unset or no `openssl` | nothing; critical `state_unprotected` alarm; every run starts empty |
+| `DIRECT_STATE_PASSPHRASE` | profile | staged and saved |
+|---------------------------|---------|------------------|
+| set, 16+ characters, `openssl` present | placeholder or real | `direct.db.enc` (ciphertext only), never a plain copy |
+| set, 16+ characters, no `openssl` | placeholder or real | nothing; critical `state_unprotected` alarm; every run starts empty |
+| unset or blank | placeholder | plain `direct.db` (nothing about you) |
+| unset or blank | real | nothing; critical `state_unprotected` alarm; every run starts empty |
+| shorter than 16 characters | placeholder | plain `direct.db`, as if none were set (the log notes that it was not used) |
+| shorter than 16 characters | real | nothing; critical `state_unprotected` alarm that says the passphrase is too short |
+
+A passphrase shorter than 16 characters is never used to encrypt or to decrypt: `state_cli`
+enforces this when the state is saved and when it is restored, not only `doctor` (which
+still fails with `passphrase_weak`). An encrypted state found next to such a passphrase is
+treated like one found with no passphrase at all (`encrypted_no_passphrase`: it stays
+unopened and the run starts from a fresh database), so a real profile's verdicts can never
+be opened by a run that would then save them plain.
+Neither the log, the alarm nor `doctor` ever prints the value; the workflow passes the reason
+to the alarms step as a fixed code in `DIRECT_STATE_UNPROTECTED_REASON` (`no_passphrase`,
+`passphrase_too_short`, `no_openssl`).
+
+Restore handles both an encrypted file and a plain one. With a real profile, or with a
+usable passphrase, a plain `direct.db` found in staging (left by an older placeholder run)
+is used if nothing better exists and then removed, so a plain copy never stays staged
+next to a passphrase. Design choice: a passphrase set without `openssl` saves nothing
+for either profile rather than falling back to plain (the owner asked for encryption).
 
 Encryption is `openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt` with the passphrase
 read from the environment (`-pass env:DIRECT_STATE_PASSPHRASE`), never from an
@@ -373,12 +396,42 @@ argument. A decrypt only counts when the result is a SQLite file. An encrypted a
 of a public repository is still downloadable; if the passphrase leaks, rotate it and
 start one run with the `bootstrap` input (the old ciphertext becomes unreadable).
 Whether a real profile should run on a hosted runner at all, or only locally, is the
-owner's call; both are safe, and `DIRECT_STATE_ARTIFACT=false` drops the artifact.
+owner's call; both are safe.
+
+**State artifact default.** The `direct-state` artifact (90 days, downloadable by any
+GitHub user on a public repository) is uploaded only when the repository variable
+`DIRECT_STATE_ARTIFACT` is `true`, or when it is not `false` and the run is not a
+real-profile run (`DIRECT_REAL_PROFILE`, which the "Materialize candidate profile" step
+exports once the profile secret is set). A real-profile run with the variable unset
+uploads no state artifact, so the cache is the only store. The cache steps ignore the
+variable, and the artifact restore fallback still skips only for `false`. Meaning of the
+variable, old and new:
+
+| `DIRECT_STATE_ARTIFACT` | placeholder-profile run | real-profile run |
+|-------------------------|-------------------------|------------------|
+| unset (old meaning: upload) | uploaded, as before | **not** uploaded (changed) |
+| `true` (new) | uploaded | uploaded (ciphertext only, or nothing without a usable passphrase) |
+| `false` (unchanged: never upload) | not uploaded | not uploaded |
+
+**Rollback (stop using the real profile on a hosted runner).** Do it in this order:
+1. disable the workflow (Actions, "Direct Sourcing Sweep", Disable workflow), so no run
+   starts between the steps;
+2. delete the repository secret `DIRECT_STATE_PASSPHRASE`, so nothing can be encrypted or
+   decrypted with it any more;
+3. delete the repository secret `DIRECT_CANDIDATE_JSON_B64`;
+4. clear the caches (`direct-state-v2-*`) and delete the workflow runs that uploaded a
+   `direct-state` artifact, since both hold the old ciphertext.
+
+Removing only the profile secret and keeping the passphrase is also safe now: the next
+run restores the encrypted state and saves it encrypted again (never a plain `direct.db`),
+but the old real-profile state stays in the cache and any artifact until step 4.
 
 **Workflow.** `direct-sweep.yml` runs `python -m direct doctor --ci` first, then
 materializes the profile, restores state through the staging directory, exports the
-coverage in public mode, re-scans it with `doctor --only public_leaks` (the upload
-needs that step to pass) and saves state through `state_cli save`.
+coverage in public mode, re-scans it and the staging directory with
+`doctor --only public_leaks` (the upload needs that step to pass; that step receives
+`DIRECT_STATE_PASSPHRASE` through `env`, like the preflight, so it can flag a plain state
+next to a passphrase) and saves state through `state_cli save`.
 
 **`python -m direct doctor`** is offline and read-only (a missing database is reported,
 never created) and prints codes, counts and ages, never candidate values or paths.
@@ -388,13 +441,17 @@ does not, scores fall back to the title alone, which is a `WARN` (`profile_text_
 with a fix hint) for a real local profile and only an `INFO` for the CI secret and under
 `--ci`, because hosted runs are lane-only by design; the placeholder profile keeps its own
 warning only), `protection` (passphrase strength, openssl, persistence), `models`
-(embedder and sqlite-vec importable; Ollama is not probed; one `INFO` line says whether
+(embedder and sqlite-vec importable; Ollama is not probed, and the rerank model is
+reported only as "configured", never by name, because CI logs are public; one `INFO` line says whether
 sqlite-vec can actually be loaded in this Python, that is installed and allowed to load
 extensions, and otherwise that a pure-Python fallback is used, slower with identical scores;
 it never warns and never changes an exit code), `dependencies` (versions
 against `requirements-direct.txt`), `registry` (configured, imported, stale or changed
 file), `state` (present, readable, age), `public_leaks` (structural scan of the export
-and staging directory against the allow-lists, plus a term scan of direct outputs).
+and staging directory against the allow-lists, plus a term scan of direct outputs; a plain
+`direct.db` in the staging directory is a failure next to a real profile
+(`plain_state_in_staging`) and, for any profile, while a usable passphrase is set
+(`plain_state_with_passphrase`)).
 Exit codes: `0` fine, `1` at least one failure, `2` warnings only; `--ci` prints
 GitHub annotations, defers the state and registry checks, and maps warnings to `0`
 (the workflow's degraded modes are by design and alarmed at run time) while failures

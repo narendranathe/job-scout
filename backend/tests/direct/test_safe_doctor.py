@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import json
 import os
 import sqlite3
@@ -24,6 +25,7 @@ from tests.direct.test_safe_support import (
     NOW,
     PRIVATE_SENTINELS,
     candidate_b64,
+    candidate_json_bytes,
     seed_private_db,
     set_public_layout,
     ts,
@@ -141,6 +143,39 @@ def test_a_short_passphrase_fails(layout):
     assert code == 1 and "passphrase_weak" in codes(checks, "fail")
 
 
+def test_a_short_passphrase_fails_for_both_profiles_and_is_never_printed(layout):
+    weak = {"DIRECT_STATE_PASSPHRASE": "SECRETWEAK-15ch"}
+    placeholder = make_candidate()
+    placeholder.is_example = True
+    for loader in (lambda: good_candidate(layout), lambda: placeholder):
+        ctx = make_ctx(layout, env=weak, load_candidate=loader)
+        checks = dc.run_checks(ctx)
+        assert dc.exit_code(checks) == 1 and "passphrase_weak" in codes(checks, "fail")
+        assert "state_encrypted" not in codes(checks)                       # a weak passphrase never encrypts
+        for text in (dc.render_text(checks), dc.render_ci(checks), dc.render_json(checks)):
+            assert "SECRETWEAK" not in text
+    real = dc.run_checks(make_ctx(layout, env=weak, ci=True))
+    message = next(c.message for c in real if c.code == "state_unprotected")
+    assert "too short" in message
+
+
+def test_a_passphrase_with_the_placeholder_profile_is_reported_as_encrypted_not_plain(layout):
+    cand = make_candidate()
+    cand.is_example = True
+    checks, code = check_all(layout, load_candidate=lambda: cand)
+    assert "state_encrypted" in codes(checks, "ok") and "state_plain_ok" not in codes(checks)
+    assert code == 2                                                        # only the placeholder-profile warning
+    checks, _ = check_all(layout, load_candidate=lambda: cand, env={})
+    assert "state_plain_ok" in codes(checks, "ok")                          # no passphrase: plain stays fine for it
+
+
+def test_a_passphrase_without_openssl_fails_for_the_placeholder_profile_too(layout):
+    cand = make_candidate()
+    cand.is_example = True
+    checks, code = check_all(layout, load_candidate=lambda: cand, openssl_available=False)
+    assert code == 1 and "openssl_missing" in codes(checks, "fail")
+
+
 def test_a_passphrase_without_openssl_fails(layout):
     checks, code = check_all(layout, openssl_available=False)
     assert code == 1 and "openssl_missing" in codes(checks, "fail")
@@ -231,6 +266,25 @@ def test_the_command_prints_the_vector_search_line(cli_env, monkeypatch, capsys)
     assert CANNOT_LOAD in text and "[info] models" in text
     code_json, text_json = run_cli(["doctor", "--only", "models", "--json"], capsys)
     assert code_json == code and any(c["message"] == CANNOT_LOAD and c["level"] == "info" for c in json.loads(text_json)["checks"])
+
+
+RERANK_SENTINEL = "SECRETRERANK-MODEL-901"
+
+
+def test_doctor_never_prints_the_rerank_model_name_in_any_mode(layout):
+    cand = good_candidate(layout, models={"embedder": "fastembed", "rerank_model": RERANK_SENTINEL})
+    assert cand.models.rerank_model == RERANK_SENTINEL                     # control: the profile really carries it
+    for ci in (False, True):
+        ctx = make_ctx(layout, load_candidate=lambda: cand, ci=ci)
+        checks = dc.run_checks(ctx)
+        for text in (dc.render_text(checks), dc.render_ci(checks), dc.render_json(checks, ci)):
+            assert RERANK_SENTINEL not in text and "SECRETRERANK" not in text
+        rerank = next(c for c in checks if c.code == "rerank_unprobed")
+        assert rerank.level == "info" and "rerank model is configured" in rerank.message
+        assert "Ollama" in rerank.message and "does not probe" in rerank.message
+    blank = good_candidate(layout, models={"embedder": "fastembed", "rerank_model": ""})
+    checks = dc.run_checks(make_ctx(layout, load_candidate=lambda: blank))
+    assert "no rerank model configured" in next(c for c in checks if c.code == "rerank_unprobed").message
 
 
 def test_an_outdated_optional_dependency_warns_and_a_missing_one_is_only_noted(layout):
@@ -380,6 +434,23 @@ def test_a_plain_database_in_staging_fails_for_a_real_profile_only(layout):
     assert "leak_unexpected_staging_file" in codes(check_all(layout)[0], "fail")
 
 
+def test_a_plain_database_next_to_a_passphrase_fails_for_any_profile(layout):
+    (layout["staging"] / "direct.db").write_bytes(b"SQLite format 3\x00" + b"x" * 100)
+    placeholder = make_candidate()
+    placeholder.is_example = True
+    for loader in (lambda: placeholder, lambda: good_candidate(layout)):
+        for ci in (False, True):                                          # the workflow's guard step runs --ci --only public_leaks
+            ctx = make_ctx(layout, load_candidate=loader, ci=ci, only=("public_leaks",))
+            checks = dc.run_checks(ctx)
+            assert "leak_plain_state_with_passphrase" in codes(checks, "fail"), (ci, codes(checks))
+            assert dc.exit_code(checks, ci) == 1
+            assert "SECRETVALUE123" not in dc.render_ci(checks) + dc.render_json(checks)
+    no_passphrase = dc.run_checks(make_ctx(layout, load_candidate=lambda: placeholder, env={}, only=("public_leaks",)))
+    assert "leak_plain_state_with_passphrase" not in codes(no_passphrase)     # the placeholder profile alone may stage plain
+    assert codes(no_passphrase) == {"public_clean"}                           # exactly one finding: the scan is clean
+    assert codes(no_passphrase, "ok") == {"public_clean"} and codes(no_passphrase, "fail") == set()
+
+
 def test_a_real_public_export_passes_the_scan(layout):
     from direct.exporters.coverage import build_coverage, write_coverage
     from direct.exporters.shards import write_role_shards
@@ -462,6 +533,19 @@ def test_the_command_reports_the_missing_profile_text_by_level(cli_env, tmp_path
     monkeypatch.setenv("DIRECT_CANDIDATE_JSON_B64", candidate_b64())
     code, text = run_cli(["doctor", "--only", "profile", "--json"], capsys)
     assert next(c for c in json.loads(text)["checks"] if c["code"] == "profile_text_missing")["level"] == "info"
+
+
+def test_the_command_never_prints_the_rerank_model_name_from_a_real_secret_profile(cli_env, monkeypatch, capsys):
+    doc = json.loads(candidate_json_bytes())
+    doc["models"]["rerank_model"] = RERANK_SENTINEL
+    monkeypatch.setenv("DIRECT_CANDIDATE_JSON_B64", base64.b64encode(json.dumps(doc).encode()).decode())
+    monkeypatch.setenv("DIRECT_STATE_PASSPHRASE", STRONG)
+    for argv in (["doctor"], ["doctor", "--ci"], ["doctor", "--json"], ["doctor", "--only", "models"],
+                 ["doctor", "--ci", "--json", "--only", "models"]):
+        _, text = run_cli(argv, capsys)
+        assert "rerank" in text.lower()                                      # the line is there ...
+        assert RERANK_SENTINEL not in text and "SECRETRERANK" not in text, argv   # ... without the name
+        assert not [x for x in PRIVATE_SENTINELS + (STRONG,) if x in text], argv
 
 
 def test_doctor_is_offline_and_never_creates_the_database(cli_env, monkeypatch, capsys):

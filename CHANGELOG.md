@@ -6,6 +6,27 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added - "New since last visit" chip, and remembered preferences
+
+A daily user opens the same top job cards every morning. Now the jobs list can show only what is new, and the page remembers a few choices.
+
+- The Jobs filter bar has a "New since last visit (N)" chip. A visit is a stretch of activity with no gap of more than 30 minutes. The page keeps two browser storage keys: `jobscout_visit_last` (the last activity) and `jobscout_visit_prev` (when the previous visit ended). A job is new when its `first_seen_at` is later than the end of the previous visit. A reload or a tab switch inside the same visit keeps the same baseline.
+- The chip is hidden on the very first visit (there is no baseline, so nothing counts as new) and whenever N is 0. N counts the jobs the list can show, so it does not move when other filters change. Turning the chip on keeps the sort the user picked, goes back to the first page, counts in the "Filters" total, and is cleared by Clear. It is not saved between visits.
+- Activity is recorded every 60 seconds while the page is visible, when it is hidden, and when it closes. A tab left open in the background does not stretch the visit.
+- The theme is remembered (`jobscout_theme`, saved only when the user clicks the toggle). With nothing saved, the system light or dark setting is used. The sort order is remembered (`jobscout_sort`). The open tab goes in the address as a hash, like `#tracker`; it is read on load and an unknown hash is ignored. Filter chips, search text and multi-selects are not remembered on purpose, because a stale filter that hides jobs is worse than starting clean.
+- The helpers are plain functions in `frontend/src/lib/visits.js`, `prefs.js` and `safeStorage.js`, each with tests. Blocked or full browser storage never breaks the page.
+
+### Added - The tracker restores itself and can be backed up
+
+The free Render database is wiped on every restart or deploy, and the browser holds the only full copy of the tracker. Before, nothing sent local jobs back to a reset server, a server row could overwrite a newer local row on load, and there was no way to back up or restore.
+
+- New `POST /api/applications/import` (owner only, like the rest of the tracker routes). It takes a list, or `{"applications": [...]}`, in the same shape as `GET /api/applications/export`. A job the server lacks is inserted with its own saved, applied and updated times. A job the server has changes only when the incoming `updated_at` is strictly newer, and a removed job is brought back only by a newer row. Rows with status `removed` or an unknown status are skipped, bad rows are listed in `errors` (at most 20) and the good rows still import. Text is cut to sensible lengths. The whole import is one transaction, limited to 2000 rows and 4 MiB per request. The answer is `{inserted, updated, skipped, errors}`.
+- On load the Tracker keeps the newer `updated_at` for each job (before, the server row always won). After a successful list call it sends back the local jobs the server lacks or holds older, once per page load, and shows "Restored N saved jobs to the server." Nothing is sent after an error, a 401 or a 403, or when the API is off. If the send fails the usual failure message shows and the local jobs stay as they are.
+- The Tracker tab has Export backup (`applications-YYYY-MM-DD.json`), Export CSV (`applications-YYYY-MM-DD.csv`, with cells that start with `=`, `+`, `-` or `@` made safe for spreadsheets) and Import backup (a `.json` file; the newer copy of each job wins, the rows also go to the server, and a message says "Imported N, skipped M"). Exports hold the browser rows plus what the server has at that moment. A file that is not a backup is refused and nothing changes. The old Export JSON button is replaced by Export backup.
+- Changing a job's status no longer drops its resume version from the browser copy.
+- The helpers are plain functions in `frontend/src/lib/appsSync.js` (`mergeApplications`, `rowsToResend`, `toCsv`, `parseBackup`) with their own tests. Short messages can now have a green edge for good news.
+- README says where saved jobs live and that the resume vault PDFs must be uploaded again after the API resets.
+
 ### Security - Personal data routes need the owner
 
 Before this change the application tracker, the resume versions and `POST /api/resume` had no auth at all, and anyone who could sign up for the Supabase project passed the vault and profile checks. Now one function, `require_owner` in `backend/routes/_auth.py`, guards every route that touches the owner's data.

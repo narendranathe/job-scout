@@ -6,12 +6,14 @@
  * Props:
  *   t:           theme tokens
  *   text:        the message; nothing renders when it is empty
+ *   tone:        "error" (default, red edge) or "ok" (green edge, for good news
+ *                such as a restore that worked)
  *   onClose():   called by the close button and by the timer
  *   autoCloseMs: milliseconds before it closes itself (default 8000, 0 = never)
  */
 import { useEffect } from "react";
 
-export function NoticeBanner({ t, text, onClose, autoCloseMs = 8000 }) {
+export function NoticeBanner({ t, text, onClose, tone = "error", autoCloseMs = 8000 }) {
   useEffect(() => {
     if (!text || !autoCloseMs) return undefined;
     const id = setTimeout(() => onClose?.(), autoCloseMs);
@@ -19,6 +21,7 @@ export function NoticeBanner({ t, text, onClose, autoCloseMs = 8000 }) {
   }, [text, autoCloseMs, onClose]);
 
   if (!text) return null;
+  const edge = tone === "ok" ? t.ok : t.er;
   return (
     <div
       role="alert"
@@ -27,7 +30,7 @@ export function NoticeBanner({ t, text, onClose, autoCloseMs = 8000 }) {
         zIndex: 9999, maxWidth: "min(560px, calc(100vw - 32px))",
         display: "flex", alignItems: "center", gap: 12,
         background: t.cd, color: t.tx,
-        border: `1px solid ${t.er}`, borderLeft: `4px solid ${t.er}`,
+        border: `1px solid ${edge}`, borderLeft: `4px solid ${edge}`,
         borderRadius: 8, padding: "10px 14px", fontSize: 14,
         boxShadow: t.sh,
       }}

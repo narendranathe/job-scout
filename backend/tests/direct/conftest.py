@@ -29,6 +29,7 @@ def _isolate_direct_env(monkeypatch, tmp_path):
     monkeypatch.setenv("DIRECT_CACHE_DIR", str(tmp_path / "env-cache"))
     monkeypatch.delenv("DIRECT_CANDIDATE_PATH", raising=False)
     monkeypatch.delenv("DIRECT_CANDIDATE_JSON_B64", raising=False)
+    monkeypatch.delenv("DIRECT_STATE_PASSPHRASE", raising=False)   # a developer's passphrase must not change what a test saves or scans
     # A developer who has run `init` has a real backend/direct/candidate.local.json.  Tests
     # that expect "no local profile, so the example loads" must not pick it up.
     from direct import config as _config
