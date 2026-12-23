@@ -4,6 +4,7 @@ import io
 import json
 import re
 import time
+from pathlib import Path
 
 import pytest
 
@@ -327,3 +328,11 @@ def test_budget_abort_still_prints_the_final_throttled_progress_line(tmp_path, m
     # 0/40 printed at once; 1/40 and 2/40 were throttled (step 3), so 2/40 is pending when the abort lands
     assert captured.err.splitlines() == ["progress: collect 0/40 targets", "progress: collect 2/40 targets"]
     assert captured.out.startswith("aborted:") and "progress" not in captured.out
+
+
+def test_contract_documents_the_progress_argument_and_tick():
+    text = (Path(__file__).resolve().parents[2] / "direct" / "CONTRACT.md").read_text("utf-8")
+    section5 = text.split("## 5. Stages", 1)[1].split("## 6. ", 1)[0]
+    section6 = text.split("## 6. Sweep / coverage", 1)[1].split("## 7. ", 1)[0]
+    assert "mode, degraded, progress)" in section5 and "ctx.tick(stage, done, total)" in section5
+    assert "progress=None" in section6 and "ctx.tick" in section6
