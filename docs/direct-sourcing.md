@@ -362,14 +362,18 @@ profile secret was removed but the passphrase was kept):
 | shorter than 16 characters | placeholder | plain `direct.db`, as if none were set (the log notes that it was not used) |
 | shorter than 16 characters | real | nothing; critical `state_unprotected` alarm that says the passphrase is too short |
 
-A passphrase shorter than 16 characters is never used to encrypt: `state_cli` enforces
-this when the state is saved, not only `doctor` (which still fails with `passphrase_weak`).
+A passphrase shorter than 16 characters is never used to encrypt or to decrypt: `state_cli`
+enforces this when the state is saved and when it is restored, not only `doctor` (which
+still fails with `passphrase_weak`). An encrypted state found next to such a passphrase is
+treated like one found with no passphrase at all (`encrypted_no_passphrase`: it stays
+unopened and the run starts from a fresh database), so a real profile's verdicts can never
+be opened by a run that would then save them plain.
 Neither the log, the alarm nor `doctor` ever prints the value; the workflow passes the reason
 to the alarms step as a fixed code in `DIRECT_STATE_UNPROTECTED_REASON` (`no_passphrase`,
 `passphrase_too_short`, `no_openssl`).
 
 Restore handles both an encrypted file and a plain one. With a real profile, or with a
-passphrase set, a plain `direct.db` found in staging (left by an older placeholder run)
+usable passphrase, a plain `direct.db` found in staging (left by an older placeholder run)
 is used if nothing better exists and then removed, so a plain copy never stays staged
 next to a passphrase. Design choice: a passphrase set without `openssl` saves nothing
 for either profile rather than falling back to plain (the owner asked for encryption).

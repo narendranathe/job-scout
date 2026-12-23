@@ -272,8 +272,11 @@ def _restore(staging_dir: Any, db_path: Any, env: Optional[Mapping[str, str]]) -
     plain, enc = stage / STATE_PLAIN_NAME, stage / STATE_ENCRYPTED_NAME
     target = Path(db_path)
     if enc.is_file():
-        if not statecrypt.passphrase_set(env):
-            return RestoreResult("encrypted_no_passphrase", f"encrypted state found but {ENV_PASSPHRASE} is not set")
+        if not passphrase_usable(env):
+            # A passphrase shorter than the minimum is never used, to decrypt either: opening the state
+            # with it would leave a real profile's verdicts in a database a placeholder run saves plain.
+            why = "is too short to use" if passphrase_problem(env) else "is not set"
+            return RestoreResult("encrypted_no_passphrase", f"encrypted state found but {ENV_PASSPHRASE} {why}")
         try:
             statecrypt.decrypt_file(enc, target, env=env)
         except statecrypt.StateCryptError as exc:

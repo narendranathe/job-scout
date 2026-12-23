@@ -335,6 +335,46 @@ def test_restore_with_the_wrong_passphrase_restores_nothing_and_says_why(plain_d
     assert res.status == "encrypted_no_passphrase" and not target.exists()
 
 
+@needs_openssl
+@pytest.mark.parametrize("real_profile", [False, True], ids=["placeholder-profile", "real-profile"])
+def test_restore_never_decrypts_with_a_weak_passphrase(plain_db, tmp_path, real_profile):
+    """Ciphertext made under a 15-character passphrase (a local run that bypassed the preflight) stays unopened."""
+    staging, target = tmp_path / "stage", tmp_path / "fresh" / "direct.db"
+    staging.mkdir()
+    statecrypt.encrypt_file(plain_db, staging / state.STATE_ENCRYPTED_NAME, env=ENV_WEAK)
+    res = state.restore_state(staging, target, real_profile=real_profile, env=ENV_WEAK)
+    assert res.status == "encrypted_no_passphrase" and not res.restored
+    assert not target.exists()                                          # a fresh database, nothing private restored
+    assert not (staging / state.STATE_PLAIN_NAME).exists()
+    assert WEAK not in res.detail and "too short" in res.detail
+
+
+@needs_openssl
+def test_a_weak_passphrase_with_a_placeholder_profile_never_turns_restored_ciphertext_into_a_plain_state(plain_db, tmp_path):
+    """The whole round trip: restore, a fresh run database, save.  Nothing private reaches a plain direct.db."""
+    staging, target = tmp_path / "stage", tmp_path / "fresh" / "direct.db"
+    staging.mkdir()
+    statecrypt.encrypt_file(plain_db, staging / state.STATE_ENCRYPTED_NAME, env=ENV_WEAK)
+    assert state.restore_state(staging, target, real_profile=False, env=ENV_WEAK).status == "encrypted_no_passphrase"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    store.open_db(target).close()                                       # what the run itself would create
+    d = state.save_state(target, staging, real_profile=False, env=ENV_WEAK)
+    assert d.mode == "plain"
+    assert leaked(all_files(staging)) == []
+
+
+@needs_openssl
+def test_a_weak_passphrase_with_a_real_profile_leaves_no_plain_state_in_staging(plain_db, tmp_path):
+    staging, target = tmp_path / "stage", tmp_path / "fresh" / "direct.db"
+    staging.mkdir()
+    statecrypt.encrypt_file(plain_db, staging / state.STATE_ENCRYPTED_NAME, env=ENV_WEAK)
+    (staging / state.STATE_PLAIN_NAME).write_bytes(b"stale plain")
+    assert state.restore_state(staging, target, real_profile=True, env=ENV_WEAK).status == "encrypted_no_passphrase"
+    assert not target.exists() and not (staging / state.STATE_PLAIN_NAME).exists()
+    d = state.save_state(target, staging, real_profile=True, env=ENV_WEAK)
+    assert d.mode == "disabled" and list(staging.iterdir()) == []
+
+
 def test_restore_of_a_plain_state_and_of_nothing(plain_db, tmp_path):
     staging, target = tmp_path / "stage", tmp_path / "fresh" / "direct.db"
     assert state.restore_state(staging, target, real_profile=False, env={}).status == "missing"
