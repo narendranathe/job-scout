@@ -1,6 +1,6 @@
 # JobScout project context
 
-Last updated: 2026-12-22. Read this first in any new working session. It is the saved memory of the project: what it is, how it runs, what changed, what is still open, and the rules for changing it. Facts here were checked against the code and the live services on the date above; check the code before relying on a detail that may have moved.
+Last updated: 2026-12-23. Read this first in any new working session. It is the saved memory of the project: what it is, how it runs, what changed, what is still open, and the rules for changing it. Facts here were checked against the code and the live services on the date above; check the code before relying on a detail that may have moved.
 
 ## What JobScout is
 
@@ -38,8 +38,9 @@ The dashboard sends the saved API token (browser storage key `vault_token`, set 
 ## Settings by name (never write values in the repo)
 
 - **Render, Environment tab:** `DB_PATH`, `FAST_INTERVAL`, `SCRAPE_DELAY`, `DREAM_COMPANIES`, `DREAM_ROLE_KEYWORDS`, `GITHUB_TOKEN` (files company-request issues; keep it limited to Issues on this repo), `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_JWT_SECRET`, `API_SECRET`, `OWNER_EMAIL`, `ALLOWED_ORIGINS`. Not set yet: `DISCORD_WEBHOOK_URL`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `VAULT_OWNER_PREFIX`, `VAULT_NAME_PREFIXES`.
-- **GitHub, repository variable:** `VITE_API_URL` (the Render URL; the Pages build reads it). As of 2026-12-22 it does not exist yet, so the live dashboard cannot reach the API.
-- **GitHub, repository secrets:** `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (these turn on the sign-in screen in the Pages build), `RENDER_URL` (unused).
+- **GitHub, repository variable:** `VITE_API_URL` (the Render URL; the Pages build reads it). Set on 2026-12-23. The published dashboard now knows where the API is.
+- **GitHub, repository secrets:** `RENDER_URL` (unused). `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` were deleted on 2026-12-23, so the Pages build has no sign-in screen and opens straight to the jobs. Add them back only if Supabase sign-in is wanted again.
+- **Supabase:** the project was paused and was restored on 2026-12-23. The backend uses it for the `resumes` storage bucket (PDF backup). Free projects pause again after about a week with no activity. Turn off new sign-ups in its Authentication settings.
 
 ## Rules for changing the code
 
@@ -52,6 +53,7 @@ The dashboard sends the saved API token (browser storage key `vault_token`, set 
 
 ## What was done (newest first)
 
+- 2026-12-23: Render API ran about 16 hours with no restart across several bot data commits, so the build filter and `[skip render]` work. `VITE_API_URL` created, Supabase build secrets removed, Supabase restored, Pages rebuilt by hand; live dashboard confirmed to open to 500 jobs with no login.
 - 2026-12-22, PRs #182 and #183: owner gate on all personal-data routes; Pages build reads `VITE_API_URL`; Render build filter and `[skip render]` on data commits; dashboard sends credentials and shows save failures.
 - 2026-12-18 to 12-21, PRs #177 to #181: removed `--preload` so the live scrape thread runs; fixed the 500 when editing an application; Resume Match chip returns real scores; CORS allows PATCH and the CSRF header; export carries real application status; the dashboard keeps the fuller, newer feed and shows its age; failed or partial fetches no longer close real postings; feed health check refuses a feed that shrank more than 25%.
 - 2026-12-17 to 12-18, PRs #168 to #176: pagination fixes, JWT-secret tests, state restore across scheduled runs, offline test harness with CI, Tune sliders wired into ranking, platinum jobs ranked by score, repo hygiene and MIT license, scrapers that raise on failure, frontend without a login wall (vitest), owner-neutral defaults.
@@ -59,7 +61,7 @@ The dashboard sends the saved API token (browser storage key `vault_token`, set 
 
 ## Open work, in rough order
 
-1. Finish the unlock and connect steps in `docs/RUNBOOK_unlock_and_connect.md` (the repository variable, the Supabase decision, a Pages rebuild, checks).
+1. Type the API token into the dashboard's Settings panel once per browser, then confirm a saved application survives a reload (step 7 of `docs/RUNBOOK_unlock_and_connect.md`). Steps 2 to 6 were done on 2026-12-23: the dashboard opens to jobs with no login screen and the bundle contains the API address.
 2. Re-send local applications to the server after it resets, plus backup and import buttons and a CSV export.
 3. Wire dream-job alerts into the scheduled scrape (needs a Discord webhook or Telegram bot as a GitHub secret).
 4. "New since last visit" chip; remember filters and theme.
