@@ -161,6 +161,14 @@ python -m direct eval                                        # offline golden se
 Offline demo with canned responses: `python -m direct sweep --fixtures-dir DIR`
 (reads `DIR/routes.json`, no network).
 
+While a sweep runs it prints progress to **stderr** (stdout and `--json` are unchanged):
+`progress: collect 12/163 targets`, `progress: semantic embedded 3200/9800 passages (33%)`
+and `progress: rerank 4/30`. The lines hold counts only (never a company, title or URL) and
+are throttled by count, not by clock: at most about 20 lines per stage, the first one at
+once and a last one when the stage ends or stops. Code that calls `run_sweep` without a
+`progress` callback gets no output; a callback `progress(stage, done, total)` reaches the
+slow stages through `StageContext.tick`.
+
 Environment: `DIRECT_DB_PATH` (default `backend/direct/direct.db`), `DIRECT_CACHE_DIR`
 (HTTP response cache keyed by content hash, with ETag / If-Modified-Since),
 `DIRECT_CANDIDATE_PATH`, `DIRECT_DETAIL_FETCH_CAP`, `DISCORD_WEBHOOK_URL`,
