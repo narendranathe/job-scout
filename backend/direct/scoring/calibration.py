@@ -582,10 +582,33 @@ def write_thresholds(path: Any, pass_: float, lane_floor: float, now: datetime) 
         n += 1
     shutil.copy2(target, backup)
     tmp = target.with_name(target.name + ".tmp")
-    tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", "utf-8")
+    final_mode = os.stat(target).st_mode & 0o777
+    fd = _create_private_file(tmp)           # owner-only from the first byte, whatever the umask
     try:
-        os.chmod(tmp, os.stat(target).st_mode & 0o777)
-    except OSError:  # pragma: no cover
-        pass
-    os.replace(tmp, target)
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            try:
+                os.chmod(tmp, final_mode)    # the target's own mode, set before any content is written
+            except OSError:  # pragma: no cover
+                pass
+            fh.write(json.dumps(data, indent=2, ensure_ascii=False) + "\n")
+        os.replace(tmp, target)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
     return backup
+
+
+def _create_private_file(path: Path) -> int:
+    """Create ``path`` exclusively with mode 0600 and return the open descriptor.
+
+    A stale temp file left by a crashed earlier run is removed and the exclusive create is
+    tried once more, so a leftover never blocks writing."""
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
+    try:
+        return os.open(path, flags, 0o600)
+    except FileExistsError:
+        os.unlink(path)
+        return os.open(path, flags, 0o600)
