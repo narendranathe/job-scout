@@ -60,6 +60,7 @@ FIELDS: tuple[Field, ...] = (
     Field("skills.in_progress", "Skills in progress, comma separated (hidden, blank to skip): ", "list", True),
     Field("skills.never_claim", "Skills you never claim, comma separated (hidden, blank to skip): ", "list", True),
     Field("skills.hard_gaps", "Skills you do not have, comma separated (hidden, blank to skip): ", "list", True),
+    Field("profile_text_path", "Path to your resume text file (plain text, blank to skip): ", "path"),
     Field("registry_path", "Path to your applied-jobs registry file (blank to skip): ", "path"),
     Field("notion_snapshot_path", "Path to your Notion applications export (blank to skip): ", "path"),
 )

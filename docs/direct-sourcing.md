@@ -379,7 +379,11 @@ needs that step to pass) and saves state through `state_cli save`.
 **`python -m direct doctor`** is offline and read-only (a missing database is reported,
 never created) and prints codes, counts and ages, never candidate values or paths.
 Groups (`--only`): `profile` (real or placeholder, file mode, tracked by git, inside a
-public path), `protection` (passphrase strength, openssl, persistence), `models`
+public path, and whether `profile_text_path` names a readable, non-empty file: when it
+does not, scores fall back to the title alone, which is a `WARN` (`profile_text_missing`,
+with a fix hint) for a real local profile and only an `INFO` for the CI secret and under
+`--ci`, because hosted runs are lane-only by design; the placeholder profile keeps its own
+warning only), `protection` (passphrase strength, openssl, persistence), `models`
 (embedder and sqlite-vec importable; Ollama is not probed), `dependencies` (versions
 against `requirements-direct.txt`), `registry` (configured, imported, stale or changed
 file), `state` (present, readable, age), `public_leaks` (structural scan of the export
@@ -391,7 +395,9 @@ still stop the run.
 
 **`python -m direct init`** asks for the profile interactively. Hidden questions (visa
 need, compensation, every skill list) use `getpass`; nothing typed is printed back or
-logged; invalid answers name the question and the allowed set, never the value. The file
+logged; invalid answers name the question and the allowed set, never the value. One
+ordinary (not hidden) question asks for the path of your resume text file (plain text,
+blank to skip) and sets `profile_text_path`; semantic scores need that text. The file
 is created `0600` (`O_EXCL`, or a `0600` temp file with `--force`), refused inside a
 public path, and written only after the whole profile validated.
 

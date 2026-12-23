@@ -175,6 +175,25 @@ def _load_profile(ctx: Context) -> _Profile:
 # --------------------------------------------------------------------------- #
 
 
+def _profile_text_check(ctx: Context, cand: object, *, hosted: bool) -> list[Check]:
+    """Without readable profile text the semantic stage cannot embed: scores fall back to the title alone.
+
+    A local run can fix that (WARN).  A hosted run (the CI secret, or ``--ci``) is lane-only by design, so
+    there it is only worth knowing (INFO).  Never prints the path or any of the text."""
+    from direct.stages.semantic import read_profile_text
+
+    if read_profile_text(getattr(cand, "profile_text_path", None)) is not None:
+        return []
+    if hosted or ctx.ci:
+        return [Check("profile", LEVEL_INFO, "profile_text_missing",
+                      "no readable profile text here (unset, missing or empty): scores fall back to the title alone; "
+                      "hosted runs are lane-only by design")]
+    return [Check("profile", LEVEL_WARN, "profile_text_missing",
+                  "profile_text_path is unset, or its file is missing or empty: scores fall back to the title alone "
+                  "(lane-only matching, no semantic score)",
+                  "set profile_text_path to a plain-text file with your resume text (`python -m direct init` asks for it)")]
+
+
 def check_profile(ctx: Context, prof: _Profile) -> list[Check]:
     out: list[Check] = []
     if prof.error:
@@ -190,6 +209,7 @@ def check_profile(ctx: Context, prof: _Profile) -> list[Check]:
     source = str(getattr(cand, "source", ""))
     kind = _source_kind(source)
     out.append(Check("profile", LEVEL_OK, "profile_real", f"a real profile is loaded (from {kind})"))
+    out.extend(_profile_text_check(ctx, cand, hosted=kind == "the CI secret"))
     path = Path(source) if kind != "the CI secret" and source and Path(source).is_file() else None
     if path is not None:
         mode = stat.S_IMODE(path.stat().st_mode)
