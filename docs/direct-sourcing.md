@@ -198,10 +198,11 @@ eval gate, sweep, coverage export, digest, alarms, save state.
   freshness signal, and runner disks vanish. The file is saved and restored with
   `actions/cache` (primary) and a 90-day artifact (fallback restored with
   `gh run download`). Artifacts of a public repository are downloadable by anyone,
-  so with a real profile on the runner set the repository variable
-  `DIRECT_STATE_ARTIFACT=false`. If nothing restores, the step "Verify restored
-  state" exports `DIRECT_STATE_RESTORED=false` and the critical `state_not_restored`
-  alarm fires. The very first run ever is started with the `bootstrap` dispatch input.
+  so the artifact is not uploaded by default for a real-profile run (see "State
+  artifact default" in the safe real-profile section below). If nothing restores, the
+  step "Verify restored state" exports `DIRECT_STATE_RESTORED=false` and the critical
+  `state_not_restored` alarm fires. The very first run ever is started with the
+  `bootstrap` dispatch input.
 * **Alarm inputs.** `DIRECT_STATE_RESTORED`, `DIRECT_STATE_DETAIL`,
   `DIRECT_SWEEP_OUTCOME`, `DIRECT_EXPECTED_DEGRADED`.
 * **Digest.** New PASS roles, grouped by company, with age from `first_seen_at`;
@@ -379,7 +380,35 @@ argument. A decrypt only counts when the result is a SQLite file. An encrypted a
 of a public repository is still downloadable; if the passphrase leaks, rotate it and
 start one run with the `bootstrap` input (the old ciphertext becomes unreadable).
 Whether a real profile should run on a hosted runner at all, or only locally, is the
-owner's call; both are safe, and `DIRECT_STATE_ARTIFACT=false` drops the artifact.
+owner's call; both are safe.
+
+**State artifact default.** The `direct-state` artifact (90 days, downloadable by any
+GitHub user on a public repository) is uploaded only when the repository variable
+`DIRECT_STATE_ARTIFACT` is `true`, or when it is not `false` and the run is not a
+real-profile run (`DIRECT_REAL_PROFILE`, which the "Materialize candidate profile" step
+exports once the profile secret is set). A real-profile run with the variable unset
+uploads no state artifact, so the cache is the only store. The cache steps ignore the
+variable, and the artifact restore fallback still skips only for `false`. Meaning of the
+variable, old and new:
+
+| `DIRECT_STATE_ARTIFACT` | placeholder-profile run | real-profile run |
+|-------------------------|-------------------------|------------------|
+| unset (old meaning: upload) | uploaded, as before | **not** uploaded (changed) |
+| `true` (new) | uploaded | uploaded (ciphertext only, or nothing without a usable passphrase) |
+| `false` (unchanged: never upload) | not uploaded | not uploaded |
+
+**Rollback (stop using the real profile on a hosted runner).** Do it in this order:
+1. disable the workflow (Actions, "Direct Sourcing Sweep", Disable workflow), so no run
+   starts between the steps;
+2. delete the repository secret `DIRECT_STATE_PASSPHRASE`, so nothing can be encrypted or
+   decrypted with it any more;
+3. delete the repository secret `DIRECT_CANDIDATE_JSON_B64`;
+4. clear the caches (`direct-state-v2-*`) and delete the workflow runs that uploaded a
+   `direct-state` artifact, since both hold the old ciphertext.
+
+Removing only the profile secret and keeping the passphrase is also safe now: the next
+run restores the encrypted state and saves it encrypted again (never a plain `direct.db`),
+but the old real-profile state stays in the cache and any artifact until step 4.
 
 **Workflow.** `direct-sweep.yml` runs `python -m direct doctor --ci` first, then
 materializes the profile, restores state through the staging directory, exports the

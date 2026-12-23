@@ -143,6 +143,66 @@ def test_state_is_encrypted_after_finalize_and_before_the_cache_and_artifact_sav
     assert steps[encrypt]["if"] == "always()"
 
 
+STATE_ARTIFACT_STEP = "Save state (artifact fallback)"
+
+
+def _evaluate_if(condition: str, *, state_artifact: str, real_profile: str) -> bool:
+    """Evaluate the small GitHub expression subset the artifact step uses (an unset variable is '')."""
+    expr = str(condition).strip()
+    if expr.startswith("${{"):
+        expr = expr[3:-2].strip()
+    expr = expr.replace("always()", "True")
+    expr = re.sub(r"hashFiles\('[^']*'\)\s*!=\s*''", "True", expr)          # something is staged
+    expr = expr.replace("vars.DIRECT_STATE_ARTIFACT", repr(state_artifact))
+    expr = expr.replace("env.DIRECT_REAL_PROFILE", repr(real_profile))
+    expr = expr.replace("&&", " and ").replace("||", " or ")
+    assert re.fullmatch(r"[\sA-Za-z0-9'!=()_]*", expr), expr                     # nothing but the subset
+    return bool(eval(expr, {"__builtins__": {}}, {}))                          # noqa: S307 - our own workflow file
+
+
+def test_the_state_artifact_is_uploaded_only_by_the_default_rule(steps):
+    """vars.DIRECT_STATE_ARTIFACT == 'true', or (not 'false' and not a real-profile run)."""
+    uploads = [s for s in steps if str(s.get("uses", "")).startswith("actions/upload-artifact")
+               and s.get("with", {}).get("name") == "direct-state"]
+    assert [s["name"] for s in uploads] == [STATE_ARTIFACT_STEP]
+    condition = uploads[0]["if"]
+    assert "vars.DIRECT_STATE_ARTIFACT == 'true'" in condition
+    assert "vars.DIRECT_STATE_ARTIFACT != 'false'" in condition
+    assert "env.DIRECT_REAL_PROFILE != 'true'" in condition                     # exported by "Materialize candidate profile"
+    assert "always()" in condition and "hashFiles('.direct-staging/**') != ''" in condition
+    table = {  # (variable, DIRECT_REAL_PROFILE) -> uploaded?
+        ("", ""): True,            # placeholder run, variable unset: as before
+        ("", "true"): False,       # REAL-profile run, variable unset: NO state artifact
+        ("true", "true"): True,    # the owner opted in explicitly
+        ("true", ""): True,
+        ("false", ""): False,      # the old opt-out still works
+        ("false", "true"): False,
+        ("1", ""): True,           # only the literal 'true' opts a real-profile run in
+        ("1", "true"): False,
+        ("", "false"): True,
+    }
+    for (variable, real), expected in table.items():
+        assert _evaluate_if(condition, state_artifact=variable, real_profile=real) is expected, (variable, real)
+
+
+def test_the_state_cache_steps_and_the_artifact_restore_fallback_are_unchanged(steps):
+    cache_save = next(s for s in steps if str(s.get("uses", "")).startswith("actions/cache/save"))
+    assert cache_save["if"] == "always() && hashFiles('.direct-staging/**') != ''"        # no variable, no profile test
+    assert cache_save["with"]["key"] == "direct-state-v2-${{ github.run_id }}-${{ github.run_attempt }}"
+    fallback = step_named(steps, "Restore state (artifact fallback)")
+    assert fallback["if"] == "steps.state_cache.outputs.cache-matched-key == '' && vars.DIRECT_STATE_ARTIFACT != 'false'"
+    assert step_named(steps, STATE_ARTIFACT_STEP)["with"]["retention-days"] == 90
+
+
+def test_real_profile_runs_export_the_flag_the_artifact_rule_reads(steps):
+    """The rule reads env.DIRECT_REAL_PROFILE; the materialize step is what sets it (to 'true', for a real profile only)."""
+    materialize = step_named(steps, "Materialize candidate profile")
+    assert "secret_profile materialize" in materialize["run"] and "--github-env" in materialize["run"]
+    source = (BACKEND / "direct" / "safe" / "secret_profile.py").read_text(encoding="utf-8")
+    assert 'ENV_REAL_PROFILE = "DIRECT_REAL_PROFILE"' in source
+    assert steps.index(materialize) < steps.index(step_named(steps, STATE_ARTIFACT_STEP))
+
+
 def test_the_working_database_directory_is_never_uploaded_or_cached(steps):
     for s in steps:
         if str(s.get("uses", "")).startswith(("actions/cache", "actions/upload-artifact")):
