@@ -55,6 +55,21 @@ def test_real_profile_without_a_passphrase_disables_persistence(env):
     assert d.mode == "disabled" and d.unprotected and "passphrase" in d.reason
 
 
+def test_a_placeholder_profile_with_a_passphrase_is_encrypted_too():
+    d = state.decide_protection(real_profile=False, env=ENV_PASS, openssl_available=True)
+    assert d.mode == "encrypted" and not d.unprotected
+
+
+def test_a_placeholder_profile_with_a_passphrase_but_no_openssl_saves_nothing_rather_than_plain():
+    d = state.decide_protection(real_profile=False, env=ENV_PASS, openssl_available=False)
+    assert d.mode == "disabled" and "openssl" in d.reason and PASS not in d.reason
+
+
+@pytest.mark.parametrize("env", [{}, {state.ENV_PASSPHRASE: ""}, {state.ENV_PASSPHRASE: "   "}])
+def test_a_blank_passphrase_does_not_make_a_placeholder_profile_encrypt(env):
+    assert state.decide_protection(real_profile=False, env=env, openssl_available=True).mode == "plain"
+
+
 def test_real_profile_without_openssl_disables_persistence_instead_of_writing_plain():
     d = state.decide_protection(real_profile=True, env=ENV_PASS, openssl_available=False)
     assert d.mode == "disabled" and d.unprotected and "openssl" in d.reason
@@ -183,6 +198,53 @@ def test_real_profile_with_a_passphrase_stages_only_ciphertext(plain_db, tmp_pat
     assert leaked(all_files(staging, public_dir)) == []
 
 
+@needs_openssl
+def test_placeholder_profile_with_a_passphrase_stages_only_ciphertext(plain_db, tmp_path, monkeypatch):
+    public_dir, staging = set_public_layout(monkeypatch, tmp_path)
+    (staging / "direct.db").write_bytes(b"stale plain copy")           # a plain file from an earlier run must not survive
+    d = state.save_state(plain_db, staging, real_profile=False, env=ENV_PASS)
+    assert d.mode == "encrypted"
+    assert sorted(p.name for p in staging.iterdir()) == ["direct.db.enc"]
+    assert leaked(all_files(staging, public_dir)) == []
+
+
+def test_a_passphrase_with_no_openssl_never_falls_back_to_a_plain_copy(plain_db, tmp_path, monkeypatch):
+    public_dir, staging = set_public_layout(monkeypatch, tmp_path)
+    (staging / "direct.db").write_bytes(b"stale plain copy")
+    d = state.save_state(plain_db, staging, real_profile=False, env=ENV_PASS, openssl_available=False)
+    assert d.mode == "disabled" and list(staging.iterdir()) == []
+
+
+@needs_openssl
+def test_rollback_with_the_profile_secret_removed_and_the_passphrase_kept_stays_encrypted(plain_db, tmp_path, monkeypatch):
+    """The owner deletes DIRECT_CANDIDATE_JSON_B64 first and leaves DIRECT_STATE_PASSPHRASE for now.
+
+    The next run restores the encrypted real-profile state and then saves it as a PLACEHOLDER profile
+    run.  The staging directory must keep holding ciphertext only and the state must survive intact.
+    """
+    from direct.safe import guard
+
+    public_dir, staging = set_public_layout(monkeypatch, tmp_path)
+    assert state.save_state(plain_db, staging, real_profile=True, env=ENV_PASS).mode == "encrypted"
+
+    work = tmp_path / "next-run" / "direct.db"
+    res = state.restore_state(staging, work, real_profile=False, env=ENV_PASS)
+    assert res.status == "restored_encrypted" and work.read_bytes() == plain_db.read_bytes()
+    assert state.save_state(work, staging, real_profile=False, env=ENV_PASS).mode == "encrypted"
+
+    assert [p.name for p in all_files(staging)] == ["direct.db.enc"]        # no plain direct.db
+    assert leaked(all_files(staging, public_dir)) == []                      # no candidate-derived sentinel
+    assert guard.scan_public_paths(env={"DIRECT_STAGING_DIR": str(staging), **ENV_PASS}, real_profile=False) == []
+
+    third = tmp_path / "third-run" / "direct.db"                             # the restored state is intact
+    assert state.restore_state(staging, third, real_profile=False, env=ENV_PASS).status == "restored_encrypted"
+    assert third.read_bytes() == plain_db.read_bytes()
+    conn = sqlite3.connect(third)
+    assert conn.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+    assert conn.execute("SELECT COUNT(*) FROM roles").fetchone()[0] == 6
+    conn.close()
+
+
 def test_real_profile_without_a_passphrase_stages_nothing(plain_db, tmp_path, monkeypatch):
     public_dir, staging = set_public_layout(monkeypatch, tmp_path)
     (staging / "direct.db").write_bytes(b"stale plain")
@@ -231,6 +293,24 @@ def test_restoring_plain_placeholder_state_for_a_real_profile_leaves_staging_cle
     assert not (staging / state.STATE_PLAIN_NAME).exists()
     env = {"DIRECT_STAGING_DIR": str(staging)}
     assert guard.scan_public_paths([staging], env=env, real_profile=True) == []
+
+
+@needs_openssl
+def test_restore_with_a_passphrase_removes_a_leftover_plain_copy_for_any_profile(plain_db, tmp_path):
+    """A cache from an older placeholder run, then the owner sets a passphrase: nothing plain may stay staged."""
+    staging, target = tmp_path / "stage", tmp_path / "work" / "direct.db"
+    state.save_state(plain_db, staging, real_profile=False, env={})
+    assert (staging / state.STATE_PLAIN_NAME).is_file()
+    res = state.restore_state(staging, target, real_profile=False, env=ENV_PASS)
+    assert res.status == "restored_plain" and target.read_bytes() == plain_db.read_bytes()
+    assert not (staging / state.STATE_PLAIN_NAME).exists()
+
+
+def test_restore_without_a_passphrase_keeps_the_plain_placeholder_copy(plain_db, tmp_path):
+    staging, target = tmp_path / "stage", tmp_path / "work" / "direct.db"
+    state.save_state(plain_db, staging, real_profile=False, env={})
+    state.restore_state(staging, target, real_profile=False, env={})
+    assert (staging / state.STATE_PLAIN_NAME).is_file()
 
 
 # ---- the state_unprotected alarm --------------------------------------------------------------
@@ -294,6 +374,44 @@ def test_cli_real_profile_round_trip_leaves_no_candidate_data_in_staging(plain_d
     assert res.returncode == 0, res.stderr
     assert restored.read_bytes() == plain_db.read_bytes()
     assert not any(s in res.stdout + res.stderr for s in PRIVATE_SENTINELS + (PASS,))
+
+
+@needs_openssl
+def test_cli_placeholder_profile_with_a_passphrase_saves_only_ciphertext(plain_db, tmp_path):
+    env_file = tmp_path / "gh_env"
+    staging, restored = tmp_path / "s", tmp_path / "r" / "direct.db"
+    extra = {state.ENV_PASSPHRASE: PASS}
+    res = run_cli(["save", "--db", str(plain_db), "--staging", str(staging), "--github-env", str(env_file)], extra, tmp_path)
+    assert res.returncode == 0, res.stderr
+    assert [p.name for p in staging.iterdir()] == ["direct.db.enc"]
+    lines = env_file.read_text().splitlines()
+    assert "DIRECT_STATE_PROTECTION=encrypted" in lines and "DIRECT_STATE_UNPROTECTED=false" in lines
+    res2 = run_cli(["restore", "--db", str(restored), "--staging", str(staging)], extra, tmp_path)
+    assert res2.returncode == 0 and restored.read_bytes() == plain_db.read_bytes()
+    assert PASS not in res.stdout + res.stderr + res2.stdout + res2.stderr
+
+
+@needs_openssl
+def test_cli_rollback_with_the_profile_secret_removed_and_the_passphrase_kept_stays_encrypted(plain_db, tmp_path):
+    """The same scenario as the in-process test, through the workflow's real entry point."""
+    staging = tmp_path / "s"
+    both = {"DIRECT_CANDIDATE_JSON_B64": candidate_b64(), state.ENV_PASSPHRASE: PASS}
+    only_pass = {state.ENV_PASSPHRASE: PASS}                              # the profile secret was deleted
+    assert run_cli(["save", "--db", str(plain_db), "--staging", str(staging)], both, tmp_path).returncode == 0
+    assert [p.name for p in staging.iterdir()] == ["direct.db.enc"]
+    work = tmp_path / "w" / "direct.db"
+    res = run_cli(["restore", "--db", str(work), "--staging", str(staging)], only_pass, tmp_path)
+    assert res.returncode == 0, res.stderr
+    assert "placeholder profile" in res.stdout and "restored_encrypted" in res.stdout
+    assert work.read_bytes() == plain_db.read_bytes()
+    res = run_cli(["save", "--db", str(work), "--staging", str(staging)], only_pass, tmp_path)
+    assert res.returncode == 0, res.stderr
+    assert [p.name for p in all_files(staging)] == ["direct.db.enc"]       # no plain direct.db
+    assert leaked(all_files(staging)) == []
+    final = tmp_path / "f" / "direct.db"
+    assert run_cli(["restore", "--db", str(final), "--staging", str(staging)], only_pass, tmp_path).returncode == 0
+    assert final.read_bytes() == plain_db.read_bytes()
+    assert not any(x in res.stdout + res.stderr for x in PRIVATE_SENTINELS + (PASS,))
 
 
 def test_cli_restore_of_placeholder_state_with_a_real_profile_passes_the_guard(plain_db, tmp_path):

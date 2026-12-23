@@ -138,6 +138,23 @@ def test_a_short_passphrase_fails(layout):
     assert code == 1 and "passphrase_weak" in codes(checks, "fail")
 
 
+def test_a_passphrase_with_the_placeholder_profile_is_reported_as_encrypted_not_plain(layout):
+    cand = make_candidate()
+    cand.is_example = True
+    checks, code = check_all(layout, load_candidate=lambda: cand)
+    assert "state_encrypted" in codes(checks, "ok") and "state_plain_ok" not in codes(checks)
+    assert code == 2                                                        # only the placeholder-profile warning
+    checks, _ = check_all(layout, load_candidate=lambda: cand, env={})
+    assert "state_plain_ok" in codes(checks, "ok")                          # no passphrase: plain stays fine for it
+
+
+def test_a_passphrase_without_openssl_fails_for_the_placeholder_profile_too(layout):
+    cand = make_candidate()
+    cand.is_example = True
+    checks, code = check_all(layout, load_candidate=lambda: cand, openssl_available=False)
+    assert code == 1 and "openssl_missing" in codes(checks, "fail")
+
+
 def test_a_passphrase_without_openssl_fails(layout):
     checks, code = check_all(layout, openssl_available=False)
     assert code == 1 and "openssl_missing" in codes(checks, "fail")

@@ -226,14 +226,16 @@ def check_protection(ctx: Context, prof: _Profile) -> list[Check]:
                          "use a random passphrase of 16 or more characters (for example `openssl rand -base64 24`)"))
     openssl = ctx.openssl_available if ctx.openssl_available is not None else statecrypt.openssl_path() is not None
     decision = state.decide_protection(prof.real, env, openssl_available=openssl)
-    if not prof.real:
-        out.append(Check("protection", LEVEL_OK, "state_plain_ok", "placeholder profile: the saved state holds nothing about the candidate"))
-    elif decision.mode == "encrypted":
-        out.append(Check("protection", LEVEL_OK, "state_encrypted", "a real profile with a passphrase: the state is saved encrypted"))
+    if decision.mode == "encrypted":
+        out.append(Check("protection", LEVEL_OK, "state_encrypted",
+                         "a real profile with a passphrase: the state is saved encrypted" if prof.real
+                         else "a passphrase is set: the state is saved encrypted, whichever profile a run loads"))
     elif statecrypt.passphrase_set(env) and not openssl:
         out.append(Check("protection", LEVEL_FAIL, "openssl_missing",
                          "a passphrase is set but openssl is not installed: the state cannot be encrypted",
                          "install openssl (it is present on GitHub-hosted runners)"))
+    elif not prof.real:
+        out.append(Check("protection", LEVEL_OK, "state_plain_ok", "placeholder profile: the saved state holds nothing about the candidate"))
     else:
         level = LEVEL_WARN if ctx.ci else LEVEL_INFO
         out.append(Check("protection", level, "state_unprotected",

@@ -71,8 +71,9 @@
 #  Both stores hold the STAGING directory (.direct-staging), never the working
 #  database (.direct-state).  What the staging directory may contain is decided by
 #  `python -m direct.safe.state_cli`:
-#    placeholder profile                        plain direct.db (nothing about the owner)
-#    real profile + DIRECT_STATE_PASSPHRASE     direct.db.enc, ciphertext only
+#    DIRECT_STATE_PASSPHRASE set (any profile)  direct.db.enc, ciphertext only (a plain copy is
+#                       never kept next to a passphrase, even for the placeholder profile)
+#    placeholder profile, no passphrase         plain direct.db (nothing about the owner)
 #    real profile, no passphrase (or no openssl) NOTHING is saved and the critical
 #                       `state_unprotected` alarm is raised; every run then starts from
 #                       an empty database.  Rotating a leaked passphrase makes the old

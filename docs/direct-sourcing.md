@@ -347,13 +347,23 @@ derived values (verdicts, skills), so nothing in the workflow prints any.
 
 **Encrypted state or none.** `direct.db` carries `first_seen_at` and, with a real
 profile, verdicts and claim state. What the cache and the artifact save is the staging
-directory (`.direct-staging`), decided by `python -m direct.safe.state_cli`:
+directory (`.direct-staging`), decided by `python -m direct.safe.state_cli`. A usable
+passphrase decides first, because the state a run restores can hold a real profile's
+verdicts even when that run loads the placeholder profile (for example after the
+profile secret was removed but the passphrase was kept):
 
-| profile | `DIRECT_STATE_PASSPHRASE` | staged and saved |
-|---------|---------------------------|------------------|
-| placeholder | any | plain `direct.db` (nothing about you) |
-| real | 16+ characters, `openssl` present | `direct.db.enc` (ciphertext only) |
-| real | unset or no `openssl` | nothing; critical `state_unprotected` alarm; every run starts empty |
+| `DIRECT_STATE_PASSPHRASE` | profile | staged and saved |
+|---------------------------|---------|------------------|
+| set, `openssl` present | placeholder or real | `direct.db.enc` (ciphertext only), never a plain copy |
+| set, no `openssl` | placeholder or real | nothing; critical `state_unprotected` alarm; every run starts empty |
+| unset or blank | placeholder | plain `direct.db` (nothing about you) |
+| unset or blank | real | nothing; critical `state_unprotected` alarm; every run starts empty |
+
+Restore handles both an encrypted file and a plain one. With a real profile, or with a
+passphrase set, a plain `direct.db` found in staging (left by an older placeholder run)
+is used if nothing better exists and then removed, so a plain copy never stays staged
+next to a passphrase. Design choice: a passphrase set without `openssl` saves nothing
+for either profile rather than falling back to plain (the owner asked for encryption).
 
 Encryption is `openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt` with the passphrase
 read from the environment (`-pass env:DIRECT_STATE_PASSPHRASE`), never from an

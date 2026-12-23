@@ -122,10 +122,13 @@ def record_delivery(conn: Optional[sqlite3.Connection], kind: str, channel: str,
 # --------------------------------------------------------------------------- #
 # Protected state persistence
 #
-# What leaves the runner (cache, artifact) is the *staging directory*.  With the
-# placeholder profile the state may be saved as is (nothing about the owner is in
-# it).  With a real profile the state holds verdicts, reasons and claim state, so
-# it is saved only encrypted; with no passphrase it is not saved at all and the
+# What leaves the runner (cache, artifact) is the *staging directory*.  A usable
+# passphrase means the state is ALWAYS saved encrypted, whichever profile is loaded:
+# the encrypted state restored by a run may hold a real profile's verdicts even when
+# this run loads the placeholder (the profile secret was removed but the passphrase
+# kept), so the profile of the current run cannot decide whether plain is safe.
+# Without a passphrase the placeholder profile may save the state as is (nothing
+# about the owner is in it); a real profile saves nothing at all and the
 # ``state_unprotected`` alarm says so.  A plain artifact of a real-profile run
 # can therefore never exist.
 # --------------------------------------------------------------------------- #
@@ -164,19 +167,27 @@ def passphrase_problem(env: Optional[Mapping[str, str]] = None) -> Optional[str]
     return None
 
 
-def decide_protection(real_profile: bool, env: Optional[Mapping[str, str]] = None,
-                      openssl_available: Optional[bool] = None) -> StateProtection:
+def passphrase_usable(env: Optional[Mapping[str, str]] = None) -> bool:
+    """True when a passphrase is set and good enough to encrypt the state with."""
     from direct.safe import statecrypt
 
+    return statecrypt.passphrase_set(env)
+
+
+def decide_protection(real_profile: bool, env: Optional[Mapping[str, str]] = None,
+                      openssl_available: Optional[bool] = None) -> StateProtection:
+    """How the state may be saved: a usable passphrase means ``encrypted`` for every profile."""
+    from direct.safe import statecrypt
+
+    if passphrase_usable(env):
+        if openssl_available is None:
+            openssl_available = statecrypt.openssl_path() is not None
+        if not openssl_available:
+            return StateProtection("disabled", "a passphrase is set and openssl is not installed: the state cannot be encrypted")
+        return StateProtection("encrypted", "a passphrase is set; the state is saved encrypted")
     if not real_profile:
-        return StateProtection("plain", "placeholder profile: the state holds nothing about the candidate")
-    if openssl_available is None:
-        openssl_available = statecrypt.openssl_path() is not None
-    if not statecrypt.passphrase_set(env):
-        return StateProtection("disabled", f"a real profile is loaded and no passphrase is set ({ENV_PASSPHRASE})")
-    if not openssl_available:
-        return StateProtection("disabled", "a real profile is loaded and openssl is not installed")
-    return StateProtection("encrypted", "a real profile is loaded; the state is saved encrypted")
+        return StateProtection("plain", "placeholder profile and no passphrase: the state holds nothing about the candidate")
+    return StateProtection("disabled", f"a real profile is loaded and no passphrase is set ({ENV_PASSPHRASE})")
 
 
 def _remove(path: Path) -> None:
@@ -188,10 +199,11 @@ def _remove(path: Path) -> None:
 
 def save_state(db_path: Any, staging_dir: Any, *, real_profile: bool, env: Optional[Mapping[str, str]] = None,
                openssl_available: Optional[bool] = None) -> StateProtection:
-    """Put the state file into ``staging_dir`` in the only form allowed for this profile.
+    """Put the state file into ``staging_dir`` in the only form allowed here.
 
-    Never leaves a plain copy next to a real profile, and clears whatever the
-    other modes would have left behind.  Raises
+    A usable passphrase means ciphertext whatever the profile; without one only the
+    placeholder profile saves a plain copy.  Never leaves a plain copy next to a real
+    profile or a passphrase, and clears whatever the other modes would have left behind.  Raises
     :class:`direct.safe.statecrypt.StateCryptError` when encryption fails (nothing plain is written).
     """
     from direct.safe import statecrypt
@@ -222,12 +234,12 @@ def save_state(db_path: Any, staging_dir: Any, *, real_profile: bool, env: Optio
 def restore_state(staging_dir: Any, db_path: Any, *, real_profile: bool, env: Optional[Mapping[str, str]] = None) -> RestoreResult:
     """Turn what the cache or artifact restored into the working database file.
 
-    With a real profile a plain ``direct.db`` found in staging (left by an earlier placeholder-profile
-    run) is used if nothing better exists and then removed, so the publication guard never sees a
-    plain state next to a real profile.
+    With a real profile, or with a usable passphrase, a plain ``direct.db`` found in staging (left by an
+    earlier placeholder-profile run) is used if nothing better exists and then removed, so the
+    publication guard never sees a plain state next to a real profile or a passphrase.
     """
     result = _restore(staging_dir, db_path, env)
-    if real_profile:
+    if real_profile or passphrase_usable(env):
         _remove(Path(staging_dir) / STATE_PLAIN_NAME)
     return result
 
