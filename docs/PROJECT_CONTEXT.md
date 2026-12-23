@@ -1,6 +1,6 @@
 # JobScout project context
 
-Last updated: 2026-12-23 (evening). Read this first in any new working session. It is the saved memory of the project: what it is, how it runs, what changed, what is still open, and the rules for changing it. Facts here were checked against the code and the live services on the date above; check the code before relying on a detail that may have moved.
+Last updated: 2026-12-23 (late). Read this first in any new working session. It is the saved memory of the project: what it is, how it runs, what changed, what is still open, and the rules for changing it. Facts here were checked against the code and the live services on the date above; check the code before relying on a detail that may have moved.
 
 ## What JobScout is
 
@@ -53,6 +53,7 @@ The dashboard sends the saved API token (browser storage key `vault_token`, set 
 
 ## What was done (newest first)
 
+- 2026-12-23, PRs #188 and #189: the Pages deploy retries once after the transient "Fetching artifact metadata failed" error (it did so on its first real run and recovered), and the bot's data commit is rebased onto main before the push. The Jobs tab has a "New since last visit (N)" chip (a visit ends after 30 minutes of no activity; the baseline is the end of the previous visit; hidden on a first visit or when N is 0), and the theme (system default until toggled), sort order and last tab (URL hash) are remembered. Filters and search are deliberately not remembered. Checked live in a headless browser.
 - 2026-12-23, PRs #181, #190 and #191: Direct Sourcing follow-ups. `calibrate --target-pass-count N` chooses the PASS cut-off without labels; `--write` refuses on warnings unless `--force`; sweep progress lines on stderr; `init` asks for the resume text path; `doctor` is clearer and never prints the rerank model name; saved state is always encrypted when a usable passphrase is set, and a real-profile run no longer uploads the state artifact by default; the direct tests ignore a developer's real profile. Each branch was built test first, audited independently and checked by CI before merging.
 - 2026-12-23, PR #186: the tracker restores itself. `POST /api/applications/import` (owner gate, one transaction, newer `updated_at` wins, original dates kept); after a successful list the dashboard sends back local rows the server lacks, once per page load; the load-time merge now keeps the newer row; Tracker tab has Export backup, Export CSV and Import backup (the two exports show only when there is at least one job). Checked live in a headless browser. Pipeline board may show the pre-restore list until reload; a job removed on another device stays in a browser that still has it.
 - 2026-12-23: Render API ran about 16 hours with no restart across several bot data commits, so the build filter and `[skip render]` work. `VITE_API_URL` created, Supabase build secrets removed, Supabase restored, Pages rebuilt by hand; live dashboard confirmed to open to 500 jobs with no login.
@@ -64,14 +65,12 @@ The dashboard sends the saved API token (browser storage key `vault_token`, set 
 ## Open work, in rough order
 
 0. Direct Sourcing, owner side (nothing in the repo blocks these): run a sweep, then `python -m direct calibrate --target-pass-count N` and `--write` once the report has no warnings, then re-sweep and look at a dry-run digest. Read the Terms pages of the 11 enabled targets that are still `unreviewed` (the record says which; unreadable pages were not stamped). The `direct-sweep.yml` workflow is disabled on purpose; turn it on only after the first-run steps in `docs/direct-sourcing.md`.
-1. Type the API token into the dashboard's Settings panel once per browser, then confirm a saved application survives a reload (step 7 of `docs/RUNBOOK_unlock_and_connect.md`). Steps 2 to 6 were done on 2026-12-23: the dashboard opens to jobs with no login screen and the bundle contains the API address.
-2. Retry the Pages deploy once when it fails with the transient "Fetching artifact metadata failed" error (about one scheduled run in five; the scrape step passes and the next run repairs it).
-3. Wire dream-job alerts into the scheduled scrape (needs a Discord webhook or Telegram bot as a GitHub secret).
-4. "New since last visit" chip; remember filters and theme.
-5. Per-company coverage on the Companies tab and a "check manually" row for sites that cannot be scraped (most quant firm career pages return nothing).
-6. One-click "apply with top resume" that records the resume used; merge the Tracker and Pipeline tabs.
-7. A durable home for the vault PDFs and tracker (Supabase Storage bucket `resumes` already has code for PDF backup; the Supabase project is paused as of today).
-8. The v4 search work (#139 onward) in small slices. #149, #152, #153 and #154 are too large as written and should be split first.
+1. Wire dream-job alerts into the scheduled scrape (needs a Discord webhook or Telegram bot as a GitHub secret; none is set anywhere today).
+2. The feed holds the top 500 jobs by score, so a new low-score job never reaches the dashboard and "new since last visit" cannot show it. Add every job first seen in the last 48 hours on top of the 500, show "500 of N", and consider a slim list of all active jobs without descriptions.
+3. Per-company coverage on the Companies tab and a "check manually" row for sites that cannot be scraped (most quant firm career pages return nothing).
+4. One-click "apply with top resume" that records the resume used; merge the Tracker and Pipeline tabs.
+5. A durable home for the vault PDFs: the Supabase `resumes` bucket has backup code and the project is restored, but nothing calls the backup on a schedule. Free Supabase projects pause after about a week idle.
+6. The v4 search work (#139 onward) in small slices. #149, #152, #153 and #154 are too large as written and should be split first.
 
 Known noise: the scrape step warns that many companies "could not be read in full" on most runs. About 20 of 24 browser targets find no postings, and Workday returns 429 from GitHub's shared addresses. It is only a warning.
 
