@@ -131,6 +131,9 @@ jobs:
       # Commit updated api-data.json to repo. "[skip ci]" stops other workflows.
       # "[skip render]" stops Render from redeploying the API for this commit;
       # a redeploy resets the free instance's SQLite database.
+      # main can move during the scrape (a merged pull request, another bot
+      # commit), so the data commit is rebased onto it before the push. If the
+      # rebase or the push still fails, the step fails.
       - name: "📤 Commit data"
         run: |
           git config user.name "JobScout Bot"
@@ -139,6 +142,7 @@ jobs:
           git diff --cached --quiet || {
             JOBS=$(python3 -c "import json;d=json.load(open('frontend/public/api-data.json'));print(d['stats']['total_jobs'])" 2>/dev/null || echo "?")
             git commit -m "data: ${JOBS} jobs · $(date -u +'%b %d %H:%M') UTC [skip ci] [skip render]"
+            git pull --rebase origin main
             git push
           }
 
@@ -156,7 +160,8 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      # The address comes from whichever attempt below succeeded.
+      url: ${{ steps.retry.outputs.page_url || steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -186,5 +191,29 @@ jobs:
         with:
           path: frontend/dist
 
+      # actions/deploy-pages sometimes fails with "Fetching artifact metadata
+      # failed" when GitHub's own API has a short outage, even though the
+      # artifact above uploaded fine. The first attempt may fail without
+      # failing the job; a second attempt follows after a short wait, and the
+      # last step fails the job only if both attempts failed.
       - id: deployment
         uses: actions/deploy-pages@v4
+        continue-on-error: true
+
+      - name: Wait before retrying the deploy
+        if: steps.deployment.outcome == 'failure'
+        run: |
+          echo "::warning::The first Pages deploy failed. Trying once more in 45 seconds."
+          sleep 45
+
+      - id: retry
+        name: Retry the Pages deploy
+        if: steps.deployment.outcome == 'failure'
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+
+      - name: Fail if both Pages deploys failed
+        if: steps.deployment.outcome == 'failure' && steps.retry.outcome == 'failure'
+        run: |
+          echo "::error::The Pages deploy failed twice. If githubstatus.com reports a problem with Pages or Actions, re-run the workflow when it clears. The scrape job passed, so the data commit is already on main."
+          exit 1

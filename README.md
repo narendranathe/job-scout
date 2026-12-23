@@ -22,7 +22,7 @@ Run `node projects/prefix-cache/replay.mjs` from the repository root with Node 2
 
 **A failed request that looks like an empty feed.** Each adapter gets up to three attempts and waits as long as a rate-limited server asks (the `Retry-After` header, up to 10 seconds). If every attempt fails, or the adapter could read only part of the board, the run counts the company as an error and leaves its existing jobs alone: they are not counted as missing, and the 96 hour rule does not close them. Only a board read in full can retire a posting. Jobs that a partial read did see are still saved.
 
-The scheduled workflow adds two checks before it commits the feed. It warns when more than 10 companies failed in a run, and it stops, before the commit and the deploy, when active jobs or companies fell by more than 25% against the committed feed. On a manual run, tick `force_commit` to accept a drop that is real. The checks live in [check_feed_health.sh](.github/scripts/check_feed_health.sh).
+The scheduled workflow adds two checks before it commits the feed. It warns when more than 10 companies failed in a run, and it stops, before the commit and the deploy, when active jobs or companies fell by more than 25% against the committed feed. On a manual run, tick `force_commit` to accept a drop that is real. The checks live in [check_feed_health.sh](.github/scripts/check_feed_health.sh). The Pages deploy is tried a second time after 45 seconds when GitHub's own API fails the first try, and the feed commit is rebased onto main before it is pushed.
 
 ## How the system runs
 
