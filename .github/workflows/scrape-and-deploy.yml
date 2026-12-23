@@ -131,6 +131,9 @@ jobs:
       # Commit updated api-data.json to repo. "[skip ci]" stops other workflows.
       # "[skip render]" stops Render from redeploying the API for this commit;
       # a redeploy resets the free instance's SQLite database.
+      # main can move during the scrape (a merged pull request, another bot
+      # commit), so the data commit is rebased onto it before the push. If the
+      # rebase or the push still fails, the step fails.
       - name: "📤 Commit data"
         run: |
           git config user.name "JobScout Bot"
@@ -139,6 +142,7 @@ jobs:
           git diff --cached --quiet || {
             JOBS=$(python3 -c "import json;d=json.load(open('frontend/public/api-data.json'));print(d['stats']['total_jobs'])" 2>/dev/null || echo "?")
             git commit -m "data: ${JOBS} jobs · $(date -u +'%b %d %H:%M') UTC [skip ci] [skip render]"
+            git pull --rebase origin main
             git push
           }
 
