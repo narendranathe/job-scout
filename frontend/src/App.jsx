@@ -18,6 +18,8 @@ import { createFeedState, feedBadge } from "./lib/feed.js";
 import { TH, FONT_DISPLAY, FONT_BODY } from "./lib/theme.js";
 // Recency window measured from the data's own export time.
 import { isWithinWindow } from "./lib/recency.js";
+// "New since last visit": a visit is a stretch of activity with gaps under 30 minutes.
+import { startVisit, touchVisit, isNewSince, countNew } from "./lib/visits.js";
 // Display formatting helpers extracted to lib/format.js.
 import { fmtSal } from "./lib/format.js";
 // Small presentational components.
@@ -928,6 +930,25 @@ export default function App() {
   const [h1bOnly,setH1bOnly]             = useState(false);
   const [platinumOnly,setPlatinumOnly]   = useState(false);
   const [highCompOnly,setHighCompOnly]   = useState(false);
+  // "New since last visit": visitPrev is when the previous visit ended (null on
+  // the first ever visit). The chip flag is not saved between visits.
+  const [visitPrev,setVisitPrev]         = useState(null);
+  const [newOnly,setNewOnly]             = useState(false);
+  useEffect(() => {
+    setVisitPrev(startVisit(Date.now()).prev);
+    const touch = () => touchVisit(Date.now());
+    // A tab left open in the background is not activity, so the timer skips it.
+    const tick = () => { if (document.visibilityState !== "hidden") touch(); };
+    const onVisibility = () => { if (document.visibilityState === "hidden") touch(); };
+    const timer = setInterval(tick, 60 * 1000);
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("pagehide", touch);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("pagehide", touch);
+    };
+  }, []);
   const [showFilters,setShowFilters] = useState(false);
   const [so,sSo]           = useState("relevance");
   const [cq,sCq]           = useState("");
@@ -1785,6 +1806,16 @@ export default function App() {
     };
   }, [enriched]);
 
+  // New since the last visit, counted over every job the list can show. The
+  // other filters do not change this number; the 30 day cap below does, so the
+  // chip never promises a job the list would hide anyway.
+  const newCount = useMemo(
+    () => countNew(enriched.filter(x => isWithinWindow(x, exportedAt, 30) || isPlatinum(x)), visitPrev),
+    [enriched, exportedAt, visitPrev]
+  );
+  // With nothing new the chip is hidden, so the filter must not stay on.
+  const newOn = newOnly && newCount > 0;
+
   // Apply filters + ranked search
   const fj = useMemo(() => {
     let j = [...enriched];
@@ -1797,6 +1828,7 @@ export default function App() {
     if (h1bOnly)         j = j.filter(x=>x.sponsorship||likelySponsor(x));
     if (platinumOnly)    j = j.filter(x=>isPlatinum(x));
     if (highCompOnly)    j = j.filter(x=>isHighComp(x));
+    if (newOn)           j = j.filter(x=>isNewSince(x, visitPrev));
     if (selSalary!=="All") {
       const mins={"$100K+":1e5,"$130K+":13e4,"$160K+":16e4,"$200K+":2e5,"$250K+":25e4};
       j = j.filter(x=>(x.salary_max||0)>=(mins[selSalary]||0));
@@ -1867,7 +1899,7 @@ export default function App() {
       });
     }
     return j;
-  }, [enriched,exportedAt,selRoles,selExp,selStates,selCities,selATS,remoteOnly,h1bOnly,platinumOnly,highCompOnly,selSalary,selPosted,q,so]);
+  }, [enriched,exportedAt,selRoles,selExp,selStates,selCities,selATS,remoteOnly,h1bOnly,platinumOnly,highCompOnly,newOn,visitPrev,selSalary,selPosted,q,so]);
 
   // Reset visible card count when filters change so rank #1 is always at the top.
   useEffect(() => { setVisibleCount(PAGE_SIZE); }, [fj]);
@@ -1933,10 +1965,10 @@ export default function App() {
   }, [fj, visibleCount, defaultResumeVersion, tab, fetchJobFit]);
 
   const activeN = [selRoles,selStates,selCities,selATS,selExp].reduce((n,a)=>n+a.length,0)
-    +(remoteOnly?1:0)+(h1bOnly?1:0)+(platinumOnly?1:0)+(highCompOnly?1:0)+(selSalary!=="All"?1:0)+(selPosted!=="All"?1:0);
+    +(remoteOnly?1:0)+(h1bOnly?1:0)+(platinumOnly?1:0)+(highCompOnly?1:0)+(newOn?1:0)+(selSalary!=="All"?1:0)+(selPosted!=="All"?1:0);
   const clearAll = () => {
     setSelRoles([]);setSelExp([]);setSelStates([]);setSelCities([]);
-    setSelATS([]);setRemoteOnly(false);setH1bOnly(false);setPlatinumOnly(false);setHighCompOnly(false);
+    setSelATS([]);setRemoteOnly(false);setH1bOnly(false);setPlatinumOnly(false);setHighCompOnly(false);setNewOnly(false);
     setSelSalary("All");setSelPosted("All");sQ("");
   };
 
@@ -2207,6 +2239,7 @@ export default function App() {
             q, sQ,
             remoteOnly, setRemoteOnly, h1bOnly, setH1bOnly,
             platinumOnly, setPlatinumOnly, highCompOnly, setHighCompOnly,
+            newOn, setNewOnly, newCount,
             selPosted, setSelPosted, selSalary, setSelSalary, so, sSo,
             showFilters, setShowFilters, activeN, clearAll,
             opts, selRoles, setSelRoles, selExp, setSelExp,
