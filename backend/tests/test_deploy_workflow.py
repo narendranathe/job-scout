@@ -83,6 +83,80 @@ def test_workflow_parses_and_actionlint_accepts_it_when_installed():
     assert res.returncode == 0, res.stdout  # pragma: no cover
 
 
+# ------------------------------------------------------------ deploy retry
+
+def test_first_deploy_step_keeps_its_id_and_continues_on_error(deploy_steps):
+    deploys = _deploy_pages_steps(deploy_steps)
+    assert len(deploys) == 2, "one first attempt and one retry"
+    first = deploys[0]
+    assert first.get("id") == FIRST_ID
+    assert _is_true(first.get("continue-on-error"))
+    assert "if" not in first, "the first attempt always runs"
+
+
+def test_retry_runs_only_when_the_first_attempt_failed(deploy_steps):
+    first, retry = _deploy_pages_steps(deploy_steps)
+    assert retry.get("id") == RETRY_ID
+    assert deploy_steps.index(retry) > deploy_steps.index(first)
+    cond = _condition(retry)
+    assert "steps.%s.outcome == 'failure'" % FIRST_ID in cond
+    assert "||" not in cond
+    # The retry must not fail the job by itself, so the guard step can report both failures.
+    assert _is_true(retry.get("continue-on-error"))
+
+
+def test_a_short_wait_comes_between_the_attempts(deploy_steps):
+    first, retry = _deploy_pages_steps(deploy_steps)
+    waits = [s for s in deploy_steps if "sleep" in str(s.get("run", ""))]
+    assert len(waits) == 1
+    wait = waits[0]
+    assert re.search(r"\bsleep 45\b", wait["run"])
+    assert _condition(wait) == _condition(retry)
+    assert deploy_steps.index(first) < deploy_steps.index(wait) < deploy_steps.index(retry)
+
+
+def test_final_guard_fails_the_job_when_both_attempts_failed(deploy_steps):
+    guard = deploy_steps[-1]
+    assert "uses" not in guard, "the guard is a plain script step"
+    cond = _condition(guard)
+    assert "steps.%s.outcome == 'failure'" % FIRST_ID in cond
+    assert "steps.%s.outcome == 'failure'" % RETRY_ID in cond
+    assert "&&" in cond and "||" not in cond, "fail only when both failed"
+    script = guard["run"]
+    assert "::error::" in script
+    assert re.search(r"^\s*exit 1\s*$", script, flags=re.M)
+    assert "githubstatus.com" in script, "the message should point at the usual cause"
+
+
+def test_environment_url_uses_the_output_of_whichever_attempt_succeeded(deploy_job):
+    env = deploy_job["environment"]
+    assert env["name"] == "github-pages"
+    url = env["url"]
+    assert "steps.%s.outputs.page_url" % FIRST_ID in url
+    assert "steps.%s.outputs.page_url" % RETRY_ID in url
+    assert "||" in url
+
+
+def test_nothing_else_is_retried_or_made_optional(doc):
+    optional = []
+    for job_name, job in doc["jobs"].items():
+        for step in job["steps"]:
+            if _is_true(step.get("continue-on-error")):
+                optional.append((job_name, step.get("id")))
+    assert optional == [("deploy", FIRST_ID), ("deploy", RETRY_ID)]
+    assert not _deploy_pages_steps(doc["jobs"]["scrape"]["steps"])
+
+
+def test_deploy_job_keeps_its_other_steps(deploy_steps):
+    uses = [str(s.get("uses", "")) for s in deploy_steps]
+    assert any(u.startswith("actions/checkout@") for u in uses)
+    assert any(u.startswith("actions/setup-node@") for u in uses)
+    assert any(u.startswith("actions/upload-pages-artifact@") for u in uses)
+    assert any("npm" in str(s.get("run", "")) and "build" in str(s.get("run", "")) for s in deploy_steps)
+    assert uses.index(next(u for u in uses if u.startswith("actions/upload-pages-artifact@"))) < \
+        deploy_steps.index(_step_with_id(deploy_steps, FIRST_ID))
+
+
 # ------------------------------------------------------------ data commit
 
 def _commit_step(scrape_steps):
