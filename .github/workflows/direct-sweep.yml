@@ -285,6 +285,9 @@ jobs:
 
       # Also sees the passphrase (through env only, like the preflight), so that a plain
       # direct.db in the staging directory next to a passphrase fails the guard.
+      # It runs BEFORE "Save state (encrypt)", so its plain-state-with-passphrase finding
+      # checks what restore left in staging; restore already deletes a plain copy when a
+      # usable passphrase is set, and save never writes one next to it.
       - name: Publication guard
         if: always() && steps.export.outcome == 'success'
         id: guard
