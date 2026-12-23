@@ -18,6 +18,10 @@ import { createFeedState, feedBadge } from "./lib/feed.js";
 import { TH, FONT_DISPLAY, FONT_BODY } from "./lib/theme.js";
 // Recency window measured from the data's own export time.
 import { isWithinWindow } from "./lib/recency.js";
+// "New since last visit": a visit is a stretch of activity with gaps under 30 minutes.
+import { startVisit, touchVisit, isNewSince, countNew } from "./lib/visits.js";
+// Preferences kept between visits: theme, sort order, and the tab in the URL hash.
+import { readTheme, saveTheme, readSort, saveSort, readTabFromLocation, writeTabHash, BASE_TABS, DEFAULT_TAB } from "./lib/prefs.js";
 // Display formatting helpers extracted to lib/format.js.
 import { fmtSal } from "./lib/format.js";
 // Small presentational components.
@@ -466,7 +470,13 @@ function getPriorityGroup(companyName, priorityCompanies, mode) {
 }
 
 export default function App() {
-  const [mode,setMode] = useState("light");
+  // Saved theme first, else the system setting. Only a click on the toggle saves it.
+  const [mode,setMode] = useState(readTheme);
+  const toggleMode = () => {
+    const next = mode === "light" ? "dark" : "light";
+    setMode(next);
+    saveTheme(next);
+  };
   const [user, setUser] = useState(null)
   const [authLoading, setAuthLoading] = useState(authEnabled)
 
@@ -487,7 +497,14 @@ export default function App() {
 
   const t = TH[mode];
   const {data,loading,error,source,feedNote,health,lastUpdated,refetch} = useJobData();
-  const [tab,setTab] = useState("jobs");
+  // The open tab lives in the URL hash (#tracker). An unknown hash is ignored.
+  const [tab,setTab] = useState(() => readTabFromLocation() || DEFAULT_TAB);
+  const shownTabRef = useRef(tab);
+  useEffect(() => {
+    if (shownTabRef.current === tab) return;
+    shownTabRef.current = tab;
+    writeTabHash(tab);
+  }, [tab]);
   const [xJ,setXJ] = useState(null);
   const [priorityCompanies, setPriorityCompanies] = useState([])
   const [priorityMode, setPriorityMode] = useState('score_boost')
@@ -928,8 +945,28 @@ export default function App() {
   const [h1bOnly,setH1bOnly]             = useState(false);
   const [platinumOnly,setPlatinumOnly]   = useState(false);
   const [highCompOnly,setHighCompOnly]   = useState(false);
+  // "New since last visit": visitPrev is when the previous visit ended (null on
+  // the first ever visit). The chip flag is not saved between visits.
+  const [visitPrev,setVisitPrev]         = useState(null);
+  const [newOnly,setNewOnly]             = useState(false);
+  useEffect(() => {
+    setVisitPrev(startVisit(Date.now()).prev);
+    const touch = () => touchVisit(Date.now());
+    // A tab left open in the background is not activity, so the timer skips it.
+    const tick = () => { if (document.visibilityState !== "hidden") touch(); };
+    const onVisibility = () => { if (document.visibilityState === "hidden") touch(); };
+    const timer = setInterval(tick, 60 * 1000);
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("pagehide", touch);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("pagehide", touch);
+    };
+  }, []);
   const [showFilters,setShowFilters] = useState(false);
-  const [so,sSo]           = useState("relevance");
+  const [so,sSo]           = useState(readSort);
+  const changeSort = (value) => { sSo(value); saveSort(value); };
   const [cq,sCq]           = useState("");
 
   // Short visible message when a save or delete fails (see NoticeBanner).
@@ -1785,6 +1822,16 @@ export default function App() {
     };
   }, [enriched]);
 
+  // New since the last visit, counted over every job the list can show. The
+  // other filters do not change this number; the 30 day cap below does, so the
+  // chip never promises a job the list would hide anyway.
+  const newCount = useMemo(
+    () => countNew(enriched.filter(x => isWithinWindow(x, exportedAt, 30) || isPlatinum(x)), visitPrev),
+    [enriched, exportedAt, visitPrev]
+  );
+  // With nothing new the chip is hidden, so the filter must not stay on.
+  const newOn = newOnly && newCount > 0;
+
   // Apply filters + ranked search
   const fj = useMemo(() => {
     let j = [...enriched];
@@ -1797,6 +1844,7 @@ export default function App() {
     if (h1bOnly)         j = j.filter(x=>x.sponsorship||likelySponsor(x));
     if (platinumOnly)    j = j.filter(x=>isPlatinum(x));
     if (highCompOnly)    j = j.filter(x=>isHighComp(x));
+    if (newOn)           j = j.filter(x=>isNewSince(x, visitPrev));
     if (selSalary!=="All") {
       const mins={"$100K+":1e5,"$130K+":13e4,"$160K+":16e4,"$200K+":2e5,"$250K+":25e4};
       j = j.filter(x=>(x.salary_max||0)>=(mins[selSalary]||0));
@@ -1867,7 +1915,7 @@ export default function App() {
       });
     }
     return j;
-  }, [enriched,exportedAt,selRoles,selExp,selStates,selCities,selATS,remoteOnly,h1bOnly,platinumOnly,highCompOnly,selSalary,selPosted,q,so]);
+  }, [enriched,exportedAt,selRoles,selExp,selStates,selCities,selATS,remoteOnly,h1bOnly,platinumOnly,highCompOnly,newOn,visitPrev,selSalary,selPosted,q,so]);
 
   // Reset visible card count when filters change so rank #1 is always at the top.
   useEffect(() => { setVisibleCount(PAGE_SIZE); }, [fj]);
@@ -1933,10 +1981,10 @@ export default function App() {
   }, [fj, visibleCount, defaultResumeVersion, tab, fetchJobFit]);
 
   const activeN = [selRoles,selStates,selCities,selATS,selExp].reduce((n,a)=>n+a.length,0)
-    +(remoteOnly?1:0)+(h1bOnly?1:0)+(platinumOnly?1:0)+(highCompOnly?1:0)+(selSalary!=="All"?1:0)+(selPosted!=="All"?1:0);
+    +(remoteOnly?1:0)+(h1bOnly?1:0)+(platinumOnly?1:0)+(highCompOnly?1:0)+(newOn?1:0)+(selSalary!=="All"?1:0)+(selPosted!=="All"?1:0);
   const clearAll = () => {
     setSelRoles([]);setSelExp([]);setSelStates([]);setSelCities([]);
-    setSelATS([]);setRemoteOnly(false);setH1bOnly(false);setPlatinumOnly(false);setHighCompOnly(false);
+    setSelATS([]);setRemoteOnly(false);setH1bOnly(false);setPlatinumOnly(false);setHighCompOnly(false);setNewOnly(false);
     setSelSalary("All");setSelPosted("All");sQ("");
   };
 
@@ -1992,7 +2040,7 @@ export default function App() {
             <h1 style={{fontSize:22,fontWeight:700,color:t.ac,fontFamily:FONT_DISPLAY,margin:0,letterSpacing:"-0.02em"}}>JobScout</h1>
           </div>
           {settingsButton}
-          <button onClick={()=>setMode(m=>m==="light"?"dark":"light")}
+          <button onClick={toggleMode}
             style={{padding:"8px 14px",borderRadius:8,border:`1px solid ${t.bd}`,background:"transparent",color:t.txS,fontSize:16,cursor:"pointer",flexShrink:0}}>
             {mode==="light"?"Dark":"Light"}
           </button>
@@ -2013,7 +2061,7 @@ export default function App() {
 
   const trackerCount = Object.keys(apps).length;
   // Without sign-in there is no user menu, so Profile gets a tab of its own.
-  const TABS = ["jobs","rare","analytics","companies","trends","tracker","vault","pipeline","monitor","coverage", ...(authEnabled ? [] : ["profile"])];
+  const TABS = [...BASE_TABS, ...(authEnabled ? [] : ["profile"])];
 
   // Login gate: returning user with a PIN but no session cookie →
   // full-page LoginScreen blocking everything else. We skip this when
@@ -2077,7 +2125,7 @@ export default function App() {
           {/* Server settings */}
           {settingsButton}
           {/* Theme toggle */}
-          <button onClick={()=>setMode(m=>m==="light"?"dark":"light")}
+          <button onClick={toggleMode}
             style={{padding:"8px 14px",borderRadius:8,border:`1px solid ${t.bd}`,background:"transparent",color:t.txS,fontSize:16,cursor:"pointer",flexShrink:0}}>
             {mode==="light"?"Dark":"Light"}
           </button>
@@ -2207,7 +2255,8 @@ export default function App() {
             q, sQ,
             remoteOnly, setRemoteOnly, h1bOnly, setH1bOnly,
             platinumOnly, setPlatinumOnly, highCompOnly, setHighCompOnly,
-            selPosted, setSelPosted, selSalary, setSelSalary, so, sSo,
+            newOn, setNewOnly, newCount,
+            selPosted, setSelPosted, selSalary, setSelSalary, so, sSo: changeSort,
             showFilters, setShowFilters, activeN, clearAll,
             opts, selRoles, setSelRoles, selExp, setSelExp,
             selStates, setSelStates, selCities, setSelCities, selATS, setSelATS,
