@@ -6,13 +6,37 @@
  * compare), the status filter bar, and the per-application card list.
  * All state lives in App() — this is pure presentation.
  */
+import { useRef, useState } from "react";
 import { LogoImg } from "../components/LogoImg.jsx";
 import { ST_COLOR, ST_LABEL } from "../lib/jobConstants.js";
 import { fmtSal, timeAgo } from "../lib/format.js";
 import { apiAvailable } from "../lib/api.js";
 import { FONT_DISPLAY } from "../lib/theme.js";
+import { toCsv, buildBackup, backupFileName } from "../lib/appsSync.js";
 
 const RESUME_VERSIONS = ["_DE","_data","_SWE","_SE","_AE","_AI","_ML","standard","custom"];
+// A tracker backup is small text. A bigger file is not one.
+const MAX_BACKUP_BYTES = 5 * 1024 * 1024;
+
+/** Hand text to the browser as a file download. */
+function saveFile(name, text, type) {
+  const url = URL.createObjectURL(new Blob([text], {type}));
+  const a = document.createElement("a");
+  a.href = url; a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/** The text of a chosen file. */
+function readFileText(file) {
+  if (typeof file.text === "function") return file.text();
+  return new Promise((resolve, reject) => {
+    const fr = new FileReader();
+    fr.onload = () => resolve(String(fr.result));
+    fr.onerror = () => reject(fr.error);
+    fr.readAsText(file);
+  });
+}
 
 export function TrackerTab({ state }) {
   const {
@@ -23,18 +47,55 @@ export function TrackerTab({ state }) {
     addingVersion, setAddingVersion, rvForm, setRvForm, rvFile, setRvFile, rvResult, setRvResult, rvUploading, submitResumeVersion,
     editingNotes, setEditingNotes, editingResume, setEditingResume,
     removeApp, saveApp, updateField,
+    getBackupRows, importBackup, showNotice,
   } = state;
   const api = apiAvailable();
+  const [backupBusy, setBackupBusy] = useState(false);
+  const importInput = useRef(null);
 
   const allApps = Object.values(apps).sort((a,b)=>new Date(b.updated_at)-new Date(a.updated_at));
   const filtered = trackerFilter==="All" ? allApps : allApps.filter(a=>a.status===trackerFilter);
   const counts = {All:allApps.length};
   Object.keys(ST_LABEL).forEach(s=>{ counts[s]=allApps.filter(a=>a.status===s).length; });
-  const exportApps = () => {
-    const blob = new Blob([JSON.stringify(allApps,null,2)],{type:"application/json"});
-    const a = document.createElement("a"); a.href=URL.createObjectURL(blob);
-    a.download=`jobscout-tracker-${new Date().toISOString().slice(0,10)}.json`; a.click();
+  // Both exports hold the browser's rows plus whatever the server has right now.
+  const exportFile = async (kind) => {
+    if (backupBusy) return;
+    setBackupBusy(true);
+    try {
+      const rows = await getBackupRows();
+      if (kind === "json") {
+        saveFile(backupFileName("json"), JSON.stringify(buildBackup(rows), null, 2), "application/json");
+      } else {
+        // The leading mark lets Excel read accented letters correctly.
+        saveFile(backupFileName("csv"), "\uFEFF" + toCsv(rows), "text/csv;charset=utf-8");
+      }
+    } finally {
+      setBackupBusy(false);
+    }
   };
+  const chooseBackup = async (e) => {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = "";
+    if (!file || backupBusy) return;
+    if (file.size > MAX_BACKUP_BYTES) {
+      showNotice?.("Could not import the backup. That file is too large to be a tracker backup. Nothing was changed.");
+      return;
+    }
+    setBackupBusy(true);
+    try {
+      let text;
+      try { text = await readFileText(file); }
+      catch {
+        showNotice?.("Could not import the backup. The file could not be read. Nothing was changed.");
+        return;
+      }
+      await importBackup(text);
+    } finally {
+      setBackupBusy(false);
+    }
+  };
+  const smallBtn = {padding:"8px 16px",borderRadius:8,border:`1px solid ${t.bd}`,background:t.cd,
+    color:t.txS,fontSize:13,fontWeight:600,cursor:backupBusy?"wait":"pointer",fontFamily:"inherit"};
 
   return (
     <div>
@@ -197,16 +258,29 @@ export function TrackerTab({ state }) {
         ))}
       </div>
 
-      {/* Export + header */}
-      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:14}}>
+      {/* Backup + header */}
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:14,flexWrap:"wrap",gap:10}}>
         <span style={{fontSize:14,color:t.txM,fontWeight:600}}>{filtered.length} job{filtered.length!==1?"s":""} tracked</span>
-        {allApps.length>0 && (
-          <button onClick={exportApps}
-            style={{padding:"8px 16px",borderRadius:8,border:`1px solid ${t.bd}`,background:t.cd,
-              color:t.txS,fontSize:13,fontWeight:600,cursor:"pointer",fontFamily:"inherit"}}>
-            Export JSON
+        <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+          {allApps.length>0 && (
+            <button onClick={()=>exportFile("json")} disabled={backupBusy} style={smallBtn}
+              title="Download every saved job as a backup file">
+              Export backup
+            </button>
+          )}
+          {allApps.length>0 && (
+            <button onClick={()=>exportFile("csv")} disabled={backupBusy} style={smallBtn}
+              title="Download a spreadsheet of your saved jobs">
+              Export CSV
+            </button>
+          )}
+          <button onClick={()=>importInput.current?.click()} disabled={backupBusy} style={smallBtn}
+            title="Load a backup file; the newer copy of each job is kept">
+            Import backup
           </button>
-        )}
+          <input ref={importInput} type="file" accept=".json,application/json" hidden
+            aria-label="Import backup file" onChange={chooseBackup}/>
+        </div>
       </div>
 
       {/* Application list */}
