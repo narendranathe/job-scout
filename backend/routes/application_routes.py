@@ -1,9 +1,11 @@
 """Application tracker endpoints — server.py split (7/8).
 
-Six routes that drive the dashboard's Tracker/Pipeline tabs:
+Seven routes that drive the dashboard's Tracker/Pipeline tabs:
 
     GET    /api/applications                   — list with optional status filter
     POST   /api/applications                   — save/update (upsert by external_id)
+    POST   /api/applications/import            — restore many rows from a backup
+                                                 (newer updated_at wins)
     DELETE /api/applications/<ext_id>          — soft-delete (status='removed')
     PATCH  /api/applications/<ext_id>          — partial update (status/notes/resume)
                                                  (<ext_id> may contain slashes)
@@ -18,6 +20,7 @@ the gate is open, for local development only.
 """
 import json
 import logging
+import math
 from datetime import datetime, timezone
 
 from flask import Blueprint, Response, jsonify, request
@@ -227,6 +230,270 @@ def api_company_history(company_name):
         }
     except Exception as e:
         return jsonify({"error": str(e)}), 500
+
+
+# ---------------------------------------------------------------------------
+# POST /api/applications/import
+#
+# The free host can lose its database on any restart, and the browser holds the
+# only full copy of the tracker. The dashboard sends its rows back through this
+# route, and the owner can load a backup file through it too. The rows have the
+# same shape as GET /api/applications/export.
+# ---------------------------------------------------------------------------
+
+IMPORT_STATUSES = ("saved", "applied", "interview", "offer", "rejected")
+IMPORT_MAX_ROWS = 2000
+IMPORT_MAX_BODY_BYTES = 4 * 1024 * 1024
+IMPORT_MAX_ERRORS = 20
+IMPORT_EXTERNAL_ID_MAX = 200
+# Longest value kept for each text column. Longer text is cut, not refused.
+IMPORT_TEXT_LIMITS = {
+    "title": 300,
+    "company": 200,
+    "location": 200,
+    "url": 2000,
+    "notes": 10000,
+    "resume_version": 100,
+}
+IMPORT_HASH_MAX = 128
+
+
+class _RowProblem(Exception):
+    """A row that cannot be imported. ``quiet`` rows are skipped without an error entry."""
+
+    def __init__(self, reason, external_id=None, quiet=False):
+        super().__init__(reason)
+        self.reason = reason
+        self.external_id = external_id
+        self.quiet = quiet
+
+
+def _parse_ts(value):
+    """An ISO 8601 string as an aware UTC datetime, or None when it is not one."""
+    if not isinstance(value, str) or not value.strip():
+        return None
+    try:
+        stamp = datetime.fromisoformat(value.strip())
+        if stamp.tzinfo is None:
+            stamp = stamp.replace(tzinfo=timezone.utc)
+        return stamp.astimezone(timezone.utc)
+    except (ValueError, OverflowError):
+        return None
+
+
+def _import_text(raw, field, ext_id):
+    """Text for one column: missing becomes None, a non-text value is a row error."""
+    value = raw.get(field)
+    if value is None:
+        return None
+    if not isinstance(value, str):
+        raise _RowProblem(f"{field} must be text", ext_id)
+    return value[:IMPORT_TEXT_LIMITS[field]]
+
+
+def _import_number(value, cap, as_int):
+    """A finite, non-negative number within ``cap``; anything else becomes 0."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return 0 if as_int else 0.0
+    if not math.isfinite(value) or value < 0:
+        return 0 if as_int else 0.0
+    value = min(value, cap)
+    return int(value) if as_int else float(value)
+
+
+def _clean_import_row(raw, now):
+    """Check one client row and return the values to store.
+
+    Raises _RowProblem for a row that must not be imported. A timestamp that is
+    missing or not ISO 8601 becomes ``now`` when the row is inserted. For a row
+    the server already has, a bad ``updated_at`` counts as the oldest possible
+    time, so a broken row can never overwrite stored data.
+    """
+    if not isinstance(raw, dict):
+        raise _RowProblem("row is not an object")
+    ext_id = raw.get("external_id")
+    if not isinstance(ext_id, str) or not ext_id.strip():
+        raise _RowProblem("external_id is required and must be a non-empty string")
+    if len(ext_id) > IMPORT_EXTERNAL_ID_MAX:
+        raise _RowProblem(
+            f"external_id too long (max {IMPORT_EXTERNAL_ID_MAX} characters)",
+            ext_id[:IMPORT_EXTERNAL_ID_MAX],
+        )
+
+    status = raw.get("status")
+    if status is None:
+        status = "saved"
+    if status == "removed":
+        raise _RowProblem("removed rows are not imported", ext_id, quiet=True)
+    if status not in IMPORT_STATUSES:
+        raise _RowProblem(
+            "status must be one of " + ", ".join(IMPORT_STATUSES), ext_id
+        )
+
+    text = {f: _import_text(raw, f, ext_id) for f in IMPORT_TEXT_LIMITS}
+
+    content_hash = raw.get("content_hash")
+    if not isinstance(content_hash, str) or not content_hash.strip():
+        content_hash = None
+    else:
+        content_hash = content_hash.strip()[:IMPORT_HASH_MAX]
+
+    now_text = now.isoformat()
+    saved = _parse_ts(raw.get("saved_at"))
+    updated = _parse_ts(raw.get("updated_at"))
+    applied_raw = raw.get("applied_at")
+    if applied_raw is None or applied_raw == "":
+        applied_text = None
+    else:
+        applied = _parse_ts(applied_raw)
+        applied_text = applied.isoformat() if applied else now_text
+
+    return {
+        "external_id": ext_id,
+        "title": text["title"] or "",
+        "company": text["company"] or "",
+        "url": text["url"] or "",
+        "status": status,
+        "relevance_score": _import_number(raw.get("relevance_score"), 100.0, False),
+        "salary_min": _import_number(raw.get("salary_min"), 10 ** 9, True),
+        "salary_max": _import_number(raw.get("salary_max"), 10 ** 9, True),
+        "location": text["location"] or "",
+        "notes": text["notes"],
+        "resume_version": text["resume_version"],
+        "saved_at": saved.isoformat() if saved else now_text,
+        "applied_at": applied_text,
+        "updated_at": updated.isoformat() if updated else now_text,
+        "updated_ts": updated,
+        "content_hash": content_hash,
+    }
+
+
+def _import_row(conn, clean, now):
+    """Insert or update one cleaned row. Returns "inserted", "updated" or "skipped"."""
+    existing = conn.execute(
+        "SELECT updated_at FROM applications WHERE external_id = ?",
+        (clean["external_id"],),
+    ).fetchone()
+
+    if existing is None:
+        conn.execute("""
+            INSERT INTO applications
+                (external_id, title, company, url, status, relevance_score,
+                 salary_min, salary_max, location, notes, resume_version,
+                 saved_at, applied_at, updated_at, content_hash)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+        """, (
+            clean["external_id"], clean["title"], clean["company"], clean["url"],
+            clean["status"], clean["relevance_score"], clean["salary_min"],
+            clean["salary_max"], clean["location"], clean["notes"] or "",
+            clean["resume_version"] or "", clean["saved_at"], clean["applied_at"],
+            clean["updated_at"], clean["content_hash"],
+        ))
+        return "inserted"
+
+    client_ts = clean["updated_ts"]
+    server_ts = _parse_ts(existing["updated_at"])
+    if client_ts is None or (server_ts is not None and client_ts <= server_ts):
+        return "skipped"
+
+    # Only the fields a person edits move. applied_at is never cleared, so the
+    # history of when a job was first applied to survives.
+    conn.execute("""
+        UPDATE applications SET
+            status = ?,
+            notes = COALESCE(?, notes),
+            resume_version = COALESCE(?, resume_version),
+            applied_at = COALESCE(?, applied_at),
+            updated_at = ?
+        WHERE external_id = ?
+    """, (
+        clean["status"], clean["notes"], clean["resume_version"],
+        clean["applied_at"], clean["updated_at"], clean["external_id"],
+    ))
+    return "updated"
+
+
+def _import_order(raw):
+    """Rows with an ``id`` go in that order, so a restore keeps the original order."""
+    rid = raw.get("id") if isinstance(raw, dict) else None
+    if isinstance(rid, int) and not isinstance(rid, bool):
+        return (0, rid)
+    return (1, 0)
+
+
+@application_bp.route("/api/applications/import", methods=["POST", "OPTIONS"])
+def api_import_applications():
+    """Restore applications from a backup. Newer ``updated_at`` wins.
+
+    Body: ``{"applications": [...]}`` or a bare list, in the shape of
+    GET /api/applications/export. A row the server lacks is inserted with the
+    client's own timestamps. A row the server has changes only when the client's
+    ``updated_at`` is strictly newer; a removed row is brought back only by a
+    newer row. Rows with status ``removed`` or an unknown status are skipped.
+
+    Answers ``{"inserted", "updated", "skipped", "errors"}``; ``errors`` lists at
+    most 20 rows with the reason. At most 2000 rows and 4 MiB per request. The
+    whole import is one transaction.
+    """
+    if request.method == "OPTIONS":
+        return "", 204
+
+    length = request.content_length
+    if length is None:
+        return jsonify({"error": "Content-Length required"}), 411
+    if length > IMPORT_MAX_BODY_BYTES:
+        return jsonify({
+            "error": f"body too large (max {IMPORT_MAX_BODY_BYTES} bytes)",
+        }), 413
+
+    try:
+        payload = json.loads(request.get_data())
+    except ValueError:
+        return jsonify({"error": "body is not valid JSON"}), 400
+
+    rows = payload.get("applications") if isinstance(payload, dict) else payload
+    if not isinstance(rows, list):
+        return jsonify({
+            "error": 'send a list of applications, or {"applications": [...]}',
+        }), 400
+    if len(rows) > IMPORT_MAX_ROWS:
+        return jsonify({
+            "error": f"too many rows (max {IMPORT_MAX_ROWS} per request)",
+        }), 413
+
+    now = datetime.now(timezone.utc)
+    counts = {"inserted": 0, "updated": 0, "skipped": 0}
+    errors = []
+    conn = get_conn(_config.DB_PATH)
+    try:
+        # One write lock for the whole batch: the compare and the write for a
+        # row cannot be split by another writer, and a failure undoes it all.
+        conn.execute("BEGIN IMMEDIATE")
+        for raw in sorted(rows, key=_import_order):
+            try:
+                clean = _clean_import_row(raw, now)
+            except _RowProblem as problem:
+                counts["skipped"] += 1
+                if not problem.quiet and len(errors) < IMPORT_MAX_ERRORS:
+                    errors.append({
+                        "external_id": problem.external_id,
+                        "reason": problem.reason,
+                    })
+                continue
+            counts[_import_row(conn, clean, now)] += 1
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        log.exception("applications import failed; nothing was saved")
+        return jsonify({"error": "import failed, nothing was saved"}), 500
+    finally:
+        conn.close()
+
+    log.info(
+        "applications import: %d inserted, %d updated, %d skipped",
+        counts["inserted"], counts["updated"], counts["skipped"],
+    )
+    return jsonify({**counts, "errors": errors}), 200
 
 
 @application_bp.route("/api/applications/export", methods=["GET"])
