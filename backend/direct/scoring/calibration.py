@@ -17,6 +17,10 @@ fit unless ``maybe_as`` says otherwise.  ``pass`` is the F-score-optimal thresho
 the median of the tied candidates).  ``lane_floor`` is the highest threshold at or
 below ``pass`` that still keeps at least 95% of the roles labelled keep or maybe.
 
+Without labels.  :func:`calibrate_by_count` picks ``pass`` by how many roles should pass
+instead (``python -m direct calibrate --target-pass-count N``): it uses only the stored
+scores of the roles :func:`eligible_scores` accepts and never reads a labels file.
+
 Privacy (R5): pure functions over numbers and opaque urls; nothing here logs a label
 or a candidate value, and the report carries no url, title or company.
 """
@@ -30,6 +34,7 @@ import random
 import shutil
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
+from decimal import ROUND_FLOOR, Decimal
 from pathlib import Path
 from typing import Any, Iterable, Optional, Sequence
 
@@ -47,6 +52,13 @@ WEAK_FSCORE = 0.75
 TABLE_GRID = tuple(round(0.30 + 0.05 * i, 2) for i in range(13))  # 0.30 .. 0.90
 
 KEEP, MAYBE, SKIP = "keep", "maybe", "skip"
+
+# count-based mode (``--target-pass-count``)
+ELIGIBLE_VERDICTS = ("PASS", "MAYBE", "LOW")   # a KNOCKOUT or UNSCORED role can never pass, so it is not counted
+MIN_ELIGIBLE = 100         # refuse below this many eligible roles
+NOISY_BELOW = 300          # warn below this many
+LARGE_SHARE_PERCENT = 25   # warn when the target is more than this share of the eligible roles
+LANE_RANK_FACTOR = 3       # lane_floor = the score at rank 3 * target
 
 
 class CalibrationRefused(Exception):
@@ -176,21 +188,59 @@ def _semantic_reason(reasons: Any) -> Optional[dict]:
     return found
 
 
-def stored_scores(conn, *, include_closed: bool = False) -> list:
-    """``(url, score, cosine, lane, embedder, title_only)`` for every stored role the semantic stage scored."""
+def _scored_rows(conn, include_closed: bool):
+    """``(verdict, stored-score tuple or None)`` for every stored role; None = never semantically scored."""
     from direct import store
     from direct.scoring import provenance
 
-    out = []
     for row in store.list_roles(conn, limit=10 ** 6, include_closed=include_closed):
         sem = _semantic_reason(row.get("reasons"))
         if sem is None:
+            yield row.get("verdict"), None
             continue
         cos = sem.get("cosine")
-        out.append((row["url"], float(sem["score"]), float(cos) if isinstance(cos, (int, float)) else None,
-                    bool(sem.get("lane_title")), str(sem.get("embedder") or ""),
-                    provenance.has_title_only_reason(row.get("reasons"))))
-    return out
+        yield row.get("verdict"), (row["url"], float(sem["score"]), float(cos) if isinstance(cos, (int, float)) else None,
+                                   bool(sem.get("lane_title")), str(sem.get("embedder") or ""),
+                                   provenance.has_title_only_reason(row.get("reasons")))
+
+
+def stored_scores(conn, *, include_closed: bool = False) -> list:
+    """``(url, score, cosine, lane, embedder, title_only)`` for every stored role the semantic stage scored."""
+    return [t for _verdict, t in _scored_rows(conn, include_closed) if t is not None]
+
+
+def most_common_embedder(embedders: Iterable[str]) -> Optional[str]:
+    """The embedder id that scored most roles (ties: the smaller name); None when there are none.
+
+    Scores from different embedders are not comparable, so both calibration modes keep
+    only the roles scored by this one."""
+    tally: dict = {}
+    for name in embedders:
+        tally[name] = tally.get(name, 0) + 1
+    return sorted(tally.items(), key=lambda kv: (-kv[1], kv[0]))[0][0] if tally else None
+
+
+def eligible_scores(conn) -> tuple:
+    """``(rows, excluded, embedder)``: the stored scores a count-based cut-off may use.
+
+    Eligible = open role, verdict PASS / MAYBE / LOW, a stored semantic score from the most
+    common embedder, not scored from the title alone.  ``rows`` has the shape of
+    :func:`stored_scores`; ``excluded`` counts the open roles left out, by reason (each role once)."""
+    excluded = {"knocked out or unscored": 0, "no semantic score": 0, "title-only scores": 0, "another embedder": 0}
+    usable = []
+    for verdict, row in _scored_rows(conn, include_closed=False):
+        if verdict not in ELIGIBLE_VERDICTS:
+            excluded["knocked out or unscored"] += 1
+        elif row is None:
+            excluded["no semantic score"] += 1
+        elif row[5]:
+            excluded["title-only scores"] += 1
+        else:
+            usable.append(row)
+    embedder = most_common_embedder(r[4] for r in usable)
+    rows = [r for r in usable if r[4] == embedder]
+    excluded["another embedder"] = len(usable) - len(rows)
+    return rows, excluded, embedder
 
 
 def collect_samples(conn, labelled: dict) -> tuple:
@@ -348,10 +398,7 @@ def calibrate(samples: Sequence[Sample], *, n_labels: int, current_pass: float, 
         excluded["title-only scores"] = sum(1 for s in usable if s.title_only)
         usable = [s for s in usable if not s.title_only]
     if embedder is None and usable:
-        tally: dict = {}
-        for s in usable:
-            tally[s.embedder] = tally.get(s.embedder, 0) + 1
-        embedder = sorted(tally.items(), key=lambda kv: (-kv[1], kv[0]))[0][0]
+        embedder = most_common_embedder(s.embedder for s in usable)
     excluded["another embedder"] = sum(1 for s in usable if s.embedder != embedder)
     usable = [s for s in usable if s.embedder == embedder]
     label_counts = {k: sum(1 for s in usable if s.label == k) for k in (KEEP, MAYBE, SKIP)}
@@ -405,6 +452,104 @@ def calibrate(samples: Sequence[Sample], *, n_labels: int, current_pass: float, 
         fitted_range=_fitted_range(pos_cos, neg_cos),
         counts_current=_verdict_counts(scored, current_pass), counts_proposed=_verdict_counts(scored, best.threshold),
         n_roles_counted=len(scored), holdout=holdout, interval=interval, warnings=warnings)
+
+
+# --------------------------------------------------------------------------- #
+# choosing the cut-off by count (no labels)
+# --------------------------------------------------------------------------- #
+
+
+def _floor_milli(value: float) -> int:
+    """``value`` in whole thousandths, rounded DOWN, from its shortest decimal form (0.62 -> 620, never 619)."""
+    return int((Decimal(repr(float(value))) * 1000).to_integral_value(rounding=ROUND_FLOOR))
+
+
+def floor3(value: float) -> float:
+    """Round DOWN to 3 decimals."""
+    return _floor_milli(value) / 1000
+
+
+@dataclass
+class CountReport:
+    target: int
+    eligible: int
+    embedder: str
+    excluded: dict
+    current_pass: float
+    current_lane_floor: float
+    proposed_pass: float
+    proposed_lane_floor: float
+    passing_current: int
+    passing_proposed: int
+    takes_all: bool
+    warnings: list = field(default_factory=list)
+
+    def to_dict(self) -> dict:
+        return dict(self.__dict__)
+
+    def format(self) -> str:
+        lines = [f"calibrate: target {self.target} passing roles; {self.eligible} eligible open roles scored by "
+                 f"embedder {self.embedder}"]
+        if any(self.excluded.values()):
+            lines.append("  left out: " + ", ".join(f"{k} {v}" for k, v in self.excluded.items() if v))
+        lines += [
+            "",
+            f"  current   thresholds.pass {self.current_pass:.3f}   lane_floor {self.current_lane_floor:.3f}   "
+            f"{self.passing_current} of {self.eligible} eligible roles pass",
+            f"  proposed  thresholds.pass {self.proposed_pass:.3f}   lane_floor {self.proposed_lane_floor:.3f}   "
+            f"{self.passing_proposed} of {self.eligible} eligible roles pass",
+        ]
+        if self.takes_all:
+            lines.append(f"  the target is not below the number of eligible roles, so every eligible role passes "
+                         f"(pass = the lowest score {self.proposed_pass:.3f}, rounded down)")
+        elif self.passing_proposed < self.target:
+            lines.append(f"  {self.passing_proposed} pass instead of {self.target}: tied scores (or the 3-decimal "
+                         "step) leave no cut-off between them")
+        for w in self.warnings:
+            lines.append(f"WARNING: {w}")        # flush left: --write refuses on any line starting with WARNING
+        return "\n".join(lines)
+
+
+def calibrate_by_count(rows: Sequence[tuple], *, target: int, current_pass: float, current_lane_floor: float,
+                       embedder: Optional[str] = None, excluded: Optional[dict] = None) -> CountReport:
+    """Propose ``pass`` and ``lane_floor`` so that about ``target`` of the eligible ``rows`` pass.
+
+    ``rows`` are :func:`stored_scores`-shaped tuples (already filtered by :func:`eligible_scores`).
+    ``pass`` is the smallest 3-decimal value ``t`` with at most ``target`` roles scoring ``>= t``
+    (a target equal to the eligible count takes every role: the lowest score rounded down);
+    ``lane_floor`` is the score at rank ``min(3 * target, eligible)``, rounded down, never above ``pass``.
+    Raises :class:`CalibrationRefused` when the data or the target cannot support it."""
+    if isinstance(target, bool) or not isinstance(target, int) or target < 1:
+        raise CalibrationRefused("the target pass count must be a whole number of at least 1")
+    ordered = sorted((float(r[1]) for r in rows), reverse=True)
+    m = len(ordered)
+    if m < MIN_ELIGIBLE:
+        raise CalibrationRefused(f"only {m} eligible roles (calibrate by count needs at least {MIN_ELIGIBLE}): "
+                                 "run a sweep first")
+    if target > m:
+        raise CalibrationRefused(f"the target {target} is larger than the {m} eligible roles")
+    takes_all = target == m                            # (a target above m was refused above)
+    if takes_all:
+        milli = _floor_milli(ordered[-1])
+    else:
+        milli = _floor_milli(ordered[target]) + 1      # the first role that must fail scores below t
+        if milli > 1000:
+            raise CalibrationRefused(f"more than {target} roles tie at the top score, so no cut-off keeps only {target}")
+    proposed = milli / 1000
+    lane = min(floor3(ordered[min(LANE_RANK_FACTOR * target, m) - 1]), proposed)
+    warnings = []
+    if m < NOISY_BELOW:
+        warnings.append(f"only {m} eligible roles (below {NOISY_BELOW}): the cut-off is noisy; sweep more targets "
+                        "before trusting it")
+    if target * 100 > LARGE_SHARE_PERCENT * m:
+        warnings.append(f"a target of {target} is more than {LARGE_SHARE_PERCENT} percent of the {m} eligible "
+                        "roles: most roles would pass")
+    return CountReport(
+        target=target, eligible=m, embedder=embedder or "unknown", excluded=dict(excluded or {}),
+        current_pass=current_pass, current_lane_floor=current_lane_floor,
+        proposed_pass=proposed, proposed_lane_floor=lane,
+        passing_current=sum(1 for s in ordered if s >= current_pass),
+        passing_proposed=sum(1 for s in ordered if s >= proposed), takes_all=takes_all, warnings=warnings)
 
 
 # --------------------------------------------------------------------------- #

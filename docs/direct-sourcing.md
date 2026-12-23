@@ -587,6 +587,7 @@ python -m direct label --verdict PASS --verdict MAYBE --company ExampleCo --limi
 python -m direct label --all                # include roles that already have a label
 python -m direct calibrate                  # report only
 python -m direct calibrate --write          # also update candidate.local.json (backup first)
+python -m direct calibrate --target-pass-count 40   # no labels: choose the cut-off by count (below)
 ```
 
 `label` reads answers from stdin, so it works interactively or piped. It shows the
@@ -615,6 +616,26 @@ with fewer than 5 usable keep or skip roles. It prints:
 * an 80% interval for the pass threshold over 200 resamples, plus warnings instead of
   overstated confidence: fewer than 50 labels, a wide interval, hold-out F-score far below
   fit F-score, a poor keep / skip separation, a hash stand-in embedder.
+
+**Without labels: `calibrate --target-pass-count N`.** If you would rather not label roles,
+say how many of the stored roles should pass and let the score decide. It uses only the scores
+already stored (it never reads or creates a labels file) and prints counts and thresholds only.
+Eligible roles follow the same rules as above: open, verdict PASS / MAYBE / LOW (a knocked-out or
+unscored role can never pass), a stored semantic score from the most common embedder, not scored
+from the title alone; the report lists what was left out, by reason. Proposed `thresholds.pass` is
+the smallest 3-decimal value `t` such that at most N eligible roles score `>= t` (ties can make the
+real count lower than N, and the report prints the real count; with N equal to the eligible count
+every role passes and `pass` is the lowest score rounded down). Proposed `thresholds.lane_floor` is
+the score of the role at rank `min(3 * N, eligible)`, rounded down and never above `pass`. The
+report shows the current and proposed values and how many eligible roles pass at each, and ends with
+`(report only: nothing was changed. Use --write.)`; `--write` changes only those two keys, with the
+same backup, validation and file-mode handling as above. It refuses (exit `1`) for N below 1, N above
+the eligible count, or fewer than 100 eligible roles (run a sweep first). It prints a line starting
+with `WARNING:` when fewer than 300 eligible roles exist (the cut-off is noisy) or when N is more
+than 25 percent of them (most roles would pass). A non-whole N is a usage error (exit `2`), and
+`--labels`, `--maybe-as` and `--include-title-only` are rejected together with it. The defaults
+(`pass` 0.62, `lane_floor` 0.35) are placeholders: on a real database about a third of all roles
+can land at PASS, which is why the cut-off is better chosen by the number you want to read.
 
 Thresholds are on the stored 0-1 score scale, so a proposal takes effect as fitted. The
 embedder's cosine-to-score range is a fixed per-embedder property; the cosine range that
