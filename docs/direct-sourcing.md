@@ -158,6 +158,10 @@ python -m direct alarms --dry-run
 python -m direct eval                                        # offline golden set (exit 1 = threshold failed)
 ```
 
+`requirements-direct.txt` lists `requests>=2.31.0` (the same minimum as `requirements.txt`)
+because a live sweep imports it for the real HTTP transport; installing only the direct
+requirements therefore still gives a working sweep. The other packages there stay optional.
+
 Offline demo with canned responses: `python -m direct sweep --fixtures-dir DIR`
 (reads `DIR/routes.json`, no network).
 
