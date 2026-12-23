@@ -81,6 +81,68 @@ def test_a_short_passphrase_is_reported():
     assert state.passphrase_problem({}) is None
 
 
+# ---- a weak passphrase is never used --------------------------------------------------------
+
+WEAK = "SECRETWEAK-15chr"[:15]          # one short of the minimum, with a sentinel prefix
+ENV_WEAK = {state.ENV_PASSPHRASE: WEAK}
+assert len(WEAK) == state.MIN_PASSPHRASE_LENGTH - 1
+
+
+def test_a_passphrase_of_exactly_the_minimum_length_is_usable():
+    exact = "x" * state.MIN_PASSPHRASE_LENGTH
+    assert state.passphrase_usable({state.ENV_PASSPHRASE: exact})
+    assert state.decide_protection(True, {state.ENV_PASSPHRASE: exact}, openssl_available=True).mode == "encrypted"
+    assert not state.passphrase_usable(ENV_WEAK)
+
+
+def test_a_weak_passphrase_on_a_real_profile_disables_persistence_and_says_why_without_the_value():
+    d = state.decide_protection(real_profile=True, env=ENV_WEAK, openssl_available=True)
+    assert d.mode == "disabled" and d.unprotected and d.code == "passphrase_too_short"
+    assert "too short" in d.reason and "16" in d.reason
+    assert WEAK not in d.reason and "SECRETWEAK" not in d.reason
+
+
+def test_a_weak_passphrase_on_the_placeholder_profile_behaves_as_if_none_were_set():
+    d = state.decide_protection(real_profile=False, env=ENV_WEAK, openssl_available=True)
+    assert d.mode == "plain" and not d.unprotected
+    assert WEAK not in d.reason and "too short" in d.reason
+
+
+def test_a_weak_passphrase_is_judged_before_openssl_is_probed():
+    d = state.decide_protection(real_profile=True, env=ENV_WEAK, openssl_available=False)
+    assert d.mode == "disabled" and d.code == "passphrase_too_short"
+
+
+def test_a_weak_passphrase_never_encrypts_a_real_profile_state(plain_db, tmp_path, monkeypatch):
+    public_dir, staging = set_public_layout(monkeypatch, tmp_path)
+    (staging / "direct.db").write_bytes(b"stale plain")
+    (staging / "direct.db.enc").write_bytes(b"stale cipher")
+    d = state.save_state(plain_db, staging, real_profile=True, env=ENV_WEAK)
+    assert d.mode == "disabled" and list(staging.iterdir()) == []
+    assert leaked(all_files(staging, public_dir)) == []
+
+
+def test_a_weak_passphrase_with_the_placeholder_profile_saves_plain_and_never_ciphertext(plain_db, tmp_path):
+    staging = tmp_path / "stage"
+    d = state.save_state(plain_db, staging, real_profile=False, env=ENV_WEAK)
+    assert d.mode == "plain" and [p.name for p in staging.iterdir()] == ["direct.db"]
+
+
+def test_the_alarm_for_a_weak_passphrase_names_the_reason_and_never_a_value():
+    env = {state.ENV_STATE_UNPROTECTED: "true", state.ENV_STATE_UNPROTECTED_REASON: "passphrase_too_short"}
+    (alarm,) = state.protection_alarms(env)
+    text = alarm.title + " " + alarm.detail
+    assert alarm.key == "state_unprotected" and alarm.severity == "critical"
+    assert "too short" in text and "DIRECT_STATE_PASSPHRASE" in text and "16" in text
+    (default,) = state.protection_alarms({state.ENV_STATE_UNPROTECTED: "true"})
+    assert "no encryption passphrase" in default.title                          # the original wording is the default
+    (no_openssl,) = state.protection_alarms({state.ENV_STATE_UNPROTECTED: "true",
+                                             state.ENV_STATE_UNPROTECTED_REASON: "no_openssl"})
+    assert "openssl" in no_openssl.title + no_openssl.detail
+    (unknown,) = state.protection_alarms({state.ENV_STATE_UNPROTECTED: "true", state.ENV_STATE_UNPROTECTED_REASON: "<x>"})
+    assert unknown.title == default.title and "<x>" not in unknown.title + unknown.detail
+
+
 # ---- the openssl wrapper ----------------------------------------------------------------------
 
 
@@ -412,6 +474,38 @@ def test_cli_rollback_with_the_profile_secret_removed_and_the_passphrase_kept_st
     assert run_cli(["restore", "--db", str(final), "--staging", str(staging)], only_pass, tmp_path).returncode == 0
     assert final.read_bytes() == plain_db.read_bytes()
     assert not any(x in res.stdout + res.stderr for x in PRIVATE_SENTINELS + (PASS,))
+
+
+def test_cli_real_profile_with_a_weak_passphrase_saves_nothing_and_raises_the_alarm(plain_db, tmp_path):
+    env_file = tmp_path / "gh_env"
+    staging = tmp_path / "s"
+    staging.mkdir()
+    (staging / "direct.db").write_bytes(b"stale plain")
+    extra = {"DIRECT_CANDIDATE_JSON_B64": candidate_b64(), state.ENV_PASSPHRASE: WEAK}
+    res = run_cli(["save", "--db", str(plain_db), "--staging", str(staging), "--github-env", str(env_file)], extra, tmp_path)
+    assert res.returncode == 0, res.stderr
+    assert list(staging.iterdir()) == []
+    lines = env_file.read_text().splitlines()
+    assert "DIRECT_STATE_UNPROTECTED=true" in lines and "DIRECT_STATE_UNPROTECTED_REASON=passphrase_too_short" in lines
+    assert "too short" in res.stdout
+    assert not any(x in res.stdout + res.stderr for x in PRIVATE_SENTINELS + (WEAK, "SECRETWEAK"))
+    (alarm,) = state.protection_alarms(dict(line.split("=", 1) for line in lines))
+    assert "too short" in alarm.title + alarm.detail
+    res = run_cli(["restore", "--db", str(tmp_path / "r" / "direct.db"), "--staging", str(staging)], extra, tmp_path)
+    assert res.returncode == 0 and "too short" in res.stdout
+    assert not any(x in res.stdout + res.stderr for x in PRIVATE_SENTINELS + (WEAK, "SECRETWEAK"))
+
+
+def test_cli_placeholder_profile_with_a_weak_passphrase_saves_plain_and_names_the_problem(plain_db, tmp_path):
+    env_file = tmp_path / "gh_env"
+    staging = tmp_path / "s"
+    res = run_cli(["save", "--db", str(plain_db), "--staging", str(staging), "--github-env", str(env_file)],
+                  {state.ENV_PASSPHRASE: WEAK}, tmp_path)
+    assert res.returncode == 0, res.stderr
+    assert [p.name for p in staging.iterdir()] == ["direct.db"]
+    lines = env_file.read_text().splitlines()
+    assert "DIRECT_STATE_UNPROTECTED=false" in lines and "DIRECT_STATE_PROTECTION=plain" in lines
+    assert "too short" in res.stdout and "SECRETWEAK" not in res.stdout + res.stderr
 
 
 def test_cli_restore_of_placeholder_state_with_a_real_profile_passes_the_guard(plain_db, tmp_path):

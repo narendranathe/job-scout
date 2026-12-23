@@ -138,6 +138,22 @@ def test_a_short_passphrase_fails(layout):
     assert code == 1 and "passphrase_weak" in codes(checks, "fail")
 
 
+def test_a_short_passphrase_fails_for_both_profiles_and_is_never_printed(layout):
+    weak = {"DIRECT_STATE_PASSPHRASE": "SECRETWEAK-15ch"}
+    placeholder = make_candidate()
+    placeholder.is_example = True
+    for loader in (lambda: good_candidate(layout), lambda: placeholder):
+        ctx = make_ctx(layout, env=weak, load_candidate=loader)
+        checks = dc.run_checks(ctx)
+        assert dc.exit_code(checks) == 1 and "passphrase_weak" in codes(checks, "fail")
+        assert "state_encrypted" not in codes(checks)                       # a weak passphrase never encrypts
+        for text in (dc.render_text(checks), dc.render_ci(checks), dc.render_json(checks)):
+            assert "SECRETWEAK" not in text
+    real = dc.run_checks(make_ctx(layout, env=weak, ci=True))
+    message = next(c.message for c in real if c.code == "state_unprotected")
+    assert "too short" in message
+
+
 def test_a_passphrase_with_the_placeholder_profile_is_reported_as_encrypted_not_plain(layout):
     cand = make_candidate()
     cand.is_example = True

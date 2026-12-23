@@ -31,10 +31,14 @@ KV_ALARMS_LAST_RUN = "scheduler.alarms_last_run_id"
 
 ENV_PASSPHRASE = "DIRECT_STATE_PASSPHRASE"
 ENV_STATE_UNPROTECTED = "DIRECT_STATE_UNPROTECTED"
+ENV_STATE_UNPROTECTED_REASON = "DIRECT_STATE_UNPROTECTED_REASON"
 ENV_STATE_PROTECTION = "DIRECT_STATE_PROTECTION"
 STATE_PLAIN_NAME = "direct.db"
 STATE_ENCRYPTED_NAME = "direct.db.enc"
 MIN_PASSPHRASE_LENGTH = 16
+CODE_NO_PASSPHRASE = "no_passphrase"
+CODE_PASSPHRASE_TOO_SHORT = "passphrase_too_short"
+CODE_NO_OPENSSL = "no_openssl"
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS scheduler_alarms (
@@ -138,6 +142,8 @@ def record_delivery(conn: Optional[sqlite3.Connection], kind: str, channel: str,
 class StateProtection:
     mode: str  # "plain" | "encrypted" | "disabled"
     reason: str = ""
+    #: why persistence is off (``disabled`` only): no_passphrase | passphrase_too_short | no_openssl
+    code: str = ""
 
     @property
     def unprotected(self) -> bool:
@@ -168,26 +174,41 @@ def passphrase_problem(env: Optional[Mapping[str, str]] = None) -> Optional[str]
 
 
 def passphrase_usable(env: Optional[Mapping[str, str]] = None) -> bool:
-    """True when a passphrase is set and good enough to encrypt the state with."""
+    """True when a passphrase is set and long enough to encrypt the state with.
+
+    A blank value counts as unset (as in :func:`direct.safe.statecrypt.passphrase_set`); a value
+    shorter than :data:`MIN_PASSPHRASE_LENGTH` is set but never used.
+    """
     from direct.safe import statecrypt
 
-    return statecrypt.passphrase_set(env)
+    return statecrypt.passphrase_set(env) and passphrase_problem(env) is None
 
 
 def decide_protection(real_profile: bool, env: Optional[Mapping[str, str]] = None,
                       openssl_available: Optional[bool] = None) -> StateProtection:
-    """How the state may be saved: a usable passphrase means ``encrypted`` for every profile."""
+    """How the state may be saved: a usable passphrase means ``encrypted`` for every profile.
+
+    A passphrase shorter than :data:`MIN_PASSPHRASE_LENGTH` is unusable: it is treated as if none
+    were set (placeholder profile: plain; real profile: nothing is saved), and the reason says so
+    without ever carrying the value.
+    """
     from direct.safe import statecrypt
 
     if passphrase_usable(env):
         if openssl_available is None:
             openssl_available = statecrypt.openssl_path() is not None
         if not openssl_available:
-            return StateProtection("disabled", "a passphrase is set and openssl is not installed: the state cannot be encrypted")
+            return StateProtection("disabled", "a passphrase is set and openssl is not installed: the state cannot be encrypted",
+                                   CODE_NO_OPENSSL)
         return StateProtection("encrypted", "a passphrase is set; the state is saved encrypted")
+    too_short = (f"the passphrase is too short ({ENV_PASSPHRASE} needs {MIN_PASSPHRASE_LENGTH}+ characters) "
+                 "and is never used to encrypt") if passphrase_problem(env) else ""
     if not real_profile:
-        return StateProtection("plain", "placeholder profile and no passphrase: the state holds nothing about the candidate")
-    return StateProtection("disabled", f"a real profile is loaded and no passphrase is set ({ENV_PASSPHRASE})")
+        return StateProtection("plain", "placeholder profile: the state holds nothing about the candidate"
+                               + (f"; {too_short}" if too_short else " and no passphrase is set"))
+    if too_short:
+        return StateProtection("disabled", f"a real profile is loaded and {too_short}", CODE_PASSPHRASE_TOO_SHORT)
+    return StateProtection("disabled", f"a real profile is loaded and no passphrase is set ({ENV_PASSPHRASE})", CODE_NO_PASSPHRASE)
 
 
 def _remove(path: Path) -> None:
@@ -265,16 +286,31 @@ def _restore(staging_dir: Any, db_path: Any, env: Optional[Mapping[str, str]]) -
     return RestoreResult("missing", "no saved state found")
 
 
+#: ``DIRECT_STATE_UNPROTECTED_REASON`` code -> (alarm title, alarm detail); texts never carry a value
+_PROTECTION_ALARM_TEXT = {
+    CODE_NO_PASSPHRASE: (
+        "state persistence is OFF: a real candidate profile is loaded but no encryption passphrase is configured",
+        f"set the repository secret {ENV_PASSPHRASE} (16+ characters) to save the state encrypted; until then every "
+        "run starts from an empty database and first_seen_at freshness is unreliable"),
+    CODE_PASSPHRASE_TOO_SHORT: (
+        "state persistence is OFF: the encryption passphrase is too short to use",
+        f"the repository secret {ENV_PASSPHRASE} is shorter than {MIN_PASSPHRASE_LENGTH} characters and is never used "
+        f"to encrypt; replace it with {MIN_PASSPHRASE_LENGTH}+ characters to save the state encrypted; until then every "
+        "run starts from an empty database and first_seen_at freshness is unreliable"),
+    CODE_NO_OPENSSL: (
+        "state persistence is OFF: a passphrase is set but openssl is not installed, so the state cannot be encrypted",
+        "install openssl on the runner (it is present on GitHub-hosted runners); until then every run starts from an "
+        "empty database and first_seen_at freshness is unreliable"),
+}
+
+
 def protection_alarms(env: Optional[Mapping[str, str]] = None) -> list:
     """``state_unprotected`` when the workflow reported that persistence was switched off for safety."""
-    value = (os.environ if env is None else env).get(ENV_STATE_UNPROTECTED) or ""
-    if value.strip().lower() != "true":
+    source = os.environ if env is None else env
+    if (source.get(ENV_STATE_UNPROTECTED) or "").strip().lower() != "true":
         return []
     from direct.scheduler.alarms import Alarm
 
-    return [Alarm(
-        "state_unprotected", "state_unprotected", "critical",
-        "state persistence is OFF: a real candidate profile is loaded but no encryption passphrase is configured",
-        f"set the repository secret {ENV_PASSPHRASE} (16+ characters) to save the state encrypted; until then every "
-        "run starts from an empty database and first_seen_at freshness is unreliable",
-    )]
+    code = (source.get(ENV_STATE_UNPROTECTED_REASON) or "").strip()
+    title, detail = _PROTECTION_ALARM_TEXT.get(code, _PROTECTION_ALARM_TEXT[CODE_NO_PASSPHRASE])
+    return [Alarm("state_unprotected", "state_unprotected", "critical", title, detail)]

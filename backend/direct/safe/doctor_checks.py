@@ -238,8 +238,10 @@ def check_protection(ctx: Context, prof: _Profile) -> list[Check]:
         out.append(Check("protection", LEVEL_OK, "state_plain_ok", "placeholder profile: the saved state holds nothing about the candidate"))
     else:
         level = LEVEL_WARN if ctx.ci else LEVEL_INFO
+        cause = ("a real profile with a too short DIRECT_STATE_PASSPHRASE (never used)" if decision.code == state.CODE_PASSPHRASE_TOO_SHORT
+                 else "a real profile without DIRECT_STATE_PASSPHRASE")
         out.append(Check("protection", level, "state_unprotected",
-                         "a real profile without DIRECT_STATE_PASSPHRASE: a hosted run will not persist state (alarmed)",
+                         f"{cause}: a hosted run will not persist state (alarmed)",
                          "set the repository secret DIRECT_STATE_PASSPHRASE (16+ characters), or keep real-profile runs local"))
     return out
 
