@@ -1,4 +1,4 @@
-/** Degraded-component and example-profile warnings, plus the 500-row feed-cap notice. */
+/** Degraded-component and example-profile warnings, plus the feed-cap notice. */
 import { toneColor } from "./CoverageParts.jsx";
 
 const Box = ({ t, tone, icon, testId, children }) => {

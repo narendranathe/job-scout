@@ -23,21 +23,23 @@ COMPANIES = [
     #  Review quarterly.
     # ═══════════════════════════════════════
 
-    # ── Quant/HFT (Playwright scrapers — see scrapers/playwright_scraper.py) ──
-    # These companies have no public ATS API. Scraped via Playwright.
-    # Listed here for config completeness; main.py skips ats=playwright in API loop.
-    {"name": "Jane Street",          "ats": "playwright", "slug": "janestreet",    "tier": 0},
+    # ── Quant/HFT ──
+    # Firms with a public job-board API are read through it. The rest are marked
+    # playwright, which the API loop skips (see scrapers/playwright_scraper.py).
+    # former_names: company names that the browser scraper stored on old rows.
+    # A full read of the board lets those rows close as well.
+    {"name": "Jane Street",          "ats": "greenhouse", "slug": "janestreet",    "tier": 0},
     {"name": "Two Sigma",            "ats": "playwright", "slug": "twosigma",      "tier": 0},
     {"name": "Hudson River Trading", "ats": "playwright", "slug": "hrt",           "tier": 0},
-    {"name": "AQR Capital",          "ats": "playwright", "slug": "aqr",           "tier": 0},
+    {"name": "AQR Capital",          "ats": "greenhouse", "slug": "aqr",           "tier": 0, "former_names": ["AQR"]},
     {"name": "D.E. Shaw",            "ats": "playwright", "slug": "deshaw",        "tier": 0},
-    {"name": "Jump Trading",         "ats": "playwright", "slug": "jumptrading",   "tier": 0},
+    {"name": "Jump Trading",         "ats": "greenhouse", "slug": "jumptrading",   "tier": 0},
     # Expanded quant/HFT/market-maker coverage
     {"name": "Citadel Securities",   "ats": "playwright", "slug": "citadelsec",    "tier": 0},
     {"name": "SIG",                  "ats": "playwright", "slug": "sig",           "tier": 0},
-    {"name": "IMC Trading",          "ats": "playwright", "slug": "imc",           "tier": 0},
-    {"name": "Bridgewater Associates","ats": "playwright", "slug": "bridgewater",  "tier": 0},
-    {"name": "Flow Traders",         "ats": "playwright", "slug": "flowtraders",   "tier": 0},
+    {"name": "IMC Trading",          "ats": "greenhouse", "slug": "imc",           "tier": 0},
+    {"name": "Bridgewater Associates","ats": "greenhouse", "slug": "bridgewater89", "tier": 0},
+    {"name": "Flow Traders",         "ats": "greenhouse", "slug": "flowtraders",   "tier": 0},
     {"name": "Tower Research Capital","ats": "playwright", "slug": "towerresearch","tier": 0},
     {"name": "Millennium Management","ats": "playwright", "slug": "millennium",    "tier": 0},
 
@@ -49,12 +51,12 @@ COMPANIES = [
 
     # ── Greenhouse — Dream companies (Platinum / Tier 0) ──
     {"name": "Anthropic",          "ats": "greenhouse", "slug": "anthropic",             "tier": 0},
-    # OpenAI moved to proprietary portal (openai.com/careers) — Playwright target
-    {"name": "OpenAI",             "ats": "playwright", "slug": "openai",                "tier": 0},
+    # OpenAI's public board is on Ashby
+    {"name": "OpenAI",             "ats": "ashby",      "slug": "openai",                "tier": 0},
     {"name": "Stripe",             "ats": "greenhouse", "slug": "stripe",                "tier": 0},
     {"name": "Databricks",         "ats": "greenhouse", "slug": "databricks",            "tier": 0},
     {"name": "Point72",            "ats": "greenhouse", "slug": "point72",               "tier": 0},
-    # Snowflake moved to proprietary portal — Playwright target
+    # Snowflake has its own careers site and is not collected (see NOT_COLLECTED)
     {"name": "Snowflake",          "ats": "playwright", "slug": "snowflake",             "tier": 1},
     # Palantir moved from Greenhouse → Lever (confirmed 231 jobs)
     {"name": "Palantir",           "ats": "lever",      "slug": "palantir",              "tier": 1},
@@ -62,13 +64,13 @@ COMPANIES = [
     {"name": "Coinbase",           "ats": "greenhouse", "slug": "coinbase",              "tier": 1},
     {"name": "Datadog",            "ats": "greenhouse", "slug": "datadog",               "tier": 1},
     {"name": "Reddit",             "ats": "greenhouse", "slug": "reddit",                "tier": 1},
-    # Ramp moved to proprietary portal
-    {"name": "Ramp",               "ats": "playwright", "slug": "ramp",                  "tier": 1},
+    # Ramp's public board is on Ashby
+    {"name": "Ramp",               "ats": "ashby",      "slug": "ramp",                  "tier": 1},
     # Plaid moved from Greenhouse → Lever (confirmed 94 jobs)
     {"name": "Plaid", "ats": "ashby", "slug": "plaid", "tier": 1},
     {"name": "Anduril",            "ats": "greenhouse", "slug": "andurilindustries",     "tier": 1},
-    # Wiz moved to proprietary portal
-    {"name": "Wiz",                "ats": "playwright", "slug": "wiz",                   "tier": 1},
+    # Wiz's public board is on Greenhouse
+    {"name": "Wiz",                "ats": "greenhouse", "slug": "wizinc",                "tier": 1},
     # Rippling moved to proprietary portal
     {"name": "Rippling",           "ats": "playwright", "slug": "rippling",              "tier": 1},
     # dbt Labs moved to proprietary portal
@@ -91,10 +93,10 @@ COMPANIES = [
     {"name": "Linear",             "ats": "ashby",      "slug": "linear",                "tier": 1},
     {"name": "Supabase",           "ats": "ashby",      "slug": "supabase",              "tier": 1},
 
-    # Salesforce / Uber / DoorDash / Grubhub — moved off Greenhouse to proprietary portals
+    # Salesforce / Uber / Grubhub are not read through an API; DoorDash's board is on Greenhouse
     {"name": "Salesforce",         "ats": "playwright", "slug": "salesforce",            "tier": 1},
     {"name": "Uber",               "ats": "playwright", "slug": "uber",                  "tier": 1},
-    {"name": "DoorDash",           "ats": "playwright", "slug": "doordash",              "tier": 1},
+    {"name": "DoorDash",           "ats": "greenhouse", "slug": "doordashusa",           "tier": 1},
     {"name": "Grubhub",            "ats": "playwright", "slug": "grubhub",               "tier": 2},
 
     # ═══════════════════════════════════════
@@ -250,9 +252,8 @@ COMPANIES = [
     {"name": "BNY Mellon",      "ats": "workday", "slug": "bnymellon",     "wd_instance": "wd1", "wd_board": "BNYM_Careers",               "tier": 3},
     {"name": "State Street",    "ats": "workday", "slug": "statestreet",   "wd_instance": "wd5", "wd_board": "Global",                     "tier": 3},
 
-    # ── Quant firms (AQR, HRT use custom job boards — listed for reference) ──
-    # AQR:  https://careers.aqr.com  — no standard public API, apply directly
-    # HRT:  https://www.hudsonrivertrading.com/careers/ — no public ATS API
+    # ── Quant firms not read through an API (listed for reference) ──
+    # HRT:  https://www.hudsonrivertrading.com/careers/ — API read switched off pending a terms review
     # Two Sigma: https://careers.twosigma.com — no standard public API
     # NOTE: Monitor these manually or check LinkedIn for new postings
 ]

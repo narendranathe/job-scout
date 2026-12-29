@@ -575,3 +575,110 @@ def test_api_board_success_does_not_cover_a_failed_playwright_page(monkeypatch, 
 
     assert stats["errors"] == 1
     assert _state(conn, "Dual Co") == {"fake-Dual Co-1": (1, 0), "fake-Dual Co-2": (1, 2)}
+
+
+# ---------------------------------------------------------------------------
+# A company that moved from the browser to a job-board API
+# ---------------------------------------------------------------------------
+# Old rows carry browser ids, which the API never returns. They must close by
+# the normal absence rule once the API board is read in full, and an
+# application saved against an old id must stay.
+
+_MOVED = [
+    ("OpenAI", "OpenAI"),
+    ("Jane Street", "Jane Street"),
+    ("AQR Capital", "AQR"),  # the browser target stored a shorter name
+]
+
+
+def _seed_browser_row(conn, stored_name, *, hours_old):
+    ext_id = f"pw-{stored_name}-old"
+    upsert_job(conn, {
+        "external_id": ext_id, "title": "Data Engineer", "company": stored_name,
+        "description": "Data Engineer", "url": "https://old.example.test/1",
+        "ats": "custom", "tier": "platinum",
+        "relevance_score": 0.6, "matched_skills": ["python"],
+    })
+    conn.execute("UPDATE jobs SET last_seen_at = ? WHERE external_id = ?",
+                 (_hours_ago(hours_old), ext_id))
+    conn.execute(
+        "INSERT INTO applications (external_id, title, company, status, saved_at, updated_at) "
+        "VALUES (?, 'Data Engineer', ?, 'applied', ?, ?)",
+        (ext_id, stored_name, _hours_ago(1), _hours_ago(1)))
+    conn.commit()
+    return ext_id
+
+
+def _run_configured_company(monkeypatch, conn, name, outcome):
+    """One cycle over the real config entry of `name`, its board stubbed."""
+    from config.companies import COMPANIES
+
+    company = next(c for c in COMPANIES if c["name"] == name)
+    monkeypatch.setattr(scraper_utils.time, "sleep", lambda s: None)
+    monkeypatch.setenv("SCRAPE_DELAY", "0")
+    monkeypatch.setattr(scrape_orchestrator, "COMPANIES", [company])
+    monkeypatch.setattr(scrape_orchestrator, "get_batch", lambda _c: [company])
+    # Registered under the API names only, as in a real run: a company still
+    # marked for the browser would be skipped here.
+    scraper = _FakeScraper({name: outcome})
+    monkeypatch.setattr(scrape_orchestrator, "SCRAPERS",
+                        {"greenhouse": scraper, "ashby": scraper})
+    monkeypatch.setattr(scrape_orchestrator, "_load_scrapers", lambda: None)
+    return run_scrape(conn, mode="fast")
+
+
+def _is_active(conn, ext_id):
+    return conn.execute("SELECT is_active FROM jobs WHERE external_id = ?",
+                        (ext_id,)).fetchone()[0]
+
+
+def _application_status(conn, ext_id):
+    row = conn.execute("SELECT status FROM applications WHERE external_id = ?",
+                       (ext_id,)).fetchone()
+    return row[0] if row else None
+
+
+@pytest.mark.parametrize("name,stored_name", _MOVED)
+def test_old_browser_rows_close_after_three_complete_api_reads(
+        monkeypatch, empty_db_conn, name, stored_name):
+    conn = empty_db_conn
+    old = _seed_browser_row(conn, stored_name, hours_old=1)
+    board = FetchResult([_raw_job(name, 1)], complete=True)
+
+    active = []
+    for _ in range(3):
+        _run_configured_company(monkeypatch, conn, name, board)
+        active.append(_is_active(conn, old))
+
+    assert active == [1, 1, 0]
+    assert _is_active(conn, f"fake-{name}-1") == 1
+    assert _application_status(conn, old) == "applied"
+
+
+@pytest.mark.parametrize("name,stored_name", _MOVED)
+def test_old_browser_rows_unseen_for_days_close_on_the_first_complete_read(
+        monkeypatch, empty_db_conn, name, stored_name):
+    conn = empty_db_conn
+    old = _seed_browser_row(conn, stored_name, hours_old=200)
+
+    _run_configured_company(monkeypatch, conn, name,
+                            FetchResult([_raw_job(name, 1)], complete=True))
+
+    assert _is_active(conn, old) == 0
+    assert _application_status(conn, old) == "applied"
+
+
+@pytest.mark.parametrize("outcome", [
+    ScrapeError("HTTP 500", status=500),
+    FetchResult([], complete=False),
+], ids=["failed", "partial"])
+@pytest.mark.parametrize("name,stored_name", _MOVED)
+def test_old_browser_rows_stay_while_the_api_board_cannot_be_read(
+        monkeypatch, empty_db_conn, name, stored_name, outcome):
+    conn = empty_db_conn
+    old = _seed_browser_row(conn, stored_name, hours_old=200)
+
+    for _ in range(3):
+        _run_configured_company(monkeypatch, conn, name, outcome)
+
+    assert _is_active(conn, old) == 1

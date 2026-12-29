@@ -30,8 +30,8 @@ def test_playwright_targets_known_companies():
     from scrapers.playwright_scraper import PLAYWRIGHT_TARGETS
 
     names = {t["name"] for t in PLAYWRIGHT_TARGETS}
-    # Core 6 firms from initial launch — must always be present
-    core_firms = {"Jane Street", "Two Sigma", "HRT", "D.E. Shaw", "AQR", "Jump Trading"}
+    # Core firms that have no public job-board API to read instead
+    core_firms = {"Two Sigma", "HRT", "D.E. Shaw"}
     assert core_firms.issubset(names), f"Missing core firms: {core_firms - names}"
 
 
@@ -40,11 +40,21 @@ def test_playwright_targets_expanded_quant_firms():
 
     names = {t["name"] for t in PLAYWRIGHT_TARGETS}
     expanded = {
-        "Citadel Securities", "SIG", "IMC Trading",
-        "Bridgewater Associates", "Flow Traders",
+        "Citadel Securities", "SIG",
         "Tower Research Capital", "Millennium Management",
     }
     assert expanded.issubset(names), f"Missing expanded firms: {expanded - names}"
+
+
+def test_firms_read_by_api_are_not_browser_targets():
+    from scrapers.playwright_scraper import PLAYWRIGHT_TARGETS
+
+    names = {t["name"] for t in PLAYWRIGHT_TARGETS}
+    by_api = {
+        "Jane Street", "AQR", "Jump Trading", "IMC Trading",
+        "Bridgewater Associates", "Flow Traders", "OpenAI",
+    }
+    assert by_api & names == set()
 
 
 def test_make_external_id_is_stable():

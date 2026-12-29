@@ -74,6 +74,11 @@ def _parse_skills(val: str) -> list[str]:
     return [s.strip() for s in val.split(",") if s.strip()]
 
 
+# Most jobs listed in the public feed, highest score first. Each keeps its full
+# description; at about 7.7 KB a job the file is near 8 MB when full.
+FEED_LIMIT = 1000
+
+
 def export(db_path: str = DB_PATH, output_path: str = None, cycle_counter: int = 0) -> dict:
     if not os.path.exists(db_path):
         log.warning("No DB at %s", db_path)
@@ -91,8 +96,8 @@ def export(db_path: str = DB_PATH, output_path: str = None, cycle_counter: int =
         FROM jobs
         WHERE is_active = 1
         ORDER BY relevance_score DESC, id
-        LIMIT 500
-    """).fetchall()
+        LIMIT ?
+    """, (FEED_LIMIT,)).fetchall()
 
     jobs = []
     for r in rows:
@@ -140,7 +145,7 @@ def export(db_path: str = DB_PATH, output_path: str = None, cycle_counter: int =
     for label, lo, hi in [("<$130K",0,130000),("$130-160K",130000,160000),("$160-200K",160000,200000),("$200-250K",200000,250000),("$250-300K",250000,300000),("$300K+",300000,9e9)]:
         sal_bk.append({"range": label, "count": sum(1 for s in salaries if lo <= s < hi)})
 
-    # The feed above is capped (LIMIT 500). Report how many active jobs exist in
+    # The feed above is capped (FEED_LIMIT). Report how many active jobs exist in
     # total so the dashboard can say how many are not in the feed. Additive only.
     total_active = len(jobs)
     try:

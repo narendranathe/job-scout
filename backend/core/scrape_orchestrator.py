@@ -268,6 +268,8 @@ def run_scrape(conn, *, mode: str = "fast", status_broker=None) -> dict:
                 conn.commit()
                 if fetched.complete:
                     scraped_companies.add(company["name"])
+                    # Rows stored under an earlier name close by the same rule.
+                    scraped_companies.update(company.get("former_names", ()))
                     log.info("OK [T%s] %s — %d relevant",
                              company.get("tier", "?"), company["name"], co_relevant)
                 else:
