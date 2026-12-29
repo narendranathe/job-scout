@@ -23,6 +23,7 @@ ENV = secret_profile.ENV_CANDIDATE_JSON_B64
 def _clean_env(monkeypatch, tmp_path):
     monkeypatch.delenv(ENV, raising=False)
     monkeypatch.delenv("DIRECT_CANDIDATE_PATH", raising=False)
+    monkeypatch.delenv(config.LOCAL_CANDIDATE_ENV_VAR, raising=False)
     monkeypatch.setattr(config, "LOCAL_CANDIDATE_PATH", tmp_path / "no-such-candidate.local.json")
 
 
@@ -108,6 +109,19 @@ def test_precedence_explicit_path_then_env_path_then_secret_then_local_then_exam
     monkeypatch.delenv(ENV)
     monkeypatch.setattr(config, "LOCAL_CANDIDATE_PATH", tmp_path / "gone.json")
     assert config.load_candidate().is_example is True
+
+
+def test_local_profile_env_var_overrides_the_default_location(monkeypatch, tmp_path):
+    elsewhere = write_candidate(tmp_path / "elsewhere.json", "elsewhere-lane")
+    monkeypatch.setenv(config.LOCAL_CANDIDATE_ENV_VAR, str(elsewhere))
+    assert config.load_candidate().lane_titles == ["elsewhere-lane"]
+    # a path that does not exist means "no local profile", even if the default location has one
+    present = write_candidate(tmp_path / "present.json", "present-lane")
+    monkeypatch.setattr(config, "LOCAL_CANDIDATE_PATH", present)
+    monkeypatch.setenv(config.LOCAL_CANDIDATE_ENV_VAR, str(tmp_path / "gone.json"))
+    assert config.load_candidate().is_example is True
+    monkeypatch.delenv(config.LOCAL_CANDIDATE_ENV_VAR)
+    assert config.load_candidate().lane_titles == ["present-lane"]
 
 
 def test_precedence_is_documented():

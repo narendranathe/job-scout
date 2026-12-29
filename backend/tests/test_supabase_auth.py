@@ -1,7 +1,13 @@
 import os, sys, time, pytest, jwt as pyjwt, flask
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-os.environ.setdefault("SUPABASE_JWT_SECRET", "test-secret-32-chars-minimum-len!")
 from middleware.supabase_auth import require_auth
+
+
+@pytest.fixture(autouse=True)
+def _jwt_secret(monkeypatch):
+    # Set per test, not at import: a process-wide value would turn off the
+    # open development mode for every other test module.
+    monkeypatch.setenv("SUPABASE_JWT_SECRET", "test-secret-32-chars-minimum-len!")
 
 def _make_app():
     app = flask.Flask(__name__)

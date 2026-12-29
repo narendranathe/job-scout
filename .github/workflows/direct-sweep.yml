@@ -71,8 +71,9 @@
 #  Both stores hold the STAGING directory (.direct-staging), never the working
 #  database (.direct-state).  What the staging directory may contain is decided by
 #  `python -m direct.safe.state_cli`:
-#    placeholder profile                        plain direct.db (nothing about the owner)
-#    real profile + DIRECT_STATE_PASSPHRASE     direct.db.enc, ciphertext only
+#    DIRECT_STATE_PASSPHRASE set (any profile)  direct.db.enc, ciphertext only (a plain copy is
+#                       never kept next to a passphrase, even for the placeholder profile)
+#    placeholder profile, no passphrase         plain direct.db (nothing about the owner)
 #    real profile, no passphrase (or no openssl) NOTHING is saved and the critical
 #                       `state_unprotected` alarm is raised; every run then starts from
 #                       an empty database.  Rotating a leaked passphrase makes the old
@@ -80,8 +81,12 @@
 #  The `direct-coverage` artifact is the public export: metadata only (title, company,
 #  location, URL, ATS, remote flag, age bucket), no verdict, score, reason or snippet.
 #  The "Publication guard" step re-scans the export and blocks the upload when anything
-#  else is found.  Set DIRECT_STATE_ARTIFACT=false to drop the state artifact (the
-#  ciphertext) and keep the cache as the only store.
+#  else is found.
+#  The `direct-state` artifact is DEFAULT-OFF for a real-profile run: it is uploaded when the
+#  repository variable DIRECT_STATE_ARTIFACT is 'true', or when the variable is not 'false' and
+#  the run is not a real-profile run (DIRECT_REAL_PROFILE, exported once the profile secret is
+#  materialized).  A real-profile run with the variable unset keeps the cache as the only
+#  store; 'false' drops the artifact for every run.  The cache steps ignore the variable.
 #
 #  Why not a dedicated state branch: it works and is durable, but every run
 #  adds a binary commit (~1,460 a year) to a public repo, the file is world
@@ -278,10 +283,17 @@ jobs:
         run: python -m direct export-coverage
         continue-on-error: true   # exit 2 = no database yet (nothing to publish)
 
+      # Also sees the passphrase (through env only, like the preflight), so that a plain
+      # direct.db in the staging directory next to a passphrase fails the guard.
+      # It runs BEFORE "Save state (encrypt)", so its plain-state-with-passphrase finding
+      # checks what restore left in staging; restore already deletes a plain copy when a
+      # usable passphrase is set, and save never writes one next to it.
       - name: Publication guard
         if: always() && steps.export.outcome == 'success'
         id: guard
         working-directory: backend
+        env:
+          DIRECT_STATE_PASSPHRASE: ${{ secrets.DIRECT_STATE_PASSPHRASE }}
         run: python -m direct doctor --ci --only public_leaks
         continue-on-error: true   # a failure blocks the upload below and fails the job at the end
 
@@ -339,8 +351,11 @@ jobs:
           path: ${{ env.DIRECT_STAGING_DIR }}
           key: direct-state-v2-${{ github.run_id }}-${{ github.run_attempt }}
 
+      # Uploaded when vars.DIRECT_STATE_ARTIFACT is 'true', or when it is not 'false' AND this is not a
+      # real-profile run (env.DIRECT_REAL_PROFILE is exported by "Materialize candidate profile").  So a
+      # real-profile run with the variable unset uploads NO state artifact; the cache above is unchanged.
       - name: Save state (artifact fallback)
-        if: always() && hashFiles('.direct-staging/**') != '' && vars.DIRECT_STATE_ARTIFACT != 'false'
+        if: always() && hashFiles('.direct-staging/**') != '' && (vars.DIRECT_STATE_ARTIFACT == 'true' || (vars.DIRECT_STATE_ARTIFACT != 'false' && env.DIRECT_REAL_PROFILE != 'true'))
         uses: actions/upload-artifact@v4
         with:
           name: direct-state

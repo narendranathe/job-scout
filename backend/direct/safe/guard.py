@@ -47,7 +47,7 @@ PUBLIC_COVERAGE_NAME = "direct-coverage.json"
 PUBLIC_SHARDS_DIRNAME = "direct-roles"
 
 #: the only file names a staging directory may hold: ciphertext, or (example
-#: profile only) the plain state file
+#: profile and no usable passphrase only) the plain state file
 STAGING_STATE_PLAIN = "direct.db"
 STAGING_STATE_ENCRYPTED = "direct.db.enc"
 
@@ -143,12 +143,17 @@ def scan_public_paths(roots: Optional[Iterable[PathLike]] = None, *, env: Option
     * ``direct-coverage.json`` / ``direct-roles/*.json`` must match the public allow-lists
       (``non_allowlisted_field``); an old export that still carries verdicts is flagged;
     * the staging directory may only hold ``direct.db.enc`` (``plain_state_in_staging`` for a
-      plain database next to a real profile, ``unexpected_staging_file`` for anything else);
+      plain database next to a real profile, ``plain_state_with_passphrase`` for a plain database
+      while a usable ``DIRECT_STATE_PASSPHRASE`` is set, whatever the profile, and
+      ``unexpected_staging_file`` for anything else);
     * ``terms`` (optional, caller supplied) are searched for as raw text (``private_term``).
     """
     from direct.exporters import public as pub
 
+    from direct.scheduler import state
+
     findings: list[Finding] = []
+    passphrase = state.passphrase_usable(env)
     stage = _real(staging_dir(env, repo_root))
     scan_roots = [Path(r) for r in (roots if roots is not None else public_roots(env, repo_root))]
     lowered = [t.casefold() for t in terms if isinstance(t, str) and t.strip()]
@@ -172,6 +177,8 @@ def scan_public_paths(roots: Optional[Iterable[PathLike]] = None, *, env: Option
                 if path.name == STAGING_STATE_PLAIN:
                     if real_profile:
                         findings.append(Finding(rel, "plain_state_in_staging"))
+                    if passphrase:
+                        findings.append(Finding(rel, "plain_state_with_passphrase"))
                     continue
                 if path.suffix == ".json" and path.name != STAGING_STATE_PLAIN:
                     findings.extend(_scan_public_json(path, rel, pub))

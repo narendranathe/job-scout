@@ -4,7 +4,67 @@ from __future__ import annotations
 
 import fnmatch
 import json
+import sys
 from datetime import datetime, timezone
+
+#: progress lines per stage (the first, the last and a few in between); count-based, never clock-based
+MAX_PROGRESS_LINES = 20
+
+_PROGRESS_TEXT = {
+    "collect": lambda done, total: f"collect {done}/{total} targets",
+    "semantic": lambda done, total: f"semantic embedded {done}/{total} passages ({int(100 * done / total + 0.5)}%)",
+    "rerank": lambda done, total: f"rerank {done}/{total}",
+}
+
+
+class ProgressPrinter:
+    """``progress(stage, done, total)`` callback that writes throttled ``progress: ...`` lines to a
+    stream (stderr by default, so stdout and ``--json`` stay untouched).
+
+    Lines hold counts only (never a company, title or URL).  Throttling is by count: the first
+    report of a stage prints at once, then one line each time ``done`` crosses a step of
+    ``ceil(total / (max_lines - 2))``, then the final one (``done == total``), so a stage prints
+    at most ``max_lines`` lines.  A stage that stops early still gets its last count: it is
+    printed when another stage starts reporting or on :meth:`flush`.  A stage that starts over
+    (its total changes or ``done`` goes back, as when the embedder falls back) is counted afresh."""
+
+    def __init__(self, stream=None, max_lines: int = MAX_PROGRESS_LINES):
+        self.stream = stream
+        self.max_lines = max(3, max_lines)
+        self._printed: dict = {}                    # stage -> (done, total) of the last printed line
+        self._pending: dict = {}                    # stage -> latest (done, total) not printed yet
+        self._active = None
+
+    def __call__(self, stage: str, done: int, total: int) -> None:
+        if stage not in _PROGRESS_TEXT or total <= 0:
+            return
+        done = max(0, min(int(done), int(total)))
+        if self._active not in (None, stage):
+            self.flush(self._active)
+        self._active = stage
+        self._pending[stage] = (done, total)
+        last = self._printed.get(stage)
+        if last is not None and (total != last[1] or done < last[0]):
+            last = None
+        if last is not None:
+            step = -(-total // (self.max_lines - 2))
+            if done == last[0] or not (done == total or done // step > last[0] // step):
+                return
+        self._emit(stage)
+
+    def flush(self, stage=None) -> None:
+        """Print the latest report of ``stage`` (default: every stage) that was throttled away."""
+        for name in [stage] if stage else list(self._pending):
+            if name in self._pending:
+                self._emit(name)
+
+    def _emit(self, stage: str) -> None:
+        done, total = self._pending.pop(stage)
+        self._printed[stage] = (done, total)
+        try:
+            print(f"progress: {_PROGRESS_TEXT[stage](done, total)}", file=self.stream or sys.stderr, flush=True)
+        except (OSError, ValueError):               # a closed or broken stderr must never stop a sweep
+            pass
 
 
 def register(subparsers):
@@ -71,12 +131,16 @@ def run(args) -> int:
         conn.close()
         conn = mem
 
+    progress = ProgressPrinter()
     try:
         result = run_sweep(conn, targets, collectors, stages, client, candidate,
-                           datetime.now(timezone.utc), args.mode, import_errors=import_errors)
+                           datetime.now(timezone.utc), args.mode, import_errors=import_errors,
+                           progress=progress)
     except BudgetExceeded as exc:
+        progress.flush()
         print(f"aborted: {exc}")
         return 3
+    progress.flush()
 
     if args.json:
         print(json.dumps(result.coverage, indent=2, sort_keys=True))

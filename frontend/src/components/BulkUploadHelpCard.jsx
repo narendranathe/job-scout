@@ -10,7 +10,7 @@
  * land while the script runs.
  */
 import { useState } from "react";
-import { apiBase, apiUrl } from "../lib/api.js";
+import { apiBase, apiUrl, authHeaders } from "../lib/api.js";
 
 export function BulkUploadHelpCard({ t, apiToken, onRefresh }) {
   const [count, setCount] = useState(null);
@@ -20,7 +20,9 @@ export function BulkUploadHelpCard({ t, apiToken, onRefresh }) {
     setBusy(true);
     try {
       const r = await fetch(apiUrl("/api/vault/stats"), {
-        headers: apiToken ? { Authorization: `Bearer ${apiToken}` } : {},
+        // Same headers as every other vault call: the signed-in session token,
+        // else the saved API token, plus the CSRF token of a PIN session.
+        headers: { ...authHeaders() },
         credentials: "include",
       });
       if (r.ok) {

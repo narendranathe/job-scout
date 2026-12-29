@@ -137,11 +137,14 @@ def run_sweep(
     *,
     run_flags: Optional[dict] = None,
     import_errors: Optional[Mapping[str, str]] = None,
+    progress: Optional[Any] = None,
 ) -> SweepResult:
     """Execute one sweep and persist everything.  See CONTRACT.md.
 
     ``BudgetExceeded`` from the client aborts the sweep (propagates); every
     other failure is isolated per target / per stage and reported in coverage.
+    ``progress(stage, done, total)`` (optional, counts only) hears about collection
+    and, through ``StageContext.tick``, about the slow stages; None keeps it silent.
     """
     if mode not in ("full", "fast"):
         raise ValueError("mode must be 'full' or 'fast'")
@@ -160,9 +163,10 @@ def run_sweep(
     seen: list[PipelineRole] = []
     seen_urls_global: set[str] = set()
 
-    for target in targets:
-        if mode == "fast" and target.tier not in FAST_MODE_TIERS:
-            continue
+    todo = [t for t in targets if mode != "fast" or t.tier in FAST_MODE_TIERS]
+    if progress:
+        progress("collect", 0, len(todo))
+    for n, target in enumerate(todo, 1):
         entry, roles = _sweep_target(
             conn, target, by_ats.get(target.ats, []), client, now_dt, mode, prev_counts, errors, cut_counts,
             candidate,
@@ -174,11 +178,13 @@ def run_sweep(
                 continue
             seen_urls_global.add(pr.url)
             seen.append(pr)
+        if progress:
+            progress("collect", n, len(todo))
 
     # ----------------------------------------------------------- stages ---
     ctx = StageContext(
         conn=conn, candidate=candidate, client=client, now=now_dt,
-        run_flags=dict(run_flags or {}), cut_counts=cut_counts, targets=targets, mode=mode,
+        run_flags=dict(run_flags or {}), cut_counts=cut_counts, targets=targets, mode=mode, progress=progress,
     )
     snapshots = {pr.url: _snapshot(pr) for pr in seen}
     stages_run: list[str] = []

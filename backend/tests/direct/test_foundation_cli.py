@@ -21,6 +21,7 @@ def run_py(args, tmp_path, env_extra=None, code=None):
     env.update({"DIRECT_DB_PATH": str(tmp_path / "cli.db"), "DIRECT_CACHE_DIR": str(tmp_path / "cache"),
                 "PYTHONDONTWRITEBYTECODE": "1"})
     env.pop("DIRECT_CANDIDATE_PATH", None)
+    env["DIRECT_LOCAL_CANDIDATE_PATH"] = str(tmp_path / "no-local-candidate.json")
     env.update(env_extra or {})
     cmd = [sys.executable] + (["-c", code] if code else ["-m", "direct"] + args)
     return subprocess.run(cmd, cwd=BACKEND, env=env, capture_output=True, text=True, timeout=60)

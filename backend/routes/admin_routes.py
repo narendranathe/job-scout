@@ -5,6 +5,10 @@ Plug into server.py with:
     from routes.admin_routes import admin_bp
     app.register_blueprint(admin_bp)
 
+Every route needs the owner (routes._auth.require_owner): the API_SECRET
+Bearer token, a session cookie with CSRF, or a Supabase JWT whose email is in
+OWNER_EMAIL.
+
 Endpoints:
     GET  /api/admin/doctor             — Server health probe (DB, scrapers, env, vault, disk)
     POST /api/admin/purge-stale        — Delete inactive jobs older than N hours
@@ -25,6 +29,7 @@ from flask import Blueprint, jsonify, request
 
 from core.config import CORS_ALLOW_HEADERS, CORS_ALLOW_METHODS
 from core.scrape_status import broker
+from routes._auth import gate_blueprint
 from storage.db_admin import purge_inactive_jobs, vacuum_db
 
 log = logging.getLogger(__name__)
@@ -32,7 +37,6 @@ log = logging.getLogger(__name__)
 admin_bp = Blueprint("admin", __name__, url_prefix="/api/admin")
 
 DB_PATH = os.environ.get("DB_PATH", os.path.join(os.path.dirname(__file__), "..", "jobscout.db"))
-API_SECRET = os.environ.get("API_SECRET", "")
 
 VAULT_ROOT = os.environ.get(
     "RESUME_VAULT_PATH",
@@ -115,6 +119,26 @@ def _check_env_vars_present() -> dict:
                       f"DB_PATH ok; {missing_count}/{len(optional)} optional alert vars unset")
     return _check("env_vars_present", "pass",
                   "DB_PATH ok; all optional alert vars set")
+
+
+def _check_owner_email() -> dict:
+    """Warn when Supabase sign-in is on but OWNER_EMAIL is not set.
+
+    Without OWNER_EMAIL the owner gate accepts every valid Supabase token, so
+    anyone who can sign up can read and change the owner's data. The detail
+    never echoes the configured address.
+    """
+    from routes._auth import owner_emails
+
+    if not os.environ.get("SUPABASE_JWT_SECRET", "").strip():
+        return _check("owner_email", "pass", "not used: SUPABASE_JWT_SECRET is not set")
+    if not owner_emails():
+        return _check(
+            "owner_email", "warn",
+            "OWNER_EMAIL is not set: any signed-up Supabase user passes the owner "
+            "check. Set OWNER_EMAIL to the owner's sign-in address.",
+        )
+    return _check("owner_email", "pass", f"{len(owner_emails())} owner address(es) configured")
 
 
 def _check_vault_dirs_writable() -> dict:
@@ -241,6 +265,7 @@ DOCTOR_CHECKS = [
     _check_scrapers_importable,
     _check_recent_scrape_run,
     _check_env_vars_present,
+    _check_owner_email,
     _check_vault_dirs_writable,
     _check_disk_space,
     # Onboarding observability counters.
@@ -250,13 +275,9 @@ DOCTOR_CHECKS = [
 ]
 
 
-def _check_auth() -> bool:
-    """Bearer-token gate shared by all admin endpoints. Returns True when the
-    request is allowed (either API_SECRET is unset, or the header matches)."""
-    if not API_SECRET:
-        return True
-    token = request.headers.get("Authorization", "").replace("Bearer ", "")
-    return token == API_SECRET
+# Every admin route needs the owner. A signed-in dashboard sends a Supabase
+# JWT, so an API_SECRET-only check would lock the owner out.
+gate_blueprint(admin_bp)
 
 
 @admin_bp.route("/doctor", methods=["GET", "OPTIONS"])
@@ -264,9 +285,6 @@ def doctor():
     """Run all health probes; return per-check results + aggregated overall status."""
     if request.method == "OPTIONS":
         return "", 200
-
-    if not _check_auth():
-        return jsonify({"error": "unauthorized"}), 401
 
     checks = []
     for fn in DOCTOR_CHECKS:
@@ -304,9 +322,6 @@ def purge_stale():
     """
     if request.method == "OPTIONS":
         return "", 200
-
-    if not _check_auth():
-        return jsonify({"error": "unauthorized"}), 401
 
     if broker.is_running():
         return _scrape_in_progress_response()
@@ -347,9 +362,6 @@ def clear_cache():
     if request.method == "OPTIONS":
         return "", 200
 
-    if not _check_auth():
-        return jsonify({"error": "unauthorized"}), 401
-
     if broker.is_running():
         return _scrape_in_progress_response()
 
@@ -386,9 +398,6 @@ def reextract_skills():
     """
     if request.method == "OPTIONS":
         return "", 200
-
-    if not _check_auth():
-        return jsonify({"error": "unauthorized"}), 401
 
     try:
         from storage.db import get_conn
@@ -439,9 +448,6 @@ def vault_reindex():
     if request.method == "OPTIONS":
         return "", 200
 
-    if not _check_auth():
-        return jsonify({"error": "unauthorized"}), 401
-
     try:
         from storage.resume_vault import rebuild_index
     except Exception as e:
@@ -477,8 +483,6 @@ def reset_onboarding():
     """
     if request.method == "OPTIONS":
         return "", 200
-    if not _check_auth():
-        return jsonify({"error": "unauthorized"}), 401
     try:
         from storage.profile_manager import init_profile_tables
         from storage.db import get_conn

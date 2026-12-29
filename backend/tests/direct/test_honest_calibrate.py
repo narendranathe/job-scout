@@ -2,6 +2,8 @@
 
 import json
 import logging
+import os
+import stat
 from datetime import datetime, timezone
 
 import pytest
@@ -116,7 +118,7 @@ def test_write_updates_thresholds_with_backup_and_keeps_other_keys(tmp_db, db_pa
     skips = [round(0.30 + 0.02 * i, 4) for i in range(20)]
     seed(tmp_db, lab, keeps, skips + [0.70])
     original = cand.read_text("utf-8")
-    assert run_cli(db_path, lab, cand, "--write") == 0
+    assert run_cli(db_path, lab, cand, "--write", "--force") == 0     # 41 labels warn (below 50); --write needs --force
     new = load_candidate(cand)
     assert 0.70 < new.thresholds.pass_ <= 0.76
     assert new.thresholds.lane_floor <= new.thresholds.pass_
@@ -156,6 +158,78 @@ def test_backups_never_collide(cand):
     calibration.write_thresholds(cand, 0.7, 0.4, NOW)
     calibration.write_thresholds(cand, 0.71, 0.41, NOW)
     assert len(list(cand.parent.glob("candidate.local.json.bak-*"))) == 2
+
+
+def _spy_temp_file(monkeypatch, tmp_name):
+    """Record how the temp file is created and its mode just before it replaces the target."""
+    seen = {"opens": [], "replace_modes": []}
+    real_open, real_replace = os.open, os.replace
+
+    def spy_open(path, flags, mode=0o777, **kw):
+        if os.fspath(path).endswith(tmp_name):
+            seen["opens"].append((flags, mode))
+        return real_open(path, flags, mode, **kw)
+
+    def spy_replace(src, dst, **kw):
+        seen["replace_modes"].append(stat.S_IMODE(os.stat(src).st_mode))
+        return real_replace(src, dst, **kw)
+
+    monkeypatch.setattr(os, "open", spy_open)
+    monkeypatch.setattr(os, "replace", spy_replace)
+    return seen
+
+
+def test_temp_file_is_owner_only_from_creation_under_a_permissive_umask(cand, monkeypatch):
+    os.chmod(cand, 0o600)
+    seen = _spy_temp_file(monkeypatch, "candidate.local.json.tmp")
+    old_umask = os.umask(0o022)
+    try:
+        calibration.write_thresholds(cand, 0.7, 0.4, NOW)
+    finally:
+        os.umask(old_umask)
+    assert len(seen["opens"]) == 1
+    flags, mode = seen["opens"][0]
+    assert flags & os.O_EXCL and flags & os.O_CREAT and flags & os.O_WRONLY
+    assert mode == 0o600                                    # created owner-only, before any content is written
+    assert seen["replace_modes"] == [0o600]
+    assert seen["replace_modes"][0] & 0o077 == 0            # no group or other bits
+    assert stat.S_IMODE(os.stat(cand).st_mode) == 0o600
+    assert not list(cand.parent.glob("*.tmp"))
+
+
+def test_temp_file_takes_the_targets_wider_mode_and_keeps_it(cand, monkeypatch):
+    os.chmod(cand, 0o640)
+    seen = _spy_temp_file(monkeypatch, "candidate.local.json.tmp")
+    old_umask = os.umask(0o022)
+    try:
+        calibration.write_thresholds(cand, 0.7, 0.4, NOW)
+    finally:
+        os.umask(old_umask)
+    assert seen["opens"][0][1] == 0o600
+    assert seen["replace_modes"] == [0o640]
+    assert stat.S_IMODE(os.stat(cand).st_mode) == 0o640
+
+
+def test_a_failed_replace_leaves_no_temp_file_and_the_target_untouched(cand, monkeypatch):
+    before = cand.read_bytes()
+
+    def deny(*a, **k):
+        raise PermissionError("read-only file system")
+
+    monkeypatch.setattr(os, "replace", deny)
+    with pytest.raises(PermissionError):
+        calibration.write_thresholds(cand, 0.7, 0.4, NOW)
+    assert cand.read_bytes() == before
+    assert not list(cand.parent.glob("*.tmp"))
+
+
+def test_a_stale_temp_file_from_an_earlier_crash_does_not_block_writing(cand):
+    stale = cand.with_name(cand.name + ".tmp")
+    stale.write_text("left over from a crashed run", "utf-8")
+    os.chmod(stale, 0o666)
+    calibration.write_thresholds(cand, 0.7, 0.4, NOW)
+    assert not stale.exists()
+    assert load_candidate(cand).thresholds.pass_ == 0.7
 
 
 # ------------------------------------------------------------------ the report
@@ -244,7 +318,7 @@ def test_output_and_logs_carry_no_urls_or_titles(tmp_db, db_path, lab, cand, cap
     keeps, skips = separable(20)
     seed(tmp_db, lab, keeps, skips)
     with caplog.at_level(logging.DEBUG):
-        run_cli(db_path, lab, cand, "--write")
+        run_cli(db_path, lab, cand, "--write", "--force")             # 40 labels warn; --force keeps the write path covered
     out = capsys.readouterr().out
     assert "jobs.example.test" not in out and "Data Engineer" not in out
     assert [r for r in caplog.records if "jobs.example.test" in r.getMessage()] == []
@@ -274,7 +348,7 @@ def test_label_loop_to_calibrate_round_trip(tmp_db, db_path, lab, cand, capsys):
     result = labels.label_session(tmp_db, lab, io.StringIO(answers), io.StringIO(), now=NOW)
     assert result.labelled == 36
     capsys.readouterr()
-    assert run_cli(db_path, lab, cand, "--json", "--write") == 0
+    assert run_cli(db_path, lab, cand, "--json", "--write", "--force") == 0      # 36 labels warn; --write needs --force
     out = capsys.readouterr().out
     rep = json.loads(out[:out.index("\nwrote")].split("\n(dry run")[0])
     assert 0.25 + 0.005 * 35 < rep["proposed_pass"] <= 0.70

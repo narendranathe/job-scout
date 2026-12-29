@@ -249,3 +249,56 @@ def test_existing_applied_row_without_applied_at_gets_one(post_client):
     conn.close()
     c.post("/api/applications", json={"external_id": "edit-1", "status": "applied"})
     assert _row(db_path)["applied_at"] is not None
+
+
+# Workday ids are built from the posting path, so they contain slashes. The
+# dashboard sends them percent-encoded; the server decodes the path before
+# routing, so the id routes must accept a slash.
+
+WORKDAY_ID = "workday-acme-/job/Austin-TX/Senior-Engineer_R-1042"
+
+
+def _seed_workday(client):
+    return client.post("/api/applications", json={
+        "external_id": WORKDAY_ID, "title": "Senior Engineer", "company": "Acme",
+        "status": "saved",
+    })
+
+
+def test_patch_application_with_slashes_in_the_id(client):
+    from urllib.parse import quote
+
+    assert _seed_workday(client).status_code == 200
+    resp = client.patch(f"/api/applications/{quote(WORKDAY_ID, safe='')}", json={"status": "applied"})
+    assert resp.status_code == 200
+    assert resp.get_json()["external_id"] == WORKDAY_ID
+    assert resp.get_json()["status"] == "applied"
+
+
+def test_delete_application_with_slashes_in_the_id(client):
+    from urllib.parse import quote
+
+    assert _seed_workday(client).status_code == 200
+    resp = client.delete(f"/api/applications/{quote(WORKDAY_ID, safe='')}")
+    assert resp.status_code == 200
+    assert resp.get_json()["removed"] == WORKDAY_ID
+    apps = client.get("/api/applications").get_json()["applications"]
+    assert not any(a["external_id"] == WORKDAY_ID for a in apps)
+
+
+def test_id_with_a_literal_percent_round_trips(client):
+    """Some stored ids already contain "%20"; encoding turns it into "%2520"."""
+    from urllib.parse import quote
+
+    ext_id = "ab-Superhuman%20Platform%20Inc-18537659"
+    client.post("/api/applications", json={"external_id": ext_id, "title": "T", "company": "C"})
+    resp = client.patch(f"/api/applications/{quote(ext_id, safe='')}", json={"notes": "n"})
+    assert resp.status_code == 200
+    assert resp.get_json()["external_id"] == ext_id
+
+
+def test_export_and_company_routes_still_win_over_the_id_route(client):
+    _seed(client)
+    assert client.get("/api/applications/export").status_code == 200
+    resp = client.get("/api/applications/company/Anthropic")
+    assert resp.status_code == 200

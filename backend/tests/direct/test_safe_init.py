@@ -36,6 +36,7 @@ ANSWERS = {
     "skills.in_progress": "SECRETPROGRESS-888",
     "skills.never_claim": "SECRETNEVER-999",
     "skills.hard_gaps": "SECRETGAP-666",
+    "profile_text_path": "",
     "registry_path": "",
     "notion_snapshot_path": "",
 }
@@ -110,6 +111,56 @@ def test_the_file_is_created_0600_from_the_start_not_chmodded_afterwards(tmp_pat
     monkeypatch.setattr(os, "open", spy)
     run_init(tmp_path, FakeReader())
     assert seen and all(m == 0o600 for m in seen)
+
+
+# ---------------------------------------------------------------- the resume text path
+
+
+RESUME_QUESTION = "Path to your resume text file (plain text, blank to skip): "
+
+
+def test_the_resume_path_question_comes_before_the_registry_question_and_is_not_hidden():
+    prompts = [f.prompt for f in init_profile.FIELDS]
+    assert RESUME_QUESTION in prompts and prompts.index(RESUME_QUESTION) + 1 == prompts.index(
+        next(f.prompt for f in init_profile.FIELDS if f.key == "registry_path"))
+    field = next(f for f in init_profile.FIELDS if f.key == "profile_text_path")
+    assert field.prompt == RESUME_QUESTION and field.sensitive is False and field.required is False
+
+
+def test_a_non_blank_answer_sets_profile_text_path(tmp_path):
+    resume = tmp_path / "resume-notes.txt"
+    target, code = run_init(tmp_path, FakeReader({**ANSWERS, "profile_text_path": f"  {resume}  "}))
+    assert code == 0
+    assert config.load_candidate(target).profile_text_path == str(resume)
+    assert json.loads(target.read_text())["profile_text_path"] == str(resume)
+
+
+def test_a_blank_answer_leaves_profile_text_path_unset(tmp_path):
+    target, code = run_init(tmp_path, FakeReader({**ANSWERS, "profile_text_path": "   "}))
+    assert code == 0 and config.load_candidate(target).profile_text_path is None
+
+
+def test_the_resume_path_is_read_with_input_and_never_echoed_back(tmp_path, monkeypatch, capsys, caplog):
+    out = tmp_path / "candidate.local.json"
+    plain = []
+
+    def fake_input(prompt=""):
+        plain.append(prompt)
+        return "/tmp/SECRETRESUMEPATH-4321.txt" if prompt == RESUME_QUESTION else ANSWERS[BY_PROMPT[prompt].key]
+
+    def fake_getpass(prompt="", stream=None):
+        assert prompt != RESUME_QUESTION, "the resume path is an ordinary (not hidden) question"
+        return ANSWERS[BY_PROMPT[prompt].key]
+
+    monkeypatch.setattr(builtins, "input", fake_input)
+    monkeypatch.setattr(getpass, "getpass", fake_getpass)
+    monkeypatch.setattr(config, "LOCAL_CANDIDATE_PATH", out)
+    caplog.set_level("DEBUG")
+    assert cli.main(["-v", "init"]) == 0
+    text = capsys.readouterr()
+    assert RESUME_QUESTION in plain
+    assert "SECRETRESUMEPATH" not in text.out + text.err + caplog.text
+    assert json.loads(out.read_text())["profile_text_path"] == "/tmp/SECRETRESUMEPATH-4321.txt"
 
 
 # ---------------------------------------------------------------- nothing is echoed back

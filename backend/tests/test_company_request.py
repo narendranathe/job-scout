@@ -7,9 +7,14 @@ import pytest
 import flask
 import jwt as pyjwt
 
-os.environ.setdefault("SUPABASE_JWT_SECRET", "test-secret-32-chars-minimum-len!")
-
 from routes.company_request_routes import company_request_bp
+
+
+@pytest.fixture(autouse=True)
+def _jwt_secret(monkeypatch):
+    # Set per test, not at import: a process-wide value would turn off the
+    # open development mode for every other test module.
+    monkeypatch.setenv("SUPABASE_JWT_SECRET", "test-secret-32-chars-minimum-len!")
 
 
 def _token(sub="u1", secret="test-secret-32-chars-minimum-len!"):

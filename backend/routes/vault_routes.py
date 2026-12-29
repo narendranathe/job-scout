@@ -17,10 +17,12 @@ Endpoints:
     DELETE /api/vault/version/<key>  — Delete a resume version
 
 Security (issues #34, #35, #36 + Round 2 hardening):
-    - All endpoints require ``Authorization: Bearer <API_SECRET>`` when
-      ``API_SECRET`` is set. When ``API_SECRET`` is unset the blueprint
-      logs a startup warning and lets requests through so local dev keeps
-      working unchanged.
+    - Every endpoint except ``/api/vault/parse-filename`` goes through the
+      shared owner gate (``routes._auth.require_owner``): the API_SECRET
+      Bearer token, a session cookie with CSRF, or a Supabase JWT whose email
+      is in OWNER_EMAIL. When neither API_SECRET nor SUPABASE_JWT_SECRET is
+      set the blueprint logs a startup warning and lets requests through so
+      local dev keeps working unchanged.
     - Bearer scheme is case-insensitive (RFC 7235) and the token is
       compared with ``secrets.compare_digest`` to defeat timing attacks.
     - ``API_SECRET`` is ``.strip()``ed at import so trailing whitespace in
@@ -45,13 +47,12 @@ Security (issues #34, #35, #36 + Round 2 hardening):
 import base64
 import logging
 import os
-import re
-import secrets
 import threading
 
 from flask import Blueprint, jsonify, redirect, request, send_file
 
 from core.config import CORS_ALLOW_HEADERS, CORS_ALLOW_METHODS
+from routes._auth import gate_blueprint
 
 log = logging.getLogger(__name__)
 
@@ -61,11 +62,6 @@ DB_PATH = os.environ.get("DB_PATH", os.path.join(os.path.dirname(__file__), ".."
 # .strip() so trailing whitespace from .env files / shell exports doesn't
 # silently invalidate every auth attempt with a mysterious 401.
 API_SECRET = os.environ.get("API_SECRET", "").strip()
-
-# RFC 7235 says the auth scheme is case-insensitive ("Bearer" / "bearer"
-# / "BEARER" are all valid). Pre-compiled so the per-request hot path is
-# a single regex match against the header.
-_BEARER_RE = re.compile(r"^Bearer\s+(\S+)\s*$", re.IGNORECASE)
 
 # 10 MB cap matches save_pdf_to_vault's own limit; we enforce it here too so
 # we never base64-decode + buffer a megabyte payload that we'd just reject.
@@ -90,7 +86,7 @@ ALLOWED_ORIGINS = [
 
 # --- /api/vault/parse-filename hardening (Attempt B) ----------------------
 # The parse-filename endpoint is auth-exempt (the onboarding wizard hits it
-# pre-login — see ``_vault_require_auth``) AND it runs a pure-CPU parser.
+# pre-login — see ``gate_blueprint`` below) AND it runs a pure-CPU parser.
 # On a free Render dyno with a single gunicorn worker the real DoS vector
 # is *concurrent* CPU work: once N requests are in-flight at once they
 # starve the background scraper thread and stall every other request.
@@ -110,7 +106,7 @@ ALLOWED_ORIGINS = [
 #     ceiling here is "how many CPU-seconds per second" not "RPS".
 #   * vs moving behind the auth gate → would break the wizard's pre-
 #     login dropzone preview (the explicit reason the endpoint is exempt;
-#     see ``_vault_require_auth`` docstring).
+#     see the ``gate_blueprint`` comment).
 #   * vs Flask MAX_CONTENT_LENGTH → that's a body-size cap, not a
 #     concurrency cap; the body cap is enforced inside the route already
 #     via the 256-char filename check.
@@ -154,10 +150,10 @@ def _reset_parse_filename_semaphore(max_concurrent: int = None) -> None:
 
 
 # Emit startup advisories exactly once so operators notice misconfigured envs.
-if not API_SECRET:
+if not API_SECRET and not os.environ.get("SUPABASE_JWT_SECRET", "").strip():
     log.warning(
-        "vault_routes: API_SECRET is unset — vault endpoints are UNAUTHENTICATED "
-        "(dev mode). Set API_SECRET in production."
+        "vault_routes: API_SECRET and SUPABASE_JWT_SECRET are unset — vault "
+        "endpoints are UNAUTHENTICATED (dev mode). Set API_SECRET in production."
     )
 if not ALLOWED_ORIGINS:
     log.warning(
@@ -166,82 +162,17 @@ if not ALLOWED_ORIGINS:
     )
 
 
-def _check_auth() -> bool:
-    """Bearer-token gate (legacy probe).
-
-    Kept as a public attribute because several tests monkeypatch it.
-    Returns True when the request carries a valid Bearer token or when
-    API_SECRET is unset. Session-cookie auth is handled by the unified
-    ``routes._auth.require_auth`` called from ``_vault_require_auth``.
-
-    Hardening (Round 2):
-    - Token extracted via case-insensitive regex (RFC 7235 says the scheme
-      is case-insensitive). ``Authorization: bearer foo`` is now valid.
-    - Comparison uses ``secrets.compare_digest`` to defeat timing
-      side-channel leaks.
-    """
-    if not API_SECRET:
-        return True
-    m = _BEARER_RE.match(request.headers.get("Authorization", ""))
-    if not m:
-        return False
-    token = m.group(1)
-    return secrets.compare_digest(token.encode("utf-8"), API_SECRET.encode("utf-8"))
-
-
-@vault_bp.before_request
-def _vault_require_auth():
-    """Gate every vault endpoint behind the unified auth check.
-
-    Accepts EITHER the Bearer token (existing bulk_upload_to_render.py
-    workflow) OR a session cookie + CSRF header (onboarding wizard
-    + dashboard browser sessions). The exact rules live in
-    ``routes._auth.require_auth``.
-
-    OPTIONS requests are allowed through unconditionally — browsers send
-    them without the Authorization header during CORS preflight, so a 401
-    here would break the dashboard before the real request ever leaves
-    the browser.
-
-    /api/vault/parse-filename is also allowed through — it's a read-only
-    pure-function echo (no DB hits, no PII, microsecond cost) so the
-    wizard can preview the parser's output before the user has a session.
-    Adding it to the auth gate would force a chicken-and-egg flow: log
-    in → upload a resume → log in stays valid; but the wizard hasn't
-    logged in yet at the point it shows the dropzone preview.
-    """
-    if request.method == "OPTIONS":
-        return None
-    if request.path == "/api/vault/parse-filename":
-        return None
-    # Primary check: the legacy routes._auth gate handles dev-mode
-    # passthrough (API_SECRET unset), API_SECRET Bearer + Origin safety,
-    # and session-cookie + CSRF.  Most requests take this path.
-    # Local import avoids circular dependency between routes._auth and
-    # routes.vault_routes at module load time.
-    from routes._auth import require_auth as _legacy_require_auth
-    deny = _legacy_require_auth(request)
-    if deny is None:
-        return None
-    # Legacy gate rejected the request. If it was because neither a valid
-    # API_SECRET Bearer nor a session cookie was present (status 401 with
-    # "unauthorized"), check whether the caller supplied a Supabase JWT.
-    # This allows Supabase-authenticated users to call vault endpoints
-    # without also setting an API_SECRET. Supabase JWTs are not handled
-    # by the legacy gate, so check_auth() is the correct secondary path.
-    _body, _status = deny
-    if _status == 401 and _body.get("error") == "unauthorized":
-        from middleware.supabase_auth import check_auth
-        result = check_auth()
-        if result is None:
-            return None
-    # All auth paths rejected.
-    log.warning(
-        "vault auth rejected from %s for %s",
-        request.remote_addr,
-        request.path,
-    )
-    return jsonify(_body), _status
+# Every vault endpoint goes through the shared owner gate (routes._auth.
+# require_owner): the API_SECRET Bearer token (bulk_upload_to_render.py), a
+# session cookie plus CSRF header (browser sessions), or a Supabase JWT of the
+# owner. OPTIONS preflights pass without credentials.
+#
+# /api/vault/parse-filename is the one public path - it's a read-only
+# pure-function echo (no DB hits, no PII, microsecond cost) so the wizard can
+# preview the parser's output before the user has a session. Putting it behind
+# the gate would force a chicken-and-egg flow: the wizard has not logged in at
+# the point it shows the dropzone preview.
+gate_blueprint(vault_bp, public_paths=("/api/vault/parse-filename",))
 
 _TOP_N_CAP = 50
 
@@ -702,7 +633,7 @@ def vault_parse_filename():
     without having to re-implement the parser in JavaScript. Pure
     function, no DB write, no PII, ~microseconds.
 
-    Auth: explicitly allowed through in ``_vault_require_auth`` so the
+    Auth: explicitly allowed through in ``gate_blueprint`` (public_paths) so the
     wizard can preview parser output BEFORE the user has logged in.
 
     Hardening (Attempt B):

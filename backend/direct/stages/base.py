@@ -28,7 +28,7 @@ from abc import ABC, abstractmethod
 from collections import Counter
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Any, Optional, Type
+from typing import Any, Callable, Optional, Type
 
 from direct._discovery import import_package_modules, instantiate_all
 from direct.models import PipelineRole
@@ -54,6 +54,13 @@ class StageContext:
     targets: list = field(default_factory=list)
     mode: str = "full"
     degraded: list = field(default_factory=list)
+    #: optional ``progress(stage, done, total)`` callback of the sweep (None for library callers)
+    progress: Optional[Callable[..., None]] = None
+
+    def tick(self, stage: str, done: int, total: int) -> None:
+        """Report ``done`` of ``total`` units of ``stage`` (counts only); a no-op without a callback."""
+        if self.progress is not None:
+            self.progress(stage, done, total)
 
     def cut(self, stage: str, rule: str, n: int = 1) -> None:
         """Count ``n`` roles affected by ``<stage>.<rule>``."""

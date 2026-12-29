@@ -176,7 +176,7 @@ class SemanticStage(Stage):
             chunks = [] if reused is not None else T.chunk_role(pr.title, pr.location, pr.description)
             need.extend(c.text for c in chunks)
             plans.append((pr, chunks, reused))
-        self._embed_texts(embedder, need, memo)
+        self._embed_texts(embedder, need, memo, lambda done, total: ctx.tick("semantic", done, total))
 
         results = []
         for pr, chunks, reused in plans:
@@ -213,14 +213,18 @@ class SemanticStage(Stage):
         return sum(scores) / len(scores) if scores else 0.0
 
     @staticmethod
-    def _embed_texts(embedder: Embedder, texts: Sequence[str], memo: dict) -> None:
+    def _embed_texts(embedder: Embedder, texts: Sequence[str], memo: dict, progress=None) -> None:
         todo = list(dict.fromkeys(t for t in texts if t and t not in memo))
+        if progress and todo:
+            progress(0, len(todo))
         for i in range(0, len(todo), EMBED_BATCH):
             batch = todo[i:i + EMBED_BATCH]
             vecs = embedder.embed(batch)
             if len(vecs) != len(batch):
                 raise EmbedderUnavailable("embedder returned the wrong number of vectors")
             memo.update(zip(batch, vecs))
+            if progress:
+                progress(min(i + EMBED_BATCH, len(todo)), len(todo))
 
     @staticmethod
     def _stored_vector(ctx: StageContext, pr: PipelineRole, model_id: str, fresh_hash: str, dim: int):

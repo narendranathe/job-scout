@@ -6,6 +6,59 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added - Direct Sourcing: choose the PASS cut-off by count, and safer saved state (2026-12-23)
+
+PRs #181, #190 and #191. Details and the rollback order: `docs/direct-sourcing.md`.
+
+- `python -m direct calibrate --target-pass-count N` picks `thresholds.pass` (and `lane_floor`) so about N roles pass, from stored scores alone: no labels file is read or created. It is a report unless `--write` is given, which makes a timestamped backup. `--write` now refuses when the report has warnings, in both modes, unless `--force` is given.
+- The sweep prints count-only progress lines on stderr (collect, semantic, rerank). Stdout and `--json` are unchanged.
+- `init` asks for the resume text path. `doctor` warns when a real local profile has no readable resume text, says whether sqlite-vec can actually load in this Python, and no longer prints the rerank model name (CI logs are public).
+- `requests` is listed in `backend/requirements-direct.txt`, because live sweeps import it.
+- Saved state: a passphrase of 16 or more characters means state is always saved encrypted, for the placeholder profile too. A shorter passphrase is never used, to encrypt or to decrypt. The publication guard fails a plain `direct.db` next to a usable passphrase. A real-profile run no longer uploads the `direct-state` artifact unless `DIRECT_STATE_ARTIFACT` is `true`.
+- The temporary file written during `calibrate --write` is created owner-only instead of being tightened afterwards.
+- `load_candidate` honours `DIRECT_LOCAL_CANDIDATE_PATH` (a missing file means no local profile), and the direct tests use it, so they no longer pick up a developer's real `candidate.local.json`. One test no longer pins the first probe date.
+
+### Added - "New since last visit" chip, and remembered preferences
+
+A daily user opens the same top job cards every morning. Now the jobs list can show only what is new, and the page remembers a few choices.
+
+- The Jobs filter bar has a "New since last visit (N)" chip. A visit is a stretch of activity with no gap of more than 30 minutes. The page keeps two browser storage keys: `jobscout_visit_last` (the last activity) and `jobscout_visit_prev` (when the previous visit ended). A job is new when its `first_seen_at` is later than the end of the previous visit. A reload or a tab switch inside the same visit keeps the same baseline.
+- The chip is hidden on the very first visit (there is no baseline, so nothing counts as new) and whenever N is 0. N counts the jobs the list can show, so it does not move when other filters change. Turning the chip on keeps the sort the user picked, goes back to the first page, counts in the "Filters" total, and is cleared by Clear. It is not saved between visits.
+- Activity is recorded every 60 seconds while the page is visible, when it is hidden, and when it closes. A tab left open in the background does not stretch the visit.
+- The theme is remembered (`jobscout_theme`, saved only when the user clicks the toggle). With nothing saved, the system light or dark setting is used. The sort order is remembered (`jobscout_sort`). The open tab goes in the address as a hash, like `#tracker`; it is read on load and an unknown hash is ignored. Filter chips, search text and multi-selects are not remembered on purpose, because a stale filter that hides jobs is worse than starting clean.
+- The helpers are plain functions in `frontend/src/lib/visits.js`, `prefs.js` and `safeStorage.js`, each with tests. Blocked or full browser storage never breaks the page.
+
+### Added - The tracker restores itself and can be backed up
+
+The free Render database is wiped on every restart or deploy, and the browser holds the only full copy of the tracker. Before, nothing sent local jobs back to a reset server, a server row could overwrite a newer local row on load, and there was no way to back up or restore.
+
+- New `POST /api/applications/import` (owner only, like the rest of the tracker routes). It takes a list, or `{"applications": [...]}`, in the same shape as `GET /api/applications/export`. A job the server lacks is inserted with its own saved, applied and updated times. A job the server has changes only when the incoming `updated_at` is strictly newer, and a removed job is brought back only by a newer row. Rows with status `removed` or an unknown status are skipped, bad rows are listed in `errors` (at most 20) and the good rows still import. Text is cut to sensible lengths. The whole import is one transaction, limited to 2000 rows and 4 MiB per request. The answer is `{inserted, updated, skipped, errors}`.
+- On load the Tracker keeps the newer `updated_at` for each job (before, the server row always won). After a successful list call it sends back the local jobs the server lacks or holds older, once per page load, and shows "Restored N saved jobs to the server." Nothing is sent after an error, a 401 or a 403, or when the API is off. If the send fails the usual failure message shows and the local jobs stay as they are.
+- The Tracker tab has Export backup (`applications-YYYY-MM-DD.json`), Export CSV (`applications-YYYY-MM-DD.csv`, with cells that start with `=`, `+`, `-` or `@` made safe for spreadsheets) and Import backup (a `.json` file; the newer copy of each job wins, the rows also go to the server, and a message says "Imported N, skipped M"). Exports hold the browser rows plus what the server has at that moment. A file that is not a backup is refused and nothing changes. The old Export JSON button is replaced by Export backup.
+- Changing a job's status no longer drops its resume version from the browser copy.
+- The helpers are plain functions in `frontend/src/lib/appsSync.js` (`mergeApplications`, `rowsToResend`, `toCsv`, `parseBackup`) with their own tests. Short messages can now have a green edge for good news.
+- README says where saved jobs live and that the resume vault PDFs must be uploaded again after the API resets.
+
+### Security - Personal data routes need the owner
+
+Before this change the application tracker, the resume versions and `POST /api/resume` had no auth at all, and anyone who could sign up for the Supabase project passed the vault and profile checks. Now one function, `require_owner` in `backend/routes/_auth.py`, guards every route that touches the owner's data.
+
+- It accepts, in order: OPTIONS (preflight); open development mode (no `API_SECRET` and no `SUPABASE_JWT_SECRET`); `Authorization: Bearer <API_SECRET>` (constant-time compare, the `ALLOWED_ORIGINS` rule for browser callers is unchanged); a signed session cookie with the CSRF header; a Supabase JWT whose email is in `OWNER_EMAIL` (comma separated, not case sensitive). Missing or bad credentials answer 401, a valid JWT for someone else answers 403.
+- With `OWNER_EMAIL` unset every valid JWT still passes, as before, and `GET /api/admin/doctor` reports a new `owner_email` warning. Set `OWNER_EMAIL` on Render.
+- Now behind the gate: every route in `application_routes.py` and `resume_version_routes.py` (blueprint-wide, so a route added later is covered), `POST /api/resume`, `POST /api/verify-pin`, `POST /api/set-pin`, `POST /api/companies/request`, and the vault, admin, scrape and profile routes, which now use the same function instead of their own checks. Public on purpose: `/ping`, `/`, `/api/health`, `/api/stats`, `/api/data`, the roster and taxonomy lists, `/api/direct/*`, `/api/login`, `/api/logout` and `/api/vault/parse-filename`.
+- The admin routes used to accept only the `API_SECRET` token, so a signed-in owner (whose dashboard sends the Supabase token) was refused. They now accept the owner's token.
+- A Supabase token must carry `exp` and `sub`; one that never expires is refused.
+- `backend/tests/test_route_inventory.py` walks the URL map and fails when a route outside its short, commented public list answers an anonymous request. `backend/tests/test_owner_gate.py` covers the credentials above.
+- `SUPABASE_JWT_SECRET` and `OWNER_EMAIL` are cleared for every test in `conftest.py`; two test modules used to set the JWT secret for the whole run.
+
+### Changed - Dashboard sends credentials to the owner routes
+
+- Every call to the tracker, resume versions, scrape, admin and profile routes now sends `authHeaders()` (the Supabase token when signed in, else the saved API token, plus the CSRF token of a PIN session). Tracker and resume-version calls live in `frontend/src/lib/ownerApi.js`.
+- Ids and keys in URL paths go through `encodeURIComponent`. `PATCH` and `DELETE /api/applications/<id>` accept ids with slashes (Workday ids contain them); before, the server answered 404 for them.
+- A failed save, delete, status change or resume-version action shows a short message that stays until closed or 8 seconds pass. A 401 or 403 says sign-in with the owner account is needed. The Pipeline board puts a card back when its status could not be saved.
+- Marking a job applied now adds the full row to the Pipeline board; it used to add the short server reply.
+- The "I have many resumes" card sends the same headers as the other vault calls.
+
 ### Changed - Dashboard works without configuration
 
 - The dashboard no longer needs any `VITE_*` variable. Sign-in is optional and turns on only when both `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` are set; the API base defaults to the page's own origin (`VITE_API_URL`, or the saved setting, points elsewhere). `RENDER_API` and the built-in Render URL are gone; `apiBase()`, `apiUrl()` and `apiAvailable()` in `frontend/src/lib/api.js` replace them. `VITE_STATIC_MODE=1` turns the API off.
@@ -25,6 +78,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - CORS preflight answers allow `PATCH` and the `X-CSRF-Token` header on app, vault and admin routes (shared constants in `core/config.py`).
 - The data export reports the real application status for each job (offer, interview, applied, saved, rejected, strongest first) instead of only applied and saved. The Jobs tab dims and sorts applied, interview and offer alike and shows a pill with the status.
 - The dashboard keeps the static snapshot unless the live feed is newer and not smaller. The header badge shows Live or Static with the data age, a tooltip that says why, and a warning style when the data is older than three hours.
+- The Pages dashboard can reach the API again, and data commits no longer wipe the free Render database. The Pages build now passes the repository variable `VITE_API_URL` to the dashboard (set it to the Render URL; empty means the page's own origin). Render redeployed on every push to main, including the bot's data commits, and each redeploy reset the SQLite database. `render.yaml` now has a build filter (`backend/**`, `Dockerfile`, `render.yaml`), the data commit message carries `[skip render]`, and `API_SECRET`, `OWNER_EMAIL` and `ALLOWED_ORIGINS` are declared without values so they are set in the Render dashboard. `backend/tests/test_render_config.py` pins this.
 
 ### Added — Direct Sourcing (2026-12-17)
 

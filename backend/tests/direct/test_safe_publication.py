@@ -253,6 +253,28 @@ def test_scan_flags_explicit_private_terms_and_stray_staging_files(tmp_path, mon
     assert ("direct.db", "plain_state_in_staging") not in plain_ok
 
 
+def test_a_plain_state_next_to_a_passphrase_is_flagged_for_any_profile(tmp_path, monkeypatch):
+    public_dir, staging = set_public_layout(monkeypatch, tmp_path)
+    (staging / "direct.db").write_bytes(b"SQLite format 3\x00")
+    layout_env = {"DIRECT_STAGING_DIR": str(staging), "DIRECT_PUBLIC_DIRS": str(public_dir)}
+    strong = {**layout_env, "DIRECT_STATE_PASSPHRASE": "SECRETVALUE123-a-long-test-passphrase"}
+
+    def found(real_profile, env):
+        return {(f.path, f.code) for f in guard.scan_public_paths(env={**layout_env, **env}, real_profile=real_profile)}
+
+    assert ("direct.db", "plain_state_with_passphrase") in found(False, strong)          # placeholder profile
+    both = found(True, strong)                                                           # real profile: both findings stay
+    assert ("direct.db", "plain_state_with_passphrase") in both and ("direct.db", "plain_state_in_staging") in both
+    assert not [c for _, c in found(False, {}) if c == "plain_state_with_passphrase"]    # no passphrase: no finding
+    assert not [c for _, c in found(False, {"DIRECT_STATE_PASSPHRASE": "   "}) if c == "plain_state_with_passphrase"]
+    # a passphrase too short to be used is not a passphrase: the placeholder state is plain by design
+    assert not [c for _, c in found(False, {"DIRECT_STATE_PASSPHRASE": "short"}) if c == "plain_state_with_passphrase"]
+    (staging / "direct.db").unlink()
+    (staging / "direct.db.enc").write_bytes(b"Salted__" + b"x" * 40)
+    assert found(False, strong) == found(True, strong) == set()                          # ciphertext next to a passphrase is fine
+    assert "SECRETVALUE123" not in repr(guard.scan_public_paths(env=strong, real_profile=True))
+
+
 def test_scan_messages_never_contain_file_content(seeded, tmp_path, monkeypatch):
     public_dir, _ = set_public_layout(monkeypatch, tmp_path)
     (public_dir / "direct-coverage.json").write_text(json.dumps({"flags": "SECRETEVIDENCE-SNIPPET"}))

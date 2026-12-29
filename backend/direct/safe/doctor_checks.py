@@ -4,7 +4,8 @@
 can be used safely, and will the digest be meaningful?".  It runs **offline** (no
 network probe of Ollama, nothing is downloaded), reads the database read-only (a
 missing file is reported, never created) and never prints a candidate value:
-messages carry codes, counts, ages and file kinds, not paths or profile content.
+messages carry codes, counts, ages and file kinds, not paths or profile content, and not
+even the name of the rerank model (CI logs are public).
 
 Every check yields a :class:`Check` with a level:
 
@@ -79,6 +80,18 @@ def _dist_version(name: str) -> Optional[str]:
         return None
 
 
+def _vec_loadable() -> bool:
+    """True when sqlite-vec can really be loaded here: installed AND this Python's sqlite3 allows
+    loading extensions.  Asks the real store loader (an in-memory database, nothing is written)."""
+    from direct.scoring import vecstore
+
+    try:
+        vecstore.SqliteVecStore(1).close()
+    except Exception:  # noqa: BLE001 - not installed, no extension support, platform trouble: all mean "no"
+        return False
+    return True
+
+
 def _git_tracked(path: Path) -> bool:
     """True when git tracks ``path`` (False when git is missing or ``path`` is not in a repository)."""
     try:
@@ -104,6 +117,7 @@ class Context:
     dist_version: Callable[[str], Optional[str]] = _dist_version
     openssl_available: Optional[bool] = None
     git_tracked: Callable[[Path], bool] = _git_tracked
+    vec_loadable: Callable[[], bool] = _vec_loadable
     requirements_path: Path = REQUIREMENTS_DIRECT
 
     def environment(self) -> Mapping[str, str]:
@@ -175,6 +189,25 @@ def _load_profile(ctx: Context) -> _Profile:
 # --------------------------------------------------------------------------- #
 
 
+def _profile_text_check(ctx: Context, cand: object, *, hosted: bool) -> list[Check]:
+    """Without readable profile text the semantic stage cannot embed: scores fall back to the title alone.
+
+    A local run can fix that (WARN).  A hosted run (the CI secret, or ``--ci``) is lane-only by design, so
+    there it is only worth knowing (INFO).  Never prints the path or any of the text."""
+    from direct.stages.semantic import read_profile_text
+
+    if read_profile_text(getattr(cand, "profile_text_path", None)) is not None:
+        return []
+    if hosted or ctx.ci:
+        return [Check("profile", LEVEL_INFO, "profile_text_missing",
+                      "no readable profile text here (unset, missing or empty): scores fall back to the title alone; "
+                      "hosted runs are lane-only by design")]
+    return [Check("profile", LEVEL_WARN, "profile_text_missing",
+                  "profile_text_path is unset, or its file is missing or empty: scores fall back to the title alone "
+                  "(lane-only matching, no semantic score)",
+                  "set profile_text_path to a plain-text file with your resume text (`python -m direct init` asks for it)")]
+
+
 def check_profile(ctx: Context, prof: _Profile) -> list[Check]:
     out: list[Check] = []
     if prof.error:
@@ -190,6 +223,7 @@ def check_profile(ctx: Context, prof: _Profile) -> list[Check]:
     source = str(getattr(cand, "source", ""))
     kind = _source_kind(source)
     out.append(Check("profile", LEVEL_OK, "profile_real", f"a real profile is loaded (from {kind})"))
+    out.extend(_profile_text_check(ctx, cand, hosted=kind == "the CI secret"))
     path = Path(source) if kind != "the CI secret" and source and Path(source).is_file() else None
     if path is not None:
         mode = stat.S_IMODE(path.stat().st_mode)
@@ -226,18 +260,22 @@ def check_protection(ctx: Context, prof: _Profile) -> list[Check]:
                          "use a random passphrase of 16 or more characters (for example `openssl rand -base64 24`)"))
     openssl = ctx.openssl_available if ctx.openssl_available is not None else statecrypt.openssl_path() is not None
     decision = state.decide_protection(prof.real, env, openssl_available=openssl)
-    if not prof.real:
-        out.append(Check("protection", LEVEL_OK, "state_plain_ok", "placeholder profile: the saved state holds nothing about the candidate"))
-    elif decision.mode == "encrypted":
-        out.append(Check("protection", LEVEL_OK, "state_encrypted", "a real profile with a passphrase: the state is saved encrypted"))
+    if decision.mode == "encrypted":
+        out.append(Check("protection", LEVEL_OK, "state_encrypted",
+                         "a real profile with a passphrase: the state is saved encrypted" if prof.real
+                         else "a passphrase is set: the state is saved encrypted, whichever profile a run loads"))
     elif statecrypt.passphrase_set(env) and not openssl:
         out.append(Check("protection", LEVEL_FAIL, "openssl_missing",
                          "a passphrase is set but openssl is not installed: the state cannot be encrypted",
                          "install openssl (it is present on GitHub-hosted runners)"))
+    elif not prof.real:
+        out.append(Check("protection", LEVEL_OK, "state_plain_ok", "placeholder profile: the saved state holds nothing about the candidate"))
     else:
         level = LEVEL_WARN if ctx.ci else LEVEL_INFO
+        cause = ("a real profile with a too short DIRECT_STATE_PASSPHRASE (never used)" if decision.code == state.CODE_PASSPHRASE_TOO_SHORT
+                 else "a real profile without DIRECT_STATE_PASSPHRASE")
         out.append(Check("protection", level, "state_unprotected",
-                         "a real profile without DIRECT_STATE_PASSPHRASE: a hosted run will not persist state (alarmed)",
+                         f"{cause}: a hosted run will not persist state (alarmed)",
                          "set the repository secret DIRECT_STATE_PASSPHRASE (16+ characters), or keep real-profile runs local"))
     return out
 
@@ -261,9 +299,14 @@ def check_models(ctx: Context, prof: _Profile) -> list[Check]:
     else:
         out.append(Check("models", LEVEL_WARN, "vecstore_missing", "sqlite-vec is not installed: vector search falls back (visibly)",
                          "pip install -r backend/requirements-direct.txt"))
+    out.append(Check("models", LEVEL_INFO, "vector_search_backend",
+                     "vector search: sqlite-vec can load" if ctx.vec_loadable() else
+                     "vector search: sqlite-vec cannot load extensions in this Python; "
+                     "a pure-Python fallback is used (slower, identical scores)"))
+    # the model name is a profile value and CI logs are public: say that one is configured, never which
     rerank = getattr(models, "rerank_model", "")
     out.append(Check("models", LEVEL_INFO, "rerank_unprobed",
-                     f"rerank model '{rerank}' needs a local Ollama; doctor is offline and does not probe it (rerank degrades visibly when it is down)"
+                     "a rerank model is configured; it needs a local Ollama, doctor is offline and does not probe it (rerank degrades visibly when it is down)"
                      if rerank else "no rerank model configured"))
     return out
 
@@ -425,10 +468,16 @@ def _term_hits(ctx: Context, terms: Sequence[str]) -> list[str]:
     return hits
 
 
+_PLAIN_STATE_CODES = ("plain_state_in_staging", "plain_state_with_passphrase")
+_PLAIN_STATE_FIX = ("delete the plain direct.db from the staging directory and never upload it; with a passphrase set the state "
+                    "is staged encrypted by `python -m direct.safe.state_cli save`")
+
+
 def check_public_leaks(ctx: Context, prof: _Profile) -> list[Check]:
     env, root = ctx.environment(), ctx.repo_root
     findings = guard.scan_public_paths(env=env, repo_root=root, real_profile=prof.real)
     out = [Check("public_leaks", LEVEL_FAIL, f"leak_{f.code}", f"{f.code.replace('_', ' ')}: {f.path}",
+                 _PLAIN_STATE_FIX if f.code in _PLAIN_STATE_CODES else
                  "delete the file and re-run the export in public mode (DIRECT_EXPORT_MODE=public); never upload it")
            for f in findings]
     skills = getattr(getattr(prof.candidate, "skills", None), "__dict__", {})

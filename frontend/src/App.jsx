@@ -1,12 +1,27 @@
 import { useState, useMemo, useEffect, useCallback, useRef, memo } from "react";
 // API helpers live in lib/api.js: apiUrl() builds every request URL and
 // apiAvailable() is false only in static mode.
-import { STATIC_URL, apiAvailable, apiUrl, apiTarget, authHeaders } from "./lib/api.js";
+import { STATIC_URL, apiAvailable, apiUrl, apiTarget, authHeaders, failureText } from "./lib/api.js";
+// Calls to the owner-only routes (tracker, resume versions): auth headers,
+// encoded ids, and a result that says why a call failed.
+import {
+  listApplications, saveApplication, removeApplication, importApplications,
+  listResumeVersions, saveResumeVersion, uploadResumeVersion,
+  compareResumeVersions, removeResumeVersion, failureNotice,
+} from "./lib/ownerApi.js";
+import {
+  mergeApplications, rowsToResend, chunkRows, parseBackup, restoredNotice, importedNotice,
+} from "./lib/appsSync.js";
+import { NoticeBanner } from "./components/NoticeBanner.jsx";
 import { createFeedState, feedBadge } from "./lib/feed.js";
 // Theme tokens (light + dark palettes) and font stacks live in lib/theme.js.
 import { TH, FONT_DISPLAY, FONT_BODY } from "./lib/theme.js";
 // Recency window measured from the data's own export time.
 import { isWithinWindow } from "./lib/recency.js";
+// "New since last visit": a visit is a stretch of activity with gaps under 30 minutes.
+import { startVisit, touchVisit, isNewSince, countNew } from "./lib/visits.js";
+// Preferences kept between visits: theme, sort order, and the tab in the URL hash.
+import { readTheme, saveTheme, readSort, saveSort, readTabFromLocation, writeTabHash, BASE_TABS, DEFAULT_TAB } from "./lib/prefs.js";
 // Display formatting helpers extracted to lib/format.js.
 import { fmtSal } from "./lib/format.js";
 // Small presentational components.
@@ -277,29 +292,62 @@ function useJobData() {
 const LS_KEY = "jobscout_apps";
 // ST_COLOR + ST_LABEL imported from ./lib/jobConstants.js (top).
 
-function useApplications() {
+/**
+ * Send rows to the import route, one batch at a time, and stop at the first
+ * failure. Returns { ok: true, written } where ``written`` is what the server
+ * inserted or updated, or { ok: false, result } with the failed call.
+ */
+async function sendRowsToServer(rows, timeoutMs) {
+  let written = 0;
+  for (const batch of chunkRows(rows)) {
+    const r = await importApplications(batch, {signal: AbortSignal.timeout(timeoutMs)});
+    if (!r.ok) return {ok: false, result: r};
+    const d = r.data;
+    written += typeof d?.inserted === "number" ? d.inserted + (d.updated || 0) : batch.length;
+  }
+  return {ok: true, written};
+}
+
+// ``notify(text, tone)`` shows a short message; tone is "error" (default) or "ok".
+function useApplications(notify, ready = true) {
   const [apps, setApps] = useState(() => {
     try { return JSON.parse(localStorage.getItem(LS_KEY) || "{}"); } catch { return {}; }
   });
+  // The latest rows for callbacks that run after an await.
+  const appsRef = useRef(apps);
+  appsRef.current = apps;
+  // The tracker is sent back to the server at most once per page load.
+  const resentRef = useRef(false);
 
   useEffect(() => {
     try { localStorage.setItem(LS_KEY, JSON.stringify(apps)); } catch {}
   }, [apps]);
 
-  // Sync from the API on mount if available
+  // Sync from the API once the caller can be known (signed in, or sign-in is
+  // off). Quiet on failure: the first screen explains a missing sign-in.
+  // The newer updated_at wins for each job. After a successful list, the local
+  // rows the server lacks (it may have been reset) or holds older go back
+  // through the import route. A failed list never triggers a send.
   useEffect(() => {
-    if (!apiAvailable()) return;
-    fetch(apiUrl("/api/applications"), {signal: AbortSignal.timeout(5000)})
-      .then(r => r.ok ? r.json() : null)
-      .then(d => {
-        if (!d?.applications) return;
-        setApps(prev => {
-          const m = {...prev};
-          d.applications.forEach(a => { m[a.external_id] = a; });
-          return m;
-        });
-      }).catch(() => {});
-  }, []);
+    if (!apiAvailable() || !ready) return;
+    listApplications({signal: AbortSignal.timeout(5000)})
+      .then(async r => {
+        const list = r.ok ? r.data?.applications : null;
+        if (!Array.isArray(list)) return;
+        const local = appsRef.current;
+        setApps(prev => mergeApplications(prev, list));
+        if (resentRef.current) return;
+        resentRef.current = true;
+        const missing = rowsToResend(local, list);
+        if (!missing.length) return;
+        const sent = await sendRowsToServer(missing, 5000);
+        if (!sent.ok) {
+          notify?.(failureNotice("restore your saved jobs to the server", sent.result));
+        } else if (sent.written > 0) {
+          notify?.(restoredNotice(sent.written), "ok");
+        }
+      });
+  }, [ready, notify]);
 
   const saveApp = useCallback((job, status = "saved") => {
     setApps(prev => {
@@ -311,38 +359,81 @@ function useApplications() {
         status, relevance_score: job.relevance_score || 0,
         salary_min: job.salary_min || 0, salary_max: job.salary_max || 0,
         location: job.location || "", notes: ex?.notes || "",
+        resume_version: ex?.resume_version || "",
         saved_at: ex?.saved_at || now,
         applied_at: status === "applied" ? (ex?.applied_at || now) : (ex?.applied_at || null),
         updated_at: now,
       };
       if (apiAvailable()) {
-        fetch(apiUrl("/api/applications"), {
-          method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(entry),
-        }).catch(() => {});
+        saveApplication(entry).then(r => {
+          if (!r.ok) notify?.(failureNotice("save the job", r));
+        });
       }
       return {...prev, [job.external_id]: entry};
     });
-  }, []);
+  }, [notify]);
 
   const removeApp = useCallback((extId) => {
     setApps(prev => { const n = {...prev}; delete n[extId]; return n; });
-    if (apiAvailable()) fetch(apiUrl(`/api/applications/${extId}`), {method:"DELETE"}).catch(()=>{});
-  }, []);
+    if (apiAvailable()) {
+      removeApplication(extId).then(r => {
+        if (!r.ok) notify?.(failureNotice("delete the job", r));
+      });
+    }
+  }, [notify]);
 
   const updateField = useCallback((extId, field, value) => {
     setApps(prev => {
       if (!prev[extId]) return prev;
       const u = {...prev[extId], [field]: value, updated_at: new Date().toISOString()};
       if (apiAvailable()) {
-        fetch(apiUrl("/api/applications"), {
-          method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(u),
-        }).catch(() => {});
+        saveApplication(u).then(r => {
+          if (!r.ok) notify?.(failureNotice("save your change", r));
+        });
       }
       return {...prev, [extId]: u};
     });
+  }, [notify]);
+
+  // Every saved job, local plus whatever the server holds right now. If the
+  // server cannot be reached the local rows alone are returned.
+  const getBackupRows = useCallback(async () => {
+    let merged = appsRef.current;
+    if (apiAvailable()) {
+      const r = await listApplications({signal: AbortSignal.timeout(5000)});
+      const list = r.ok ? r.data?.applications : null;
+      if (Array.isArray(list)) merged = mergeApplications(merged, list);
+    }
+    return Object.values(merged);
   }, []);
 
-  return {apps, saveApp, removeApp, updateField};
+  // Load a backup file's text. A bad file changes nothing. A good one is merged
+  // into the browser copy (newer wins) and, when the API is there, sent to the
+  // import route, which applies the same rule. The notice counts the rows now
+  // taken from the file and the rest as skipped.
+  const importBackup = useCallback(async (text) => {
+    const parsed = parseBackup(text);
+    if (parsed.error) {
+      notify?.(`Could not import the backup. ${parsed.error} Nothing was changed.`);
+      return;
+    }
+    const {rows, rejected} = parsed;
+    const merged = mergeApplications(appsRef.current, rows);
+    const taken = rows.filter(r => merged[r.external_id] === r).length;
+    setApps(prev => mergeApplications(prev, rows));
+    let message = importedNotice(taken, rejected + (rows.length - taken));
+    let tone = "ok";
+    if (apiAvailable() && rows.length > 0) {
+      const sent = await sendRowsToServer(rows, 15000);
+      if (!sent.ok) {
+        message += ` ${failureNotice("send them to the server", sent.result)} They are saved in this browser.`;
+        tone = "error";
+      }
+    }
+    notify?.(message, tone);
+  }, [notify]);
+
+  return {apps, saveApp, removeApp, updateField, getBackupRows, importBackup};
 }
 
 /* ═══ Helpers ═══ */
@@ -379,7 +470,13 @@ function getPriorityGroup(companyName, priorityCompanies, mode) {
 }
 
 export default function App() {
-  const [mode,setMode] = useState("light");
+  // Saved theme first, else the system setting. Only a click on the toggle saves it.
+  const [mode,setMode] = useState(readTheme);
+  const toggleMode = () => {
+    const next = mode === "light" ? "dark" : "light";
+    setMode(next);
+    saveTheme(next);
+  };
   const [user, setUser] = useState(null)
   const [authLoading, setAuthLoading] = useState(authEnabled)
 
@@ -400,7 +497,14 @@ export default function App() {
 
   const t = TH[mode];
   const {data,loading,error,source,feedNote,health,lastUpdated,refetch} = useJobData();
-  const [tab,setTab] = useState("jobs");
+  // The open tab lives in the URL hash (#tracker). An unknown hash is ignored.
+  const [tab,setTab] = useState(() => readTabFromLocation() || DEFAULT_TAB);
+  const shownTabRef = useRef(tab);
+  useEffect(() => {
+    if (shownTabRef.current === tab) return;
+    shownTabRef.current = tab;
+    writeTabHash(tab);
+  }, [tab]);
   const [xJ,setXJ] = useState(null);
   const [priorityCompanies, setPriorityCompanies] = useState([])
   const [priorityMode, setPriorityMode] = useState('score_boost')
@@ -841,12 +945,41 @@ export default function App() {
   const [h1bOnly,setH1bOnly]             = useState(false);
   const [platinumOnly,setPlatinumOnly]   = useState(false);
   const [highCompOnly,setHighCompOnly]   = useState(false);
+  // "New since last visit": visitPrev is when the previous visit ended (null on
+  // the first ever visit). The chip flag is not saved between visits.
+  const [visitPrev,setVisitPrev]         = useState(null);
+  const [newOnly,setNewOnly]             = useState(false);
+  useEffect(() => {
+    setVisitPrev(startVisit(Date.now()).prev);
+    const touch = () => touchVisit(Date.now());
+    // A tab left open in the background is not activity, so the timer skips it.
+    const tick = () => { if (document.visibilityState !== "hidden") touch(); };
+    const onVisibility = () => { if (document.visibilityState === "hidden") touch(); };
+    const timer = setInterval(tick, 60 * 1000);
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("pagehide", touch);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("pagehide", touch);
+    };
+  }, []);
   const [showFilters,setShowFilters] = useState(false);
-  const [so,sSo]           = useState("relevance");
+  const [so,sSo]           = useState(readSort);
+  const changeSort = (value) => { sSo(value); saveSort(value); };
   const [cq,sCq]           = useState("");
 
+  // Short visible message when a save or delete fails (see NoticeBanner).
+  const [notice, setNotice] = useState("");
+  const [noticeTone, setNoticeTone] = useState("error");
+  const showNotice = useCallback((text, tone = "error") => { setNotice(text); setNoticeTone(tone); }, []);
+  const closeNotice = useCallback(() => setNotice(""), []);
+  // The owner-only routes can be called once we know who is calling: signed
+  // in, or sign-in is off and the saved token / session cookie applies.
+  const callerReady = !authEnabled || !!user;
+
   // Application tracker
-  const {apps, saveApp, removeApp, updateField} = useApplications();
+  const {apps, saveApp, removeApp, updateField, getBackupRows, importBackup} = useApplications(showNotice, callerReady);
   const [trackerFilter, setTrackerFilter]  = useState("All");
   const [editingNotes, setEditingNotes]    = useState(null);
   const [editingResume, setEditingResume]  = useState(null);
@@ -924,7 +1057,7 @@ export default function App() {
       if (typeof document !== "undefined" && document.hidden) return;
       try {
         const r = await fetch(apiUrl("/api/scrape/status"),
-                              { signal: AbortSignal.timeout(5000) });
+                              { headers: {...authHeaders()}, signal: AbortSignal.timeout(5000) });
         if (!r.ok) return;
         const snap = await r.json();
         if (cancelled) return;
@@ -970,7 +1103,7 @@ export default function App() {
       if (typeof document !== "undefined" && document.hidden) return;
       try {
         const r = await fetch(apiUrl("/api/scrape/status"),
-                              { signal: AbortSignal.timeout(5000) });
+                              { headers: {...authHeaders()}, signal: AbortSignal.timeout(5000) });
         if (!r.ok || cancelled) return;
         const snap = await r.json();
         if (cancelled) return;
@@ -1001,7 +1134,7 @@ export default function App() {
     setScrapeMsg(null);
     try {
       const resp = await fetch(apiUrl("/api/scrape"), {
-        method:"POST", headers:{"Content-Type":"application/json"},
+        method:"POST", headers:{"Content-Type":"application/json", ...authHeaders()},
         signal: AbortSignal.timeout(12000),
       });
       // 202 (new run) and 409 (already running) both transition us into the
@@ -1014,7 +1147,7 @@ export default function App() {
         return;
       }
       const d = await resp.json().catch(() => ({}));
-      setScrapeMsg(`Error: ${d.error || resp.status}`);
+      setScrapeMsg(`Error: ${failureText(resp.status, d.error)}`);
     } catch(e) {
       setScrapeMsg(`Could not reach the API at ${apiTarget()}: ${e.message}`);
     }
@@ -1033,11 +1166,12 @@ export default function App() {
     setDoctorLoading(true); setDoctorErr(null); setDoctorResult(null);
     try {
       const resp = await fetch(apiUrl("/api/admin/doctor"), {
+        headers: {...authHeaders()},
         signal: AbortSignal.timeout(15000),
       });
-      const d = await resp.json();
+      const d = await resp.json().catch(() => ({}));
       if (!resp.ok) {
-        setDoctorErr(d.error || `HTTP ${resp.status}`);
+        setDoctorErr(failureText(resp.status, d.error));
       } else {
         setDoctorResult(d);
       }
@@ -1074,7 +1208,7 @@ export default function App() {
     try {
       const resp = await fetch(apiUrl("/api/admin/purge-stale"), {
         method: "POST",
-        headers: {"Content-Type": "application/json"},
+        headers: {"Content-Type": "application/json", ...authHeaders()},
         body: JSON.stringify({hours: days * 24}),
         signal: AbortSignal.timeout(30000),
       });
@@ -1084,7 +1218,7 @@ export default function App() {
         setPurgeMsg("Cannot purge while scrape is running. Retry in a few minutes.");
       } else if (!resp.ok) {
         setPurgeIsErr(true);
-        setPurgeMsg(d.error || `HTTP ${resp.status}`);
+        setPurgeMsg(failureText(resp.status, d.error));
       } else {
         setPurgeIsErr(false);
         setPurgeMsg(`Purged ${d.purged} jobs (threshold: ${d.hours_threshold}h).`);
@@ -1116,7 +1250,7 @@ export default function App() {
     try {
       const resp = await fetch(apiUrl("/api/admin/clear-cache"), {
         method: "POST",
-        headers: {"Content-Type": "application/json"},
+        headers: {"Content-Type": "application/json", ...authHeaders()},
         signal: AbortSignal.timeout(60000),
       });
       const d = await resp.json().catch(() => ({}));
@@ -1125,7 +1259,7 @@ export default function App() {
         setVacuumMsg("Cannot clear cache while scrape is running. Retry in a few minutes.");
       } else if (!resp.ok) {
         setVacuumIsErr(true);
-        setVacuumMsg(d.error || `HTTP ${resp.status}`);
+        setVacuumMsg(failureText(resp.status, d.error));
       } else {
         const mb = (d.bytes_reclaimed / 1024 / 1024).toFixed(2);
         setVacuumIsErr(false);
@@ -1152,11 +1286,12 @@ export default function App() {
     try {
       const resp = await fetch(apiUrl("/api/admin/reextract-skills"), {
         method: "POST",
+        headers: {...authHeaders()},
         signal: AbortSignal.timeout(60000),
       });
-      const d = await resp.json();
+      const d = await resp.json().catch(() => ({}));
       if (!resp.ok) {
-        setReextractMsg({type:"err", text:d.error || `HTTP ${resp.status}`});
+        setReextractMsg({type:"err", text:failureText(resp.status, d.error)});
       } else {
         setReextractMsg({type:"ok",
           text:`Updated ${d.updated}/${d.total} resume versions (${d.errors} errors)`});
@@ -1181,11 +1316,12 @@ export default function App() {
     try {
       const resp = await fetch(apiUrl("/api/admin/vault-reindex"), {
         method: "POST",
+        headers: {...authHeaders()},
         signal: AbortSignal.timeout(60000),
       });
-      const d = await resp.json();
+      const d = await resp.json().catch(() => ({}));
       if (!resp.ok) {
-        setReindexMsg({type:"err", text:d.error || `HTTP ${resp.status}`});
+        setReindexMsg({type:"err", text:failureText(resp.status, d.error)});
       } else {
         setReindexMsg({type:"ok",
           text:`Indexed ${d.indexed} files in ${d.duration_ms}ms`});
@@ -1219,7 +1355,7 @@ export default function App() {
       });
       if (!resp.ok) {
         const d = await resp.json().catch(() => ({}));
-        setResetOnboardingMsg({type:"err", text: d.error || `HTTP ${resp.status}`});
+        setResetOnboardingMsg({type:"err", text: failureText(resp.status, d.error)});
       } else {
         setResetOnboardingMsg({type:"ok", text:"Onboarding reset — reload to see the wizard."});
       }
@@ -1230,64 +1366,67 @@ export default function App() {
     }
   };
 
-  const fetchApplications = useCallback(async () => {
+  // ``notify`` is true for the Refresh button: a failure the person asked for
+  // gets a message. The automatic load on start stays quiet.
+  const loadApplications = useCallback(async (notify) => {
     setAppLoading(true);
     try {
       if (!apiAvailable()) return;
-      const resp = await fetch(apiUrl("/api/applications"), {signal: AbortSignal.timeout(8000)});
-      if (resp.ok) {
-        const data = await resp.json();
-        setApplications(Array.isArray(data) ? data : (data.applications || []));
+      const r = await listApplications({signal: AbortSignal.timeout(8000)});
+      if (r.ok) {
+        const data = r.data;
+        setApplications(Array.isArray(data) ? data : (data?.applications || []));
+      } else {
+        console.warn('Could not fetch applications:', r.message);
+        if (notify) showNotice(failureNotice("load your applications", r));
       }
-    } catch (e) {
-      console.warn('Could not fetch applications:', e);
     } finally {
       setAppLoading(false);
     }
-  }, []);
+  }, [showNotice]);
 
-  useEffect(() => { fetchApplications(); }, [fetchApplications]);
+  useEffect(() => {
+    if (callerReady) loadApplications(false);
+  }, [loadApplications, callerReady]);
+  const fetchApplications = useCallback(() => loadApplications(true), [loadApplications]);
 
   // Stable "Applied" callback for <JobCard/>. POSTs to the pipeline API
   // and merges the response into the applications list. Takes the job at
   // call time so memoized JobCards don't capture stale closures.
   const markApplied = useCallback(async (job) => {
     if (!apiAvailable()) return;
-    try {
-      const resp = await fetch(apiUrl("/api/applications"), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          external_id: job.external_id,
-          title: job.title,
-          company: job.company,
-          url: job.url || '',
-          status: 'applied',
-          relevance_score: job.relevance_score || 0,
-          salary_min: job.salary_min || 0,
-          salary_max: job.salary_max || 0,
-          location: job.location || '',
-        }),
-      });
-      if (resp.ok) {
-        const newApp = await resp.json();
-        setApplications(prev => {
-          const filtered = prev.filter(a => a.external_id !== job.external_id);
-          return [...filtered, newApp];
-        });
-      }
-    } catch (err) {
-      console.warn('Mark applied failed:', err);
+    const entry = {
+      external_id: job.external_id,
+      title: job.title,
+      company: job.company,
+      url: job.url || '',
+      status: 'applied',
+      relevance_score: job.relevance_score || 0,
+      salary_min: job.salary_min || 0,
+      salary_max: job.salary_max || 0,
+      location: job.location || '',
+    };
+    const r = await saveApplication(entry);
+    if (!r.ok) {
+      console.warn('Mark applied failed:', r.message);
+      showNotice(failureNotice("mark the job as applied", r));
+      return;
     }
-  }, []);
+    // The server answers with {status, external_id} only, so show the row we
+    // sent instead of that short reply.
+    const now = new Date().toISOString();
+    setApplications(prev => {
+      const filtered = prev.filter(a => a.external_id !== job.external_id);
+      return [...filtered, {...entry, applied_at: now, updated_at: now}];
+    });
+  }, [showNotice]);
 
   const fetchResumeVersions = useCallback(async () => {
     if (!apiAvailable()) return;
-    try {
-      const r = await fetch(apiUrl("/api/resume/versions"), {signal: AbortSignal.timeout(5000)});
-      if (r.ok) setResumeVersions(await r.json());
-    } catch {}
-  }, []);
+    const r = await listResumeVersions({signal: AbortSignal.timeout(5000)});
+    if (r.ok) setResumeVersions(r.data);
+    else showNotice(failureNotice("load your resume versions", r));
+  }, [showNotice]);
 
   const submitResumeVersion = async () => {
     if (!apiAvailable() || !rvForm.version_key.trim()) return;
@@ -1301,15 +1440,13 @@ export default function App() {
         fd.append("version_key", rvForm.version_key);
         fd.append("display_name", rvForm.display_name || rvForm.version_key);
         fd.append("notes", rvForm.notes);
-        r = await fetch(apiUrl("/api/resume/versions/upload"), {method:"POST", body: fd});
+        r = await uploadResumeVersion(fd);
       } else {
         // Text paste path — use JSON
-        r = await fetch(apiUrl("/api/resume/versions"), {
-          method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(rvForm),
-        });
+        r = await saveResumeVersion(rvForm);
       }
-      const d = await r.json();
       if (r.ok) {
+        const d = r.data;
         const preview = d.skills.slice(0,5).join(", ") + (d.skills.length > 5 ? "…" : "");
         setRvResult({ok:true, msg:`Saved! ${d.skills_extracted} skills found: ${preview}`});
         setRvForm({version_key:"", display_name:"", resume_text:"", notes:""});
@@ -1317,7 +1454,10 @@ export default function App() {
         setAddingVersion(false);
         fetchResumeVersions();
       } else {
-        setRvResult({ok:false, msg:`Error: ${d.error}`});
+        // 401 and 403 read "Sign-in with the owner account is needed."; other
+        // failures keep the server's own text, as before.
+        const owner = r.status === 401 || r.status === 403;
+        setRvResult({ok:false, msg: owner ? r.message : `Error: ${r.data?.error || r.message}`});
       }
     } catch(e) { setRvResult({ok:false, msg:`Error: ${e.message}`}); }
     finally { setRvUploading(false); }
@@ -1325,18 +1465,19 @@ export default function App() {
 
   const compareVersions = async () => {
     if (!apiAvailable() || !compareA || !compareB || compareA === compareB) return;
-    try {
-      const r = await fetch(apiUrl(`/api/resume/versions/compare?a=${encodeURIComponent(compareA)}&b=${encodeURIComponent(compareB)}`));
-      if (r.ok) setCompareResult(await r.json());
-    } catch {}
+    const r = await compareResumeVersions(compareA, compareB);
+    if (r.ok) setCompareResult(r.data);
+    else showNotice(failureNotice("compare the resume versions", r));
   };
 
   const deleteResumeVersion = async (vk) => {
     if (!apiAvailable()) return;
-    try {
-      await fetch(apiUrl(`/api/resume/versions/${encodeURIComponent(vk)}`), {method:"DELETE"});
-      fetchResumeVersions();
-    } catch {}
+    const r = await removeResumeVersion(vk);
+    if (!r.ok) {
+      showNotice(failureNotice("delete the resume version", r));
+      return;
+    }
+    fetchResumeVersions();
   };
 
   const fetchVault = useCallback(async () => {
@@ -1681,6 +1822,16 @@ export default function App() {
     };
   }, [enriched]);
 
+  // New since the last visit, counted over every job the list can show. The
+  // other filters do not change this number; the 30 day cap below does, so the
+  // chip never promises a job the list would hide anyway.
+  const newCount = useMemo(
+    () => countNew(enriched.filter(x => isWithinWindow(x, exportedAt, 30) || isPlatinum(x)), visitPrev),
+    [enriched, exportedAt, visitPrev]
+  );
+  // With nothing new the chip is hidden, so the filter must not stay on.
+  const newOn = newOnly && newCount > 0;
+
   // Apply filters + ranked search
   const fj = useMemo(() => {
     let j = [...enriched];
@@ -1693,6 +1844,7 @@ export default function App() {
     if (h1bOnly)         j = j.filter(x=>x.sponsorship||likelySponsor(x));
     if (platinumOnly)    j = j.filter(x=>isPlatinum(x));
     if (highCompOnly)    j = j.filter(x=>isHighComp(x));
+    if (newOn)           j = j.filter(x=>isNewSince(x, visitPrev));
     if (selSalary!=="All") {
       const mins={"$100K+":1e5,"$130K+":13e4,"$160K+":16e4,"$200K+":2e5,"$250K+":25e4};
       j = j.filter(x=>(x.salary_max||0)>=(mins[selSalary]||0));
@@ -1763,7 +1915,7 @@ export default function App() {
       });
     }
     return j;
-  }, [enriched,exportedAt,selRoles,selExp,selStates,selCities,selATS,remoteOnly,h1bOnly,platinumOnly,highCompOnly,selSalary,selPosted,q,so]);
+  }, [enriched,exportedAt,selRoles,selExp,selStates,selCities,selATS,remoteOnly,h1bOnly,platinumOnly,highCompOnly,newOn,visitPrev,selSalary,selPosted,q,so]);
 
   // Reset visible card count when filters change so rank #1 is always at the top.
   useEffect(() => { setVisibleCount(PAGE_SIZE); }, [fj]);
@@ -1829,10 +1981,10 @@ export default function App() {
   }, [fj, visibleCount, defaultResumeVersion, tab, fetchJobFit]);
 
   const activeN = [selRoles,selStates,selCities,selATS,selExp].reduce((n,a)=>n+a.length,0)
-    +(remoteOnly?1:0)+(h1bOnly?1:0)+(platinumOnly?1:0)+(highCompOnly?1:0)+(selSalary!=="All"?1:0)+(selPosted!=="All"?1:0);
+    +(remoteOnly?1:0)+(h1bOnly?1:0)+(platinumOnly?1:0)+(highCompOnly?1:0)+(newOn?1:0)+(selSalary!=="All"?1:0)+(selPosted!=="All"?1:0);
   const clearAll = () => {
     setSelRoles([]);setSelExp([]);setSelStates([]);setSelCities([]);
-    setSelATS([]);setRemoteOnly(false);setH1bOnly(false);setPlatinumOnly(false);setHighCompOnly(false);
+    setSelATS([]);setRemoteOnly(false);setH1bOnly(false);setPlatinumOnly(false);setHighCompOnly(false);setNewOnly(false);
     setSelSalary("All");setSelPosted("All");sQ("");
   };
 
@@ -1888,7 +2040,7 @@ export default function App() {
             <h1 style={{fontSize:22,fontWeight:700,color:t.ac,fontFamily:FONT_DISPLAY,margin:0,letterSpacing:"-0.02em"}}>JobScout</h1>
           </div>
           {settingsButton}
-          <button onClick={()=>setMode(m=>m==="light"?"dark":"light")}
+          <button onClick={toggleMode}
             style={{padding:"8px 14px",borderRadius:8,border:`1px solid ${t.bd}`,background:"transparent",color:t.txS,fontSize:16,cursor:"pointer",flexShrink:0}}>
             {mode==="light"?"Dark":"Light"}
           </button>
@@ -1909,7 +2061,7 @@ export default function App() {
 
   const trackerCount = Object.keys(apps).length;
   // Without sign-in there is no user menu, so Profile gets a tab of its own.
-  const TABS = ["jobs","rare","analytics","companies","trends","tracker","vault","pipeline","monitor","coverage", ...(authEnabled ? [] : ["profile"])];
+  const TABS = [...BASE_TABS, ...(authEnabled ? [] : ["profile"])];
 
   // Login gate: returning user with a PIN but no session cookie →
   // full-page LoginScreen blocking everything else. We skip this when
@@ -1935,7 +2087,7 @@ export default function App() {
             // Refetch profile so the LoginScreen unmounts and the rest
             // of the dashboard sees the authenticated state.
             if (apiAvailable()) {
-              fetch(apiUrl("/api/profile"))
+              fetch(apiUrl("/api/profile"), { headers: authHeaders() })
                 .then((r) => (r.ok ? r.json() : null))
                 .then((d) => d && setProfile(d))
                 .catch(() => {});
@@ -1946,6 +2098,7 @@ export default function App() {
 
       <PreviewModeBanner t={t} profile={profile} />
       <MissingPinBanner t={t} profile={profile} />
+      <NoticeBanner t={t} text={notice} tone={noticeTone} onClose={closeNotice} />
 
       {/* ═══ NAV ═══ */}
       <nav style={{position:"sticky",top:0,zIndex:50,background:t.nav,backdropFilter:"blur(20px)",borderBottom:`1px solid ${t.bd}`}}>
@@ -1972,7 +2125,7 @@ export default function App() {
           {/* Server settings */}
           {settingsButton}
           {/* Theme toggle */}
-          <button onClick={()=>setMode(m=>m==="light"?"dark":"light")}
+          <button onClick={toggleMode}
             style={{padding:"8px 14px",borderRadius:8,border:`1px solid ${t.bd}`,background:"transparent",color:t.txS,fontSize:16,cursor:"pointer",flexShrink:0}}>
             {mode==="light"?"Dark":"Light"}
           </button>
@@ -2002,7 +2155,7 @@ export default function App() {
             // MissingPinBanner appears if PIN was skipped.
             refetch?.();
             if (apiAvailable()) {
-              fetch(apiUrl("/api/profile"))
+              fetch(apiUrl("/api/profile"), { headers: authHeaders() })
                 .then((r) => (r.ok ? r.json() : null))
                 .then((d) => {
                   if (d) {
@@ -2102,7 +2255,8 @@ export default function App() {
             q, sQ,
             remoteOnly, setRemoteOnly, h1bOnly, setH1bOnly,
             platinumOnly, setPlatinumOnly, highCompOnly, setHighCompOnly,
-            selPosted, setSelPosted, selSalary, setSelSalary, so, sSo,
+            newOn, setNewOnly, newCount,
+            selPosted, setSelPosted, selSalary, setSelSalary, so, sSo: changeSort,
             showFilters, setShowFilters, activeN, clearAll,
             opts, selRoles, setSelRoles, selExp, setSelExp,
             selStates, setSelStates, selCities, setSelCities, selATS, setSelATS,
@@ -2165,7 +2319,7 @@ export default function App() {
             compareA, setCompareA, compareB, setCompareB, compareVersions, compareResult, setCompareResult,
             addingVersion, setAddingVersion, rvForm, setRvForm, rvFile, setRvFile, rvResult, setRvResult, rvUploading, submitResumeVersion,
             editingNotes, setEditingNotes, editingResume, setEditingResume,
-            removeApp, saveApp, updateField,
+            removeApp, saveApp, updateField, getBackupRows, importBackup, showNotice,
           }} />
         )}
 
@@ -2188,7 +2342,7 @@ export default function App() {
 
         {/* ════════════ PIPELINE ════════════ */}
         {tab==='pipeline' && (
-          <PipelineTab state={{ t, applications, appLoading, fetchApplications, setApplications }} />
+          <PipelineTab state={{ t, applications, appLoading, fetchApplications, setApplications, showNotice }} />
         )}
 
         {tab==='coverage' && <CoverageTab state={{ t, data }} />}

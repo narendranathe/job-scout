@@ -19,7 +19,8 @@ WORKFLOW = os.path.join(REPO, ".github", "workflows", "direct-sweep.yml")
 EXISTING = os.path.join(REPO, ".github", "workflows", "scrape-and-deploy.yml")
 ALLOWED_SECRETS = {"DISCORD_WEBHOOK_URL", "TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID",
                    "DIRECT_CANDIDATE_JSON_B64", "DIRECT_STATE_PASSPHRASE"}   # the last two are for safe real-profile mode, pinned in test_safe_workflow.py
-SAFE_MODE_STEPS = {"Doctor (preflight)", "Materialize candidate profile", "Restore state (decrypt)", "Save state (encrypt)"}
+SAFE_MODE_STEPS = {"Doctor (preflight)", "Materialize candidate profile", "Publication guard", "Restore state (decrypt)",
+                   "Save state (encrypt)"}   # "Publication guard" sees the passphrase to flag a plain state next to it
 
 
 def load(path):

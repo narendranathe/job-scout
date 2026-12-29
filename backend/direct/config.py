@@ -25,6 +25,9 @@ log = logging.getLogger(__name__)
 
 PACKAGE_DIR = Path(__file__).resolve().parent
 CANDIDATE_ENV_VAR = "DIRECT_CANDIDATE_PATH"
+#: Overrides where the local profile is read from (default ``backend/direct/candidate.local.json``).
+#: A path that does not exist means "no local profile", so tests and CI can ask for the example.
+LOCAL_CANDIDATE_ENV_VAR = "DIRECT_LOCAL_CANDIDATE_PATH"
 LOCAL_CANDIDATE_PATH = PACKAGE_DIR / "candidate.local.json"
 EXAMPLE_CANDIDATE_PATH = PACKAGE_DIR / "candidate.example.json"
 TARGETS_DIR = PACKAGE_DIR / "targets"
@@ -259,7 +262,8 @@ def load_candidate(path: Union[str, os.PathLike, None] = None) -> Candidate:
     3. ``$DIRECT_CANDIDATE_JSON_B64``, the profile as base64 JSON from a CI secret
        (blank counts as unset; a value that does not decode or validate raises
        ``ConfigError`` instead of silently falling back; see ``direct.safe.secret_profile``);
-    4. ``backend/direct/candidate.local.json``;
+    4. ``backend/direct/candidate.local.json`` (or the file named by
+       ``$DIRECT_LOCAL_CANDIDATE_PATH``; a missing file there means "no local profile");
     5. the tracked ``candidate.example.json`` (``is_example=True``).
 
     An env/local path that does not exist falls through to the next entry;
@@ -278,8 +282,10 @@ def load_candidate(path: Union[str, os.PathLike, None] = None) -> Candidate:
     from_secret = candidate_from_secret()
     if from_secret is not None:
         return from_secret
-    if LOCAL_CANDIDATE_PATH.is_file():
-        return _load_file(LOCAL_CANDIDATE_PATH, is_example=False)
+    local_env = os.environ.get(LOCAL_CANDIDATE_ENV_VAR)
+    local_path = Path(local_env) if local_env else LOCAL_CANDIDATE_PATH
+    if local_path.is_file():
+        return _load_file(local_path, is_example=False)
     if env:
         log.warning("%s points to a missing file; falling back to the example profile", CANDIDATE_ENV_VAR)
     return _load_file(EXAMPLE_CANDIDATE_PATH, is_example=True)

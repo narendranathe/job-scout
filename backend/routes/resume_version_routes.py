@@ -18,10 +18,16 @@ import os
 from flask import Blueprint, jsonify, request
 
 from core import config as _config
+from routes._auth import gate_blueprint
 
 log = logging.getLogger("jobscout")
 
 resume_version_bp = Blueprint("resume_version", __name__)
+
+
+# Resume text is personal data: every route here, including ones added later,
+# needs the owner.
+gate_blueprint(resume_version_bp)
 
 
 @resume_version_bp.route("/api/resume/versions", methods=["GET"])
