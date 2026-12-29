@@ -153,7 +153,17 @@ def upsert_job(conn: sqlite3.Connection, job: dict) -> Literal["new", "updated",
     )
     if existing is None:
         return "new"
-    return "updated" if cur.rowcount == 1 else "unchanged"
+    if cur.rowcount == 1:
+        return "updated"
+    # The score also depends on the scoring rules and profile, so keep it current
+    # for a posting whose own content is the same.
+    if has_score:
+        conn.execute(
+            "UPDATE jobs SET relevance_score = ?, matched_skills = ? "
+            "WHERE external_id = ? AND (relevance_score IS NOT ? OR matched_skills IS NOT ?)",
+            (score, skills, job["external_id"], score, skills),
+        )
+    return "unchanged"
 
 
 def mark_stale_jobs(conn: sqlite3.Connection, hours: int = 72,

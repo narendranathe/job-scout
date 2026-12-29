@@ -170,3 +170,19 @@ def test_meta_get_set_round_trip(conn):
     assert db.meta_get(conn, "k") == "v1"
     db.meta_set(conn, "k", "v2")
     assert db.meta_get(conn, "k") == "v2"
+
+
+def test_unchanged_sighting_refreshes_score(tmp_path, monkeypatch):
+    monkeypatch.setattr(migrations, "LEGACY_API_DATA_PATH", str(tmp_path / "none.json"))
+    path = str(tmp_path / "score.db")
+    db.init_db(path)
+    conn = db.get_conn(path)
+    job = {"external_id": "s1", "title": "Data Engineer", "company": "Acme",
+           "relevance_score": 0.5, "matched_skills": ["sql"]}
+    db.upsert_job(conn, job)
+    result = db.upsert_job(conn, {**job, "relevance_score": 0.9, "matched_skills": ["sql", "python"]})
+    row = conn.execute("SELECT relevance_score, matched_skills FROM jobs").fetchone()
+    conn.close()
+    assert result == "unchanged"
+    assert row[0] == 0.9
+    assert "python" in row[1]
