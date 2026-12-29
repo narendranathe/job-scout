@@ -33,13 +33,13 @@ def _make_db(path, n_active, n_inactive=0):
     conn.close()
 
 
-def test_total_active_counts_beyond_the_500_row_cap(tmp_path):
+def test_total_active_counts_beyond_the_feed_cap(tmp_path):
     db = str(tmp_path / "jobs.db")
-    _make_db(db, 520, n_inactive=7)
+    _make_db(db, 1020, n_inactive=7)
     data = export_data.export(db)
-    assert len(data["jobs"]) == 500  # the cap is unchanged
-    assert data["total_active"] == 520  # inactive rows are not counted
-    assert data["stats"]["total_jobs"] == 500  # existing fields keep their meaning
+    assert len(data["jobs"]) == 1000  # the cap
+    assert data["total_active"] == 1020  # inactive rows are not counted
+    assert data["stats"]["total_jobs"] == 1000  # existing fields keep their meaning
 
 
 def test_total_active_equals_feed_size_below_the_cap(tmp_path):

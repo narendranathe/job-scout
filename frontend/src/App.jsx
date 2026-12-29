@@ -259,7 +259,7 @@ function useJobData() {
   const loadLive = useCallback(async () => {
     if (!apiAvailable()) { feeds.current.setLive(null); return; }
     try {
-      const r = await fetch(apiUrl("/api/data"),{cache:"no-cache",signal:AbortSignal.timeout(8000)});
+      const r = await fetch(apiUrl("/api/data"),{cache:"no-cache",signal:AbortSignal.timeout(20000)});
       feeds.current.setLive(r.ok ? await r.json() : null);
     } catch(e) { console.log("API unavailable:",e.message); feeds.current.setLive(null); }
   }, []);

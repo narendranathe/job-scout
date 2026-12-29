@@ -180,3 +180,27 @@ def test_each_job_keeps_its_content_hash(tmp_path):
 
     assert all(len(j["content_hash"]) == 64 for j in jobs)
     assert len({j["content_hash"] for j in jobs}) == 2
+
+
+def test_feed_lists_up_to_a_thousand_jobs_highest_scores_first(tmp_path):
+    from export_data import export
+    from storage.db import get_conn, init_db, upsert_job
+
+    db = str(tmp_path / "cap.db")
+    init_db(db)
+    conn = get_conn(db)
+    # 1005 active jobs; job 0 to job 4 score lowest and are the ones left out.
+    for n in range(1005):
+        upsert_job(conn, _job(f"cap-{n}", relevance_score=round(0.30 + n * 0.0005, 4)))
+    conn.commit()
+    conn.close()
+
+    out = tmp_path / "out.json"
+    export(db, str(out))
+    data = json.loads(out.read_text())
+
+    ids = {j["external_id"] for j in data["jobs"]}
+    assert len(data["jobs"]) == 1000
+    assert data["total_active"] == 1005
+    assert not ids & {f"cap-{n}" for n in range(5)}
+    assert "cap-1004" in ids
