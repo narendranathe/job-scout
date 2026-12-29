@@ -1,6 +1,6 @@
 # JobScout project context
 
-Last updated: 2026-12-23 (late). Read this first in any new working session. It is the saved memory of the project: what it is, how it runs, what changed, what is still open, and the rules for changing it. Facts here were checked against the code and the live services on the date above; check the code before relying on a detail that may have moved.
+Last updated: 2026-12-29. Read this first in any new working session. It is the saved memory of the project: what it is, how it runs, what changed, what is still open, and the rules for changing it. Facts here were checked against the code and the live services on the date above; check the code before relying on a detail that may have moved.
 
 ## What JobScout is
 
@@ -53,6 +53,8 @@ The dashboard sends the saved API token (browser storage key `vault_token`, set 
 
 ## What was done (newest first)
 
+- 2026-12-29, PR #195: the public feed (API and static file) carries no application data; the dashboard derives job status from the owner's own tracker rows, matching by id then content hash. Confirmed on the live API and site.
+- 2026-12-29, PR #194 (another session): v4 groundwork for #139 to #141 (shared contracts, versioned migrations, taxonomy, safe search queries).
 - 2026-12-23, PRs #188 and #189: the Pages deploy retries once after the transient "Fetching artifact metadata failed" error (it did so on its first real run and recovered), and the bot's data commit is rebased onto main before the push. The Jobs tab has a "New since last visit (N)" chip (a visit ends after 30 minutes of no activity; the baseline is the end of the previous visit; hidden on a first visit or when N is 0), and the theme (system default until toggled), sort order and last tab (URL hash) are remembered. Filters and search are deliberately not remembered. Checked live in a headless browser.
 - 2026-12-23, PRs #181, #190 and #191: Direct Sourcing follow-ups. `calibrate --target-pass-count N` chooses the PASS cut-off without labels; `--write` refuses on warnings unless `--force`; sweep progress lines on stderr; `init` asks for the resume text path; `doctor` is clearer and never prints the rerank model name; saved state is always encrypted when a usable passphrase is set, and a real-profile run no longer uploads the state artifact by default; the direct tests ignore a developer's real profile. Each branch was built test first, audited independently and checked by CI before merging.
 - 2026-12-23, PR #186: the tracker restores itself. `POST /api/applications/import` (owner gate, one transaction, newer `updated_at` wins, original dates kept); after a successful list the dashboard sends back local rows the server lacks, once per page load; the load-time merge now keeps the newer row; Tracker tab has Export backup, Export CSV and Import backup (the two exports show only when there is at least one job). Checked live in a headless browser. Pipeline board may show the pre-restore list until reload; a job removed on another device stays in a browser that still has it.
@@ -63,6 +65,10 @@ The dashboard sends the saved API token (browser storage key `vault_token`, set 
 - Before that: Direct Sourcing foundation, honest scoring, safe real-profile mode and coverage breadth (PRs #162 to #166, #180, #181).
 
 ## Open work, in rough order
+
+Held for an owner decision: PR #196 reads ten public job boards (OpenAI, DoorDash and others). It would add 128 jobs to the 500-job feed and push 128 out (OpenAI would hold 102 places). Merge it together with a change to the limit. Descriptions are about 84% of the feed size, so listing 1000 jobs with shorter text for the lower ranks is possible.
+
+Also open: `POST /api/login` has no limit on wrong PIN tries (matters only if a PIN is set). Questions for the owner: whether the scorer should again assume visa sponsorship and preferred cities (both were turned off by PR #176), and whether to take the smaller search path instead of the full v4 stack.
 
 0. Direct Sourcing, owner side (nothing in the repo blocks these): run a sweep, then `python -m direct calibrate --target-pass-count N` and `--write` once the report has no warnings, then re-sweep and look at a dry-run digest. Read the Terms pages of the 11 enabled targets that are still `unreviewed` (the record says which; unreadable pages were not stamped). The `direct-sweep.yml` workflow is disabled on purpose; turn it on only after the first-run steps in `docs/direct-sourcing.md`.
 1. Wire dream-job alerts into the scheduled scrape (needs a Discord webhook or Telegram bot as a GitHub secret; none is set anywhere today).
