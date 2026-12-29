@@ -15,7 +15,8 @@
  *
  * A row is the object the server returns from GET /api/applications:
  * external_id, title, company, url, status, relevance_score, salary_min,
- * salary_max, location, notes, resume_version, saved_at, applied_at, updated_at.
+ * salary_max, location, notes, resume_version, saved_at, applied_at, updated_at,
+ * content_hash.
  */
 
 /** Statuses the tracker shows. "removed" is a server-side marker, never kept here. */
@@ -78,10 +79,20 @@ function newestById(source) {
  * row with the newer updated_at wins; on a tie the local row stays. A row that
  * only one side has is kept, so nothing is dropped. Returns a new map keyed by
  * external_id and holds the winning row objects themselves.
+ *
+ * One exception: a winner with no content_hash is copied with the other row's,
+ * because that hash is how a republished posting is recognised and the server
+ * does not always have it.
  */
 export function mergeApplications(local, serverList) {
   const merged = newestById(local);
   for (const row of rowsOf(serverList)) adopt(merged, row);
+  for (const row of [...rowsOf(local), ...rowsOf(serverList)]) {
+    const winner = merged.get(row.external_id);
+    if (row.content_hash && !winner.content_hash) {
+      merged.set(row.external_id, { ...winner, content_hash: row.content_hash });
+    }
+  }
   return Object.fromEntries(merged);
 }
 

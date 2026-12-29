@@ -12,6 +12,8 @@ import {
 import {
   mergeApplications, rowsToResend, chunkRows, parseBackup, restoredNotice, importedNotice,
 } from "./lib/appsSync.js";
+// Each job's status, from the owner's own tracker rows (never from the public feed).
+import { jobStatuses } from "./lib/appStatus.js";
 import { NoticeBanner } from "./components/NoticeBanner.jsx";
 import { createFeedState, feedBadge } from "./lib/feed.js";
 // Theme tokens (light + dark palettes) and font stacks live in lib/theme.js.
@@ -308,6 +310,26 @@ async function sendRowsToServer(rows, timeoutMs) {
   return {ok: true, written};
 }
 
+/**
+ * The tracker row for ``job`` at ``status``. ``ex`` is the row the browser
+ * already holds for it, if any. content_hash lets a republished posting be
+ * recognised later; the server works out its own and ignores this one.
+ */
+function trackerRow(job, status, ex, now) {
+  return {
+    external_id: job.external_id,
+    content_hash: job.content_hash || ex?.content_hash || "",
+    title: job.title, company: job.company, url: job.url || "",
+    status, relevance_score: job.relevance_score || 0,
+    salary_min: job.salary_min || 0, salary_max: job.salary_max || 0,
+    location: job.location || "", notes: ex?.notes || "",
+    resume_version: ex?.resume_version || "",
+    saved_at: ex?.saved_at || now,
+    applied_at: status === "applied" ? (ex?.applied_at || now) : (ex?.applied_at || null),
+    updated_at: now,
+  };
+}
+
 // ``notify(text, tone)`` shows a short message; tone is "error" (default) or "ok".
 function useApplications(notify, ready = true) {
   const [apps, setApps] = useState(() => {
@@ -351,19 +373,7 @@ function useApplications(notify, ready = true) {
 
   const saveApp = useCallback((job, status = "saved") => {
     setApps(prev => {
-      const now = new Date().toISOString();
-      const ex = prev[job.external_id];
-      const entry = {
-        external_id: job.external_id,
-        title: job.title, company: job.company, url: job.url || "",
-        status, relevance_score: job.relevance_score || 0,
-        salary_min: job.salary_min || 0, salary_max: job.salary_max || 0,
-        location: job.location || "", notes: ex?.notes || "",
-        resume_version: ex?.resume_version || "",
-        saved_at: ex?.saved_at || now,
-        applied_at: status === "applied" ? (ex?.applied_at || now) : (ex?.applied_at || null),
-        updated_at: now,
-      };
+      const entry = trackerRow(job, status, prev[job.external_id], new Date().toISOString());
       if (apiAvailable()) {
         saveApplication(entry).then(r => {
           if (!r.ok) notify?.(failureNotice("save the job", r));
@@ -372,6 +382,16 @@ function useApplications(notify, ready = true) {
       return {...prev, [job.external_id]: entry};
     });
   }, [notify]);
+
+  // A status the server has already accepted: keep it in the browser too, so
+  // the card shows it at once and it survives a server reset. ``at`` is when
+  // the request was sent, so the server's own row stays the newer one.
+  const keepApp = useCallback((job, status, at) => {
+    setApps(prev => ({
+      ...prev,
+      [job.external_id]: trackerRow(job, status, prev[job.external_id], at),
+    }));
+  }, []);
 
   const removeApp = useCallback((extId) => {
     setApps(prev => { const n = {...prev}; delete n[extId]; return n; });
@@ -418,8 +438,9 @@ function useApplications(notify, ready = true) {
       return;
     }
     const {rows, rejected} = parsed;
-    const merged = mergeApplications(appsRef.current, rows);
-    const taken = rows.filter(r => merged[r.external_id] === r).length;
+    // The rows of the file that are new or newer than what the browser holds,
+    // which are the ones the merge takes.
+    const taken = rowsToResend(rows, appsRef.current).length;
     setApps(prev => mergeApplications(prev, rows));
     let message = importedNotice(taken, rejected + (rows.length - taken));
     let tone = "ok";
@@ -433,7 +454,7 @@ function useApplications(notify, ready = true) {
     notify?.(message, tone);
   }, [notify]);
 
-  return {apps, saveApp, removeApp, updateField, getBackupRows, importBackup};
+  return {apps, saveApp, keepApp, removeApp, updateField, getBackupRows, importBackup};
 }
 
 /* ═══ Helpers ═══ */
@@ -979,7 +1000,7 @@ export default function App() {
   const callerReady = !authEnabled || !!user;
 
   // Application tracker
-  const {apps, saveApp, removeApp, updateField, getBackupRows, importBackup} = useApplications(showNotice, callerReady);
+  const {apps, saveApp, keepApp, removeApp, updateField, getBackupRows, importBackup} = useApplications(showNotice, callerReady);
   const [trackerFilter, setTrackerFilter]  = useState("All");
   const [editingNotes, setEditingNotes]    = useState(null);
   const [editingResume, setEditingResume]  = useState(null);
@@ -1406,6 +1427,7 @@ export default function App() {
       salary_max: job.salary_max || 0,
       location: job.location || '',
     };
+    const sentAt = new Date().toISOString();
     const r = await saveApplication(entry);
     if (!r.ok) {
       console.warn('Mark applied failed:', r.message);
@@ -1419,7 +1441,8 @@ export default function App() {
       const filtered = prev.filter(a => a.external_id !== job.external_id);
       return [...filtered, {...entry, applied_at: now, updated_at: now}];
     });
-  }, [showNotice]);
+    keepApp(job, "applied", sentAt);
+  }, [showNotice, keepApp]);
 
   const fetchResumeVersions = useCallback(async () => {
     if (!apiAvailable()) return;
@@ -1719,6 +1742,9 @@ export default function App() {
     };
   }), [allJobs, priorityCompanies, priorityMode, scoreWeights]);
 
+  // Status per job, for the card's pill and dimming and for the sort below.
+  const statusByJob = useMemo(() => jobStatuses(allJobs, apps), [allJobs, apps]);
+
   // Build company → applications map for "already applied here" intelligence
   const companyApps = useMemo(() => {
     const m = {};
@@ -1832,6 +1858,10 @@ export default function App() {
   // With nothing new the chip is hidden, so the filter must not stay on.
   const newOn = newOnly && newCount > 0;
 
+  // What decides which jobs the list shows. A tracker change is left out: it
+  // re-sorts the list but must not fold the extra "Load More" cards away.
+  const viewInputs = [enriched,exportedAt,selRoles,selExp,selStates,selCities,selATS,remoteOnly,h1bOnly,platinumOnly,highCompOnly,newOn,visitPrev,selSalary,selPosted,q,so];
+
   // Apply filters + ranked search
   const fj = useMemo(() => {
     let j = [...enriched];
@@ -1907,18 +1937,18 @@ export default function App() {
         const aBand = Math.floor(aScore * 20);
         const bBand = Math.floor(bScore * 20);
         if (aBand !== bBand) return bBand - aBand;
-        const aApplied = isInProcessStatus(a.application_status) ? 1 : 0;
-        const bApplied = isInProcessStatus(b.application_status) ? 1 : 0;
+        const aApplied = isInProcessStatus(statusByJob.get(a.external_id)) ? 1 : 0;
+        const bApplied = isInProcessStatus(statusByJob.get(b.external_id)) ? 1 : 0;
         if (aApplied !== bApplied) return aApplied - bApplied;
         if (a._priority_group !== b._priority_group) return a._priority_group - b._priority_group;
         return (b._boosted_score||0)-(a._boosted_score||0);
       });
     }
     return j;
-  }, [enriched,exportedAt,selRoles,selExp,selStates,selCities,selATS,remoteOnly,h1bOnly,platinumOnly,highCompOnly,newOn,visitPrev,selSalary,selPosted,q,so]);
+  }, [...viewInputs, statusByJob]);
 
   // Reset visible card count when filters change so rank #1 is always at the top.
-  useEffect(() => { setVisibleCount(PAGE_SIZE); }, [fj]);
+  useEffect(() => { setVisibleCount(PAGE_SIZE); }, viewInputs);
 
   // Latest-cache ref so the batch effect below can read the current
   // jobFitByJob without subscribing to it as a dep (which would tear
@@ -2262,7 +2292,7 @@ export default function App() {
             selStates, setSelStates, selCities, setSelCities, selATS, setSelATS,
             defaultResumeVersion, defaultHintDismissed, dismissDefaultHint, setTab,
             fj, allJobs, xJ, visibleCount, setVisibleCount, PAGE_SIZE,
-            apps, coHistoryByCompany, bestMatchByJob, jobFitByJob,
+            apps, statusByJob, coHistoryByCompany, bestMatchByJob, jobFitByJob,
             vdMapByJob, expandedByJob, pdfStateByJob,
             toggleCardOpen, saveApp, removeApp, markApplied,
             fetchBestMatch, toggleVersionRow, downloadResumePdf,

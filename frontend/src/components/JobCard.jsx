@@ -12,6 +12,7 @@
  *   t                — theme tokens
  *   open             — is the expanded body visible
  *   app              — application row (status, notes, resume_version)
+ *   status           — the job's tracker status, matched by id or content_hash
  *   coHistory        — array of prior applications at this company
  *   bm               — best-match drawer state for this card
  *   jobFit           — per-card default-resume fit score chip state
@@ -54,6 +55,7 @@ function _JobCard({
   t,
   open,
   app,
+  status,
   coHistory,
   bm,
   jobFit,
@@ -72,8 +74,8 @@ function _JobCard({
   const ats = ATS_META[j.ats] || ATS_META.unknown;
   const catLbl = ROLE_CATS.find(r => r.id === j._cat)?.label || "Other";
   // applied, interview and offer all mean the user is already in process.
-  const isApplied = isInProcessStatus(j.application_status);
-  const pill = statusPill(j.application_status);
+  const isApplied = isInProcessStatus(status);
+  const pill = statusPill(status);
   const dreamRank = getDreamRank(j.company);
 
   const cardStyle = {

@@ -162,3 +162,16 @@ def test_roles_hide_skipped_duplicates_and_never_leak_dedupe_codes(client, direc
     body = client.get("/api/direct/roles?limit=200&verdict=PASS").get_json()
     assert "https://x.test/applied" not in {r["url"] for r in body["roles"]}
     assert "DUP_APPLIED" not in str(body)
+
+
+def test_roles_never_say_where_the_owner_stands(client, direct_db):
+    """A role's status records what the owner and their agents did with it
+    (claimed, awaiting approval, applied), so the public route leaves it out."""
+    conn = store.open_db(direct_db)
+    add_role(conn, "https://x.test/sent", verdict="PASS", status="applied")
+    add_role(conn, "https://x.test/held", verdict="PASS", status="awaiting_approval")
+    conn.close()
+    body = client.get("/api/direct/roles?limit=200&verdict=PASS").get_json()
+    assert {"https://x.test/sent", "https://x.test/held"} <= {r["url"] for r in body["roles"]}
+    assert all("status" not in r for r in body["roles"])
+    assert "awaiting_approval" not in str(body)
