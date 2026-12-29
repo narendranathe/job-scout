@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Security - The public job feed holds no tracker data
+
+- `GET /api/data` and the static feed no longer say which jobs the owner saved, applied to or is interviewing for. The dashboard works that out from the owner's own tracker rows.
+- The public direct-sourcing role list no longer sends each role's status.
+
 ### Added - Direct Sourcing: choose the PASS cut-off by count, and safer saved state (2026-12-23)
 
 PRs #181, #190 and #191. Details and the rollback order: `docs/direct-sourcing.md`.
