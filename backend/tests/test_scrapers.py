@@ -145,6 +145,31 @@ def test_greenhouse_parses_jobs_and_sets_ats_published_at(http):
     assert (job["salary_min"], job["salary_max"]) == (180000, 220000)
 
 
+def test_greenhouse_eu_board_links_to_the_address_the_api_gives(http):
+    """A board on the EU host has no page under boards.greenhouse.io to rely on."""
+    address = "https://job-boards.eu.greenhouse.io/acme/jobs/7"
+    http(_const({"jobs": [{"id": 7, "title": "Data Engineer", "absolute_url": address}]}))
+    from scrapers import greenhouse
+
+    (job,) = greenhouse.fetch(_company("greenhouse")).jobs
+    assert job["url"] == address
+    assert job["external_id"] == "gh-acme-7"
+
+
+@pytest.mark.parametrize("address", [
+    None,
+    "https://careers.acme.test/jobs?gh_jid=7",
+    "https://job-boards.eu.greenhouse.io.acme.test/acme/jobs/7",
+    "http://job-boards.eu.greenhouse.io/acme/jobs/7",
+])
+def test_greenhouse_builds_its_own_link_for_every_other_address(http, address):
+    http(_const({"jobs": [{"id": 7, "title": "Data Engineer", "absolute_url": address}]}))
+    from scrapers import greenhouse
+
+    (job,) = greenhouse.fetch(_company("greenhouse")).jobs
+    assert job["url"] == "https://boards.greenhouse.io/acme/jobs/7"
+
+
 def test_greenhouse_http_500_raises_scrape_error(http):
     http(_const({}, 500))
     from scrapers import greenhouse

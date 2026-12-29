@@ -18,6 +18,16 @@ log = logging.getLogger(__name__)
 
 BASE_URL = "https://boards-api.greenhouse.io/v1/boards/{slug}/jobs"
 TIMEOUT = 30
+EU_BOARD_PREFIX = "https://job-boards.eu.greenhouse.io/"
+
+
+def _posting_url(job: dict, slug: str, job_id) -> str:
+    """Link to one posting. A board on the EU host has no page under
+    boards.greenhouse.io to rely on, so the address the API gives is used."""
+    given = job.get("absolute_url")
+    if isinstance(given, str) and given.startswith(EU_BOARD_PREFIX):
+        return given
+    return f"https://boards.greenhouse.io/{slug}/jobs/{job_id}"
 
 
 def fetch(company: dict) -> FetchResult:
@@ -61,7 +71,7 @@ def fetch(company: dict) -> FetchResult:
                 "location": location,
                 "department": department,
                 "description": full_text[:8000],
-                "url": f"https://boards.greenhouse.io/{slug}/jobs/{job_id}",
+                "url": _posting_url(job, slug, job_id),
                 "ats": "greenhouse",
                 "is_remote": is_remote(location, title, full_text),
                 "posted_at": (job.get("updated_at") or job.get("first_published") or "")[:19],
