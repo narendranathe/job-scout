@@ -423,6 +423,25 @@ def test_load_sample_corpus_uses_relative_dates_and_marks_source(db_conn):
     assert load_sample_corpus(db_conn, today=TODAY) == 0
 
 
+def test_reloading_sample_corpus_on_a_later_day_moves_company_history(db_conn):
+    def history():
+        rows = db_conn.execute("SELECT * FROM company_daily ORDER BY company, day")
+        return [dict(row) for row in rows]
+
+    load_sample_corpus(db_conn, today=TODAY)
+    first = history()
+    db_conn.execute("INSERT INTO company_daily (company, day, ats, fetch_status) "
+                    "VALUES ('Acme', ?, 'lever', 'ok')", (TODAY.isoformat(),))
+    for later in (1, 2, 3):
+        load_sample_corpus(db_conn, today=TODAY + timedelta(days=later))
+
+    rows = history()
+    assert [row for row in rows if row["company"] == "Acme"]
+    moved = [dict(row, day=(date.fromisoformat(row["day"]) + timedelta(days=3)).isoformat())
+             for row in first]
+    assert [row for row in rows if row["company"] != "Acme"] == moved
+
+
 def test_sample_corpus_shape():
     with open(os.path.join(os.path.dirname(__file__), "..", "config", "sample_corpus.json"),
               encoding="utf-8") as fh:

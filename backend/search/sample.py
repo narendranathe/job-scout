@@ -26,8 +26,8 @@ def load_sample_corpus(conn: sqlite3.Connection, path: str | None = None,
                        today: date | None = None) -> int:
     """Write the sample postings and company history. Returns postings inserted.
 
-    Loading again moves the dates forward to ``today`` and inserts nothing.
-    Commits.
+    Loading again moves the dates forward to ``today`` and inserts no postings.
+    The history of the companies in the file is replaced, not added to. Commits.
     """
     today = today or datetime.now(timezone.utc).date()
     with open(path or DEFAULT_PATH, encoding="utf-8") as fh:
@@ -47,6 +47,10 @@ def load_sample_corpus(conn: sqlite3.Connection, path: str | None = None,
                 (normalise_title(posting["title"]), published, published,
                  _timestamp(today), posting["external_id"]),
             )
+        # Rows are keyed by day, so an earlier load would otherwise stay behind.
+        conn.executemany(
+            "DELETE FROM company_daily WHERE company = ?",
+            [(company,) for company in {row["company"] for row in data["company_daily"]}])
         for row in data["company_daily"]:
             conn.execute(
                 "INSERT OR REPLACE INTO company_daily "
