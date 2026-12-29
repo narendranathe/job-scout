@@ -3,11 +3,12 @@
   "targets": [
     {
       "company": "Jane Street",
-      "ats": "playwright",
+      "ats": "greenhouse",
       "tier": 0,
       "params": {
         "slug": "janestreet"
       },
+      "careers_url": "https://boards.greenhouse.io/janestreet",
       "access": {
         "robots": "unknown",
         "tos": "unreviewed",
@@ -42,11 +43,12 @@
     },
     {
       "company": "AQR Capital",
-      "ats": "playwright",
+      "ats": "greenhouse",
       "tier": 0,
       "params": {
         "slug": "aqr"
       },
+      "careers_url": "https://boards.greenhouse.io/aqr",
       "access": {
         "robots": "unknown",
         "tos": "unreviewed",
@@ -68,11 +70,12 @@
     },
     {
       "company": "Jump Trading",
-      "ats": "playwright",
+      "ats": "greenhouse",
       "tier": 0,
       "params": {
         "slug": "jumptrading"
       },
+      "careers_url": "https://boards.greenhouse.io/jumptrading",
       "access": {
         "robots": "unknown",
         "tos": "unreviewed",
@@ -107,11 +110,12 @@
     },
     {
       "company": "IMC Trading",
-      "ats": "playwright",
+      "ats": "greenhouse",
       "tier": 0,
       "params": {
         "slug": "imc"
       },
+      "careers_url": "https://boards.greenhouse.io/imc",
       "access": {
         "robots": "unknown",
         "tos": "unreviewed",
@@ -120,11 +124,12 @@
     },
     {
       "company": "Bridgewater Associates",
-      "ats": "playwright",
+      "ats": "greenhouse",
       "tier": 0,
       "params": {
-        "slug": "bridgewater"
+        "slug": "bridgewater89"
       },
+      "careers_url": "https://boards.greenhouse.io/bridgewater89",
       "access": {
         "robots": "unknown",
         "tos": "unreviewed",
@@ -133,11 +138,12 @@
     },
     {
       "company": "Flow Traders",
-      "ats": "playwright",
+      "ats": "greenhouse",
       "tier": 0,
       "params": {
         "slug": "flowtraders"
       },
+      "careers_url": "https://boards.greenhouse.io/flowtraders",
       "access": {
         "robots": "unknown",
         "tos": "unreviewed",
@@ -186,11 +192,12 @@
     },
     {
       "company": "OpenAI",
-      "ats": "playwright",
+      "ats": "ashby",
       "tier": 0,
       "params": {
         "slug": "openai"
       },
+      "careers_url": "https://jobs.ashbyhq.com/openai",
       "access": {
         "robots": "unknown",
         "tos": "unreviewed",
@@ -324,11 +331,12 @@
     },
     {
       "company": "Ramp",
-      "ats": "playwright",
+      "ats": "ashby",
       "tier": 1,
       "params": {
         "slug": "ramp"
       },
+      "careers_url": "https://jobs.ashbyhq.com/ramp",
       "access": {
         "robots": "unknown",
         "tos": "unreviewed",
@@ -365,11 +373,12 @@
     },
     {
       "company": "Wiz",
-      "ats": "playwright",
+      "ats": "greenhouse",
       "tier": 1,
       "params": {
-        "slug": "wiz"
+        "slug": "wizinc"
       },
+      "careers_url": "https://boards.greenhouse.io/wizinc",
       "access": {
         "robots": "unknown",
         "tos": "unreviewed",
@@ -571,11 +580,12 @@
     },
     {
       "company": "DoorDash",
-      "ats": "playwright",
+      "ats": "greenhouse",
       "tier": 1,
       "params": {
-        "slug": "doordash"
+        "slug": "doordashusa"
       },
+      "careers_url": "https://boards.greenhouse.io/doordashusa",
       "access": {
         "robots": "unknown",
         "tos": "unreviewed",

@@ -24,7 +24,7 @@ notes: `backend/direct/docs/portals.md`, `backend/direct/dedupe/README.md`,
 
 | Problem | What changed |
 |---------|--------------|
-| The dashboard feed is capped at 500 jobs (`export_data.py` `LIMIT 500`) | The cap is kept, and `api-data.json` now also carries a top-level `total_active` so the dashboard can say how many active jobs are outside the feed. Direct Sourcing keeps every role in its own SQLite store. |
+| The dashboard feed is capped at 1000 jobs (`export_data.py` `FEED_LIMIT`) | The cap is kept, and `api-data.json` now also carries a top-level `total_active` so the dashboard can say how many active jobs are outside the feed. Direct Sourcing keeps every role in its own SQLite store. |
 | About 40 companies collected | `backend/config/companies.py` plus `backend/direct/targets/*.json` (see below) |
 | Workday thin, Eightfold / Oracle HCM / sitemap portals absent | Collectors for Greenhouse, Lever, Ashby, BambooHR, SmartRecruiters (blocked by its robots.txt), Workday, Eightfold, Oracle HCM and sitemap + JSON-LD portals |
 | Tenant migration silently rots endpoints (Walmart Workday `wd1` -> `wd504`) | Coverage status `tenant_migrated` and an alarm; Workday tries the configured instance, then a bounded set of probes, and caches the instance it discovered |
@@ -277,7 +277,7 @@ serves the same data at `GET /api/direct/coverage` and `GET /api/direct/roles`
 (404 with a hint when nothing was exported; `import server` never imports
 `direct`). The exporter drops private reasons and dedupe detail. The new tab needs
 the `VITE_SUPABASE_*` variables at build time like the rest of the app, and shows a
-feed-cap notice when `api-data.json` carries `total_active` above the 500 rows
+feed-cap notice when `api-data.json` carries `total_active` above the 1000 rows
 shown. `direct-sweep.yml` uploads the export as the `direct-coverage` artifact;
 wiring that artifact into the Pages build is a maintainer follow-up (see
 `specs/README.md`).

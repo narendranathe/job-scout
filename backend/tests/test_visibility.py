@@ -11,7 +11,7 @@ from core import scrape_orchestrator, visibility
 from core.relevance import RelevanceEngine
 from core.scrape_orchestrator import run_scrape
 from core.state import State
-from export_data import export
+from export_data import FEED_LIMIT, export
 from scrapers import playwright_scraper as pw
 from scrapers.utils import FetchResult
 from storage.db import get_conn, get_stats, init_db, upsert_job
@@ -191,11 +191,11 @@ def _store(conn, ext_id, title, score, **extra):
 
 @pytest.fixture
 def mixed_db(tmp_path):
-    """600 hidden rows that outrank the 2 visible ones."""
+    """More hidden rows than the feed holds, all outranking the 2 visible ones."""
     path = str(tmp_path / "mixed.db")
     init_db(path)
     conn = get_conn(path)
-    for n in range(600):
+    for n in range(FEED_LIMIT + 100):
         _store(conn, f"hidden-{n}", "Product Designer", 0.99, salary_max=900000,
                location="Atlantis", company="HiddenCo")
     _store(conn, "low", "Data Engineer", 0.1, location="Atlantis")

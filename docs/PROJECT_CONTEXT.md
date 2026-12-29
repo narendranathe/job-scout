@@ -53,6 +53,7 @@ The dashboard sends the saved API token (browser storage key `vault_token`, set 
 
 ## What was done (newest first)
 
+- 2026-12-29, PR #196: ten companies moved from browser pages to public job-board APIs (OpenAI, Ramp, DoorDash, Wiz, Jane Street, AQR, Jump, IMC, Bridgewater, Flow Traders); the feed cap went from 500 to 1000 (`FEED_LIMIT` in `backend/export_data.py`) by the owner's choice. First scheduled run: 682 to 876 active jobs, all listed, 70 companies, feed 6.6 MB. Jane Street and Bridgewater are read but nothing reaches the score threshold. Role Radar reads at most 15 MB of the feed.
 - 2026-12-29, PR #195: the public feed (API and static file) carries no application data; the dashboard derives job status from the owner's own tracker rows, matching by id then content hash. Confirmed on the live API and site.
 - 2026-12-29, PR #194 (another session): v4 groundwork for #139 to #141 (shared contracts, versioned migrations, taxonomy, safe search queries).
 - 2026-12-23, PRs #188 and #189: the Pages deploy retries once after the transient "Fetching artifact metadata failed" error (it did so on its first real run and recovered), and the bot's data commit is rebased onto main before the push. The Jobs tab has a "New since last visit (N)" chip (a visit ends after 30 minutes of no activity; the baseline is the end of the previous visit; hidden on a first visit or when N is 0), and the theme (system default until toggled), sort order and last tab (URL hash) are remembered. Filters and search are deliberately not remembered. Checked live in a headless browser.
@@ -66,13 +67,11 @@ The dashboard sends the saved API token (browser storage key `vault_token`, set 
 
 ## Open work, in rough order
 
-Held for an owner decision: PR #196 reads ten public job boards (OpenAI, DoorDash and others). It would add 128 jobs to the 500-job feed and push 128 out (OpenAI would hold 102 places). Merge it together with a change to the limit. Descriptions are about 84% of the feed size, so listing 1000 jobs with shorter text for the lower ranks is possible.
-
 Also open: `POST /api/login` has no limit on wrong PIN tries (matters only if a PIN is set). Questions for the owner: whether the scorer should again assume visa sponsorship and preferred cities (both were turned off by PR #176), and whether to take the smaller search path instead of the full v4 stack.
 
 0. Direct Sourcing, owner side (nothing in the repo blocks these): run a sweep, then `python -m direct calibrate --target-pass-count N` and `--write` once the report has no warnings, then re-sweep and look at a dry-run digest. Read the Terms pages of the 11 enabled targets that are still `unreviewed` (the record says which; unreadable pages were not stamped). The `direct-sweep.yml` workflow is disabled on purpose; turn it on only after the first-run steps in `docs/direct-sourcing.md`.
 1. Wire dream-job alerts into the scheduled scrape (needs a Discord webhook or Telegram bot as a GitHub secret; none is set anywhere today).
-2. The feed holds the top 500 jobs by score, so a new low-score job never reaches the dashboard and "new since last visit" cannot show it. Add every job first seen in the last 48 hours on top of the 500, show "500 of N", and consider a slim list of all active jobs without descriptions.
+2. The feed lists up to 1000 jobs. If active jobs pass that, or the file nears 15 MB, split descriptions out of the list. Companies still not collected are listed in `backend/scrapers/playwright_scraper.py` (`NOT_COLLECTED`), for example Uber, Snowflake, Microsoft and Salesforce.
 3. Per-company coverage on the Companies tab and a "check manually" row for sites that cannot be scraped (most quant firm career pages return nothing).
 4. One-click "apply with top resume" that records the resume used; merge the Tracker and Pipeline tabs.
 5. A durable home for the vault PDFs: the Supabase `resumes` bucket has backup code and the project is restored, but nothing calls the backup on a schedule. Free Supabase projects pause after about a week idle.

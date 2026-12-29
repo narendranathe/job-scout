@@ -24,15 +24,6 @@ log = logging.getLogger(__name__)
 
 PLAYWRIGHT_TARGETS = [
     {
-        "name": "Jane Street",
-        "ats": "custom",
-        "tier": "platinum",
-        "url": "https://www.janestreet.com/join-jane-street/open-roles/",
-        "job_container": ".opportunity-row, .job-listing, [data-role]",
-        "title_selector": ".opportunity-title, .job-title, h3",
-        "link_selector": "a[href]",
-    },
-    {
         "name": "Two Sigma",
         "ats": "custom",
         "tier": "platinum",
@@ -43,6 +34,7 @@ PLAYWRIGHT_TARGETS = [
     },
     {
         "name": "HRT",
+        "company": "Hudson River Trading",  # its name in config/companies.py
         "ats": "custom",
         "tier": "platinum",
         "url": "https://www.hudsonrivertrading.com/careers/",
@@ -57,24 +49,6 @@ PLAYWRIGHT_TARGETS = [
         "url": "https://www.deshaw.com/careers/choose-your-path",
         "job_container": ".position-item, .job-card, .opening",
         "title_selector": ".position-title, .job-name, h4",
-        "link_selector": "a[href]",
-    },
-    {
-        "name": "AQR",
-        "ats": "custom",
-        "tier": "platinum",
-        "url": "https://careers.aqr.com/jobs",
-        "job_container": ".job-result, .position-row, li.opening",
-        "title_selector": ".job-title, .position-name, a.job-link",
-        "link_selector": "a[href]",
-    },
-    {
-        "name": "Jump Trading",
-        "ats": "custom",
-        "tier": "platinum",
-        "url": "https://www.jumptrading.com/careers/",
-        "job_container": ".job-row, .career-item, .opening-card",
-        "title_selector": ".job-title, .role-title, h3",
         "link_selector": "a[href]",
     },
     # ── Expanded quant/HFT/market-maker coverage ──
@@ -94,33 +68,6 @@ PLAYWRIGHT_TARGETS = [
         "url": "https://careers.sig.com/job-search",
         "job_container": ".job-result, .career-listing, .vacancy-row, tr[class*='job']",
         "title_selector": ".job-title, .position-name, h3, td.title",
-        "link_selector": "a[href]",
-    },
-    {
-        "name": "IMC Trading",
-        "ats": "custom",
-        "tier": "platinum",
-        "url": "https://careers.imc.com/us/en/search-results",
-        "job_container": ".job-listing, .phenom-card, li[class*='job'], .job-item",
-        "title_selector": ".job-title, .card-title, h3, .position-title",
-        "link_selector": "a[href]",
-    },
-    {
-        "name": "Bridgewater Associates",
-        "ats": "custom",
-        "tier": "platinum",
-        "url": "https://www.bridgewater.com/career-opportunities/open-roles",
-        "job_container": ".job-card, .role-card, .opening-row, [class*='position']",
-        "title_selector": ".job-title, .role-title, h3, h4",
-        "link_selector": "a[href]",
-    },
-    {
-        "name": "Flow Traders",
-        "ats": "custom",
-        "tier": "platinum",
-        "url": "https://www.flowtraders.com/careers/vacancies",
-        "job_container": ".vacancy-item, .job-listing, .career-item, article[class*='job']",
-        "title_selector": ".vacancy-title, .job-title, h3, h2",
         "link_selector": "a[href]",
     },
     {
@@ -233,16 +180,23 @@ PLAYWRIGHT_TARGETS = [
         "title_selector": ".job-title, h3, .position-title",
         "link_selector": "a[href*='/job/']",
     },
-    {
-        "name": "OpenAI",
-        "ats": "custom",
-        "tier": "platinum",
-        "url": "https://openai.com/careers/",
-        "job_container": "[class*='PostingCard'], .job-listing, [data-id], li[class*='job']",
-        "title_selector": "[class*='PostingTitle'], h3, .job-title",
-        "link_selector": "a[href*='/careers/']",
-    },
 ]
+
+# Companies marked "playwright" in config/companies.py that have no target
+# above and no API scraper, so none of their jobs are collected. Each needs one
+# or the other before it shows up in the feed.
+NOT_COLLECTED = {
+    "Citadel": "own careers site; no public job feed found",
+    "Confluent": "own careers site; its old Greenhouse board answers 404",
+    "Fidelity": "own careers site; no public job feed found",
+    "Grubhub": "own careers site; no public job feed found",
+    "Microsoft": "Eightfold portal; no scraper for it here (Direct Sourcing reads it)",
+    "Rippling": "Rippling's own job system; no scraper for it",
+    "Salesforce": "Workday board that often refuses GitHub's addresses",
+    "Snowflake": "Phenom careers site; no scraper for it",
+    "Uber": "own careers site; its robots.txt disallows the search API",
+    "dbt Labs": "its Greenhouse job-board API answers 404",
+}
 
 # ---------------------------------------------------------------------------
 # Helpers

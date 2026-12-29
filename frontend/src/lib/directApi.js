@@ -71,7 +71,7 @@ export async function fetchCoverage({ signal, allowSample = false } = {}) {
 export const schemaIsNewer = (doc) => !!doc && Number(doc.schema_version) > SUPPORTED_SCHEMA;
 
 /**
- * Feed-cap notice input: api-data.json is capped at 500 rows; once the export
+ * Feed-cap notice input: api-data.json is capped at 1000 rows; once the export
  * adds the active-jobs total we can say how many are invisible.
  * Returns null (notice hidden) when no total is provided.
  */

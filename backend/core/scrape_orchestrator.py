@@ -197,7 +197,9 @@ class _Run:
         else:
             status = "ok"
             if not self.pending[name] and name not in self.unread_sources:
-                closed = ingest.close_missing(conn, name, self.seen[name])
+                # Rows stored under an earlier name close by the same rule.
+                for stored in (name, *company.get("former_names", ())):
+                    closed += ingest.close_missing(conn, stored, self.seen[name])
         ingest.record_company_day(conn, name, ats, status, found,
                                   self.committed["new"], closed)
         conn.commit()

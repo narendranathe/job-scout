@@ -264,18 +264,20 @@ def notify_dream_job(job: dict) -> bool:
 
 def alert_high_error_rate(stats: dict):
     """
-    Fire Discord alert if >10% of scraped companies errored.
-    stats dict must contain 'companies' (int) and 'errors' (int).
+    Fire Discord alert if >10% of scraped companies were not read in full,
+    because the fetch failed or returned only part of the board.
+    stats dict must contain 'companies' (int) and 'unread' (int).
     """
     companies = stats.get("companies", 0)
-    errors = stats.get("errors", 0)
-    if companies == 0 or errors / companies <= 0.10:
+    unread = stats.get("unread", 0)
+    if companies == 0 or unread / companies <= 0.10:
         return
 
-    error_pct = round(errors / companies * 100)
+    unread_pct = round(unread / companies * 100)
     msg = (
-        f"**JobScout scrape error rate: {error_pct}%**\n"
-        f"Companies attempted: {companies} | Errors: {errors}\n"
+        f"**JobScout scrape error rate: {unread_pct}%**\n"
+        f"Companies attempted: {companies} | Not read in full: {unread} "
+        f"(failed fetches: {stats.get('errors', 0)})\n"
         f"Cycle: {stats.get('cycle', '?')} | New jobs found: {stats.get('new', 0)}"
     )
     _send_discord_message(msg)
