@@ -21,23 +21,15 @@ def test_export_includes_cycle_counter():
         assert data["metadata"]["cycle_counter"] == 7
 
 
-def test_load_cycle_from_json():
-    """_load_cycle_counter() must read metadata.cycle_counter from api-data.json.
+def test_next_cycle_reads_and_increments_meta(db_conn):
+    """The cycle counter lives in the database and survives between runs."""
+    from core import scrape_orchestrator as orch
+    from storage.db import meta_get, meta_set
 
-    Moved from main.py to core/scrape_orchestrator in #21 so the CLI and
-    Flask handler share the same cycle-counter source.
-    """
-    import tempfile
-    from pathlib import Path
-    with tempfile.TemporaryDirectory() as d:
-        json_path = os.path.join(d, "api-data.json")
-        with open(json_path, "w") as f:
-            json.dump({"metadata": {"cycle_counter": 42}}, f)
-        from core import scrape_orchestrator as orch
-        original = orch._JSON_OUTPUT_PATH
-        orch._JSON_OUTPUT_PATH = Path(json_path)
-        try:
-            result = orch._load_cycle_counter()
-        finally:
-            orch._JSON_OUTPUT_PATH = original
-        assert result == 43, f"Expected 43 (42+1), got {result}"
+    meta_set(db_conn, "cycle_counter", "42")
+    db_conn.commit()
+
+    assert orch._next_cycle(db_conn) == 43
+    assert orch._next_cycle(db_conn) == 44
+    assert meta_get(db_conn, "cycle_counter") == "44"
+    assert not db_conn.in_transaction
