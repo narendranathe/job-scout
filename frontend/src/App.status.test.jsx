@@ -248,6 +248,31 @@ describe('job status comes from the owner\'s applications (App with stubbed fetc
     await unmount()
   })
 
+  it('leaves the server row the newer one after the Applied button, so its notes survive', async () => {
+    // A server that stamps the row when the request reaches it, with time on
+    // the wire both ways.
+    const plain = globalThis.fetch
+    const wire = () => new Promise((r) => setTimeout(r, 10))
+    globalThis.fetch = vi.fn(async (url, init = {}) => {
+      if (String(url).endsWith('/api/applications') && init.method === 'POST') {
+        await wire()
+        listRows = [{ ...JSON.parse(init.body), notes: 'written on another device', updated_at: new Date().toISOString() }]
+        await wire()
+      }
+      return plain(url, init)
+    })
+    const first = await mountApp()
+    await openCardAndClick(first.host, 'alpha', 'Applied')
+    await first.unmount()
+    document.body.innerHTML = ''
+
+    seen = []
+    const second = await mountApp()
+    expect(seen.filter((c) => c.url.endsWith('/api/applications/import'))).toHaveLength(0)
+    expect(stored()['job-alpha']).toMatchObject({ notes: 'written on another device', content_hash: 'hash-alpha' })
+    await second.unmount()
+  })
+
   it('leaves the card alone when the server refuses the Applied button', async () => {
     const { host, unmount } = await mountApp()
     ownerStatus = 401
