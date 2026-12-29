@@ -69,3 +69,65 @@ def test_no_duplicate_company_names():
     counts = Counter(c["name"] for c in COMPANIES)
     dupes = {n: c for n, c in counts.items() if c > 1}
     assert not dupes, f"Duplicate company names: {dupes}"
+
+
+# ─── Public job boards read through the API ───
+# Large employers that were marked for the browser although their board has a
+# public API that an existing scraper reads. (ats, slug, tier)
+
+READ_BY_API = {
+    "OpenAI": ("ashby", "openai", 0),
+    "Ramp": ("ashby", "ramp", 1),
+    "DoorDash": ("greenhouse", "doordashusa", 1),
+    "Wiz": ("greenhouse", "wizinc", 1),
+    "Jane Street": ("greenhouse", "janestreet", 0),
+    "AQR Capital": ("greenhouse", "aqr", 0),
+    "Jump Trading": ("greenhouse", "jumptrading", 0),
+    "IMC Trading": ("greenhouse", "imc", 0),
+    "Bridgewater Associates": ("greenhouse", "bridgewater89", 0),
+    "Flow Traders": ("greenhouse", "flowtraders", 0),
+}
+
+
+def test_public_boards_are_read_by_api_and_keep_their_tier():
+    from config.companies import COMPANIES
+    by_name = {c["name"]: c for c in COMPANIES}
+    got = {n: (by_name[n]["ats"], by_name[n]["slug"], by_name[n]["tier"]) for n in READ_BY_API}
+    assert got == READ_BY_API
+
+
+def test_every_api_company_has_a_supported_scraper_and_a_slug():
+    from config.companies import COMPANIES
+    from core import scrape_orchestrator
+
+    scrape_orchestrator._load_scrapers()
+    bad = [
+        c["name"] for c in COMPANIES
+        if c["ats"] != "playwright"
+        and (c["ats"] not in scrape_orchestrator.SCRAPERS or not c.get("slug", "").strip())
+    ]
+    assert bad == []
+
+
+def _browser_target_companies():
+    """Company names that have a browser target. A target carries "company"
+    when the name it stores on jobs differs from the one in COMPANIES."""
+    from scrapers.playwright_scraper import PLAYWRIGHT_TARGETS
+    return {t.get("company", t["name"]) for t in PLAYWRIGHT_TARGETS}
+
+
+def test_no_company_is_both_api_scraped_and_a_browser_target():
+    """A browser read that fails marks its company unread for the whole run, so
+    a target left behind would stop an API company's jobs from ever closing."""
+    from config.companies import COMPANIES
+    from scrapers.playwright_scraper import PLAYWRIGHT_TARGETS
+
+    api_names = {
+        name
+        for c in COMPANIES if c["ats"] != "playwright"
+        for name in (c["name"], *c.get("former_names", []))
+    }
+    target_names = {t["name"] for t in PLAYWRIGHT_TARGETS} | _browser_target_companies()
+    assert api_names & target_names == set()
+    browser = {c["name"] for c in COMPANIES if c["ats"] == "playwright"}
+    assert _browser_target_companies() - browser == set()
