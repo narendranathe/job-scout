@@ -1,0 +1,370 @@
+# Career-field taxonomy used by search/taxonomy.py.
+#
+# query_aliases: words and phrases a user types that point at the family.
+# title_phrases: phrases that appear in job titles (weight 1.0 when found in order).
+# title_tokens: single words that mark the family in a title (weight 0.8).
+# departments: department names that point at the family (weight 0.5).
+# related: ids of neighbouring families. typical_skills: ids from skills.toml.
+# The opaque filename codes in role_taxonomy.py (SE, SDE, AE, DA, DQ, BE, PE, AS, AIQ, SA, PM, DS, DE, MLE) are not aliases.
+
+version = 1
+
+[[family]]
+id = "data_engineering"
+label = "Data Engineering"
+query_aliases = ["data engineering", "data engineer", "etl developer", "data platform", "data pipelines", "big data"]
+title_phrases = ["data engineer", "data engineering", "data platform engineer", "etl developer", "etl engineer", "big data engineer", "data infrastructure engineer", "data pipeline engineer", "data warehouse engineer", "data architect", "database engineer", "database administrator", "data ops engineer", "streaming engineer", "software engineer data"]
+title_tokens = ["dba", "etl", "dataops"]
+departments = ["data engineering", "data platform", "data infrastructure", "data"]
+related = ["analytics_engineering", "data_science", "ml_infrastructure", "infrastructure_sre"]
+typical_skills = ["python", "sql", "spark", "kafka", "airflow", "dbt", "snowflake", "databricks", "aws", "etl", "data modeling", "data warehouse", "data lake"]
+
+[[family]]
+id = "data_science"
+label = "Data Science"
+query_aliases = ["data science", "data scientist", "applied science", "statistician"]
+title_phrases = ["data scientist", "data science", "applied data scientist", "decision scientist", "research data scientist", "statistician", "statistical analyst", "quantitative data scientist", "marketing scientist", "economist"]
+title_tokens = ["statistician", "econometrician"]
+departments = ["data science", "decision science", "data"]
+related = ["data_analytics", "ml_engineering", "ai_research", "quant_research"]
+typical_skills = ["python", "r", "sql", "statistics", "machine learning", "pandas", "scikit-learn", "a/b testing", "causal inference", "hypothesis testing", "data visualization", "jupyter"]
+
+[[family]]
+id = "data_analytics"
+label = "Data Analytics"
+query_aliases = ["data analytics", "data analyst", "business intelligence", "bi developer", "reporting analyst"]
+title_phrases = ["data analyst", "data analytics", "analytics analyst", "business intelligence analyst", "business intelligence developer", "bi analyst", "bi developer", "reporting analyst", "product analyst", "insights analyst", "marketing analyst", "business analyst", "operations analyst", "financial data analyst", "analytics manager", "growth analyst"]
+title_tokens = ["analyst"]
+departments = ["analytics", "data analytics", "business intelligence", "insights", "data"]
+related = ["analytics_engineering", "data_science", "finance_accounting"]
+typical_skills = ["sql", "excel", "tableau", "powerbi", "looker", "data visualization", "python", "business intelligence", "kpi", "product analytics", "statistics", "google analytics"]
+
+[[family]]
+id = "analytics_engineering"
+label = "Analytics Engineering"
+query_aliases = ["analytics engineering", "analytics engineer"]
+title_phrases = ["analytics engineer", "analytics engineering", "analytical engineer", "bi engineer", "business intelligence engineer", "data modeler", "data modeling engineer", "semantic layer engineer"]
+title_tokens = []
+departments = ["analytics engineering"]
+related = ["data_engineering", "data_analytics"]
+typical_skills = ["sql", "dbt", "data modeling", "snowflake", "bigquery", "looker", "airflow", "git", "data quality", "python", "data warehouse"]
+
+[[family]]
+id = "ml_engineering"
+label = "Machine Learning Engineering"
+query_aliases = ["ai", "ml", "machine learning", "machine learning engineer", "ml engineer", "applied ml", "deep learning", "nlp", "computer vision"]
+title_phrases = ["machine learning engineer", "ml engineer", "applied machine learning engineer", "deep learning engineer", "nlp engineer", "computer vision engineer", "applied ml engineer", "ml software engineer", "machine learning software engineer", "recommendation engineer", "ranking engineer", "ml scientist", "machine learning scientist", "software engineer machine learning", "software engineer ml", "applied scientist ml"]
+title_tokens = ["mlengineer"]
+departments = ["machine learning", "ml", "applied ml", "applied machine learning"]
+related = ["ml_infrastructure", "ai_engineering", "ai_research", "data_science"]
+typical_skills = ["python", "pytorch", "tensorflow", "machine learning", "deep learning", "scikit-learn", "sql", "mlops", "feature engineering", "nlp", "computer vision", "model serving"]
+
+[[family]]
+id = "ml_infrastructure"
+label = "ML Infrastructure"
+query_aliases = ["ai", "ml", "mlops", "ml infrastructure", "ml platform", "ai infrastructure", "ai platform"]
+title_phrases = ["ml infrastructure engineer", "machine learning infrastructure engineer", "ml platform engineer", "mlops engineer", "machine learning platform engineer", "ai infrastructure engineer", "ai platform engineer", "gpu infrastructure engineer", "training infrastructure engineer", "inference engineer", "ml systems engineer", "ml performance engineer", "ml ops engineer", "model serving engineer", "ml compiler engineer"]
+title_tokens = ["mlops"]
+departments = ["ml infrastructure", "ml platform", "ai infrastructure", "ai platform"]
+related = ["ml_engineering", "infrastructure_sre", "ai_research", "data_engineering"]
+typical_skills = ["python", "kubernetes", "docker", "mlops", "pytorch", "cuda", "gpu", "distributed training", "model serving", "aws", "terraform", "ray", "c++", "distributed systems"]
+
+[[family]]
+id = "ai_research"
+label = "AI Research"
+query_aliases = ["ai", "ai research", "ai researcher", "research scientist", "research engineer", "machine learning research", "ml research"]
+title_phrases = ["research engineer", "research scientist", "member of technical staff", "ai researcher", "ai research scientist", "machine learning researcher", "ml researcher", "applied scientist", "applied research scientist", "research fellow", "ai research engineer", "alignment researcher", "interpretability researcher", "research lead"]
+title_tokens = ["mts", "pretraining", "posttraining", "interpretability"]
+departments = ["ai research", "research", "machine learning research", "alignment"]
+related = ["ml_engineering", "ai_engineering", "ml_infrastructure", "quant_research", "data_science"]
+typical_skills = ["python", "pytorch", "jax", "deep learning", "machine learning", "reinforcement learning", "transformers", "llm", "distributed training", "statistics", "linear algebra", "cuda", "nlp"]
+
+[[family]]
+id = "ai_engineering"
+label = "AI Engineering"
+query_aliases = ["ai", "ai engineering", "ai engineer", "generative ai", "genai", "llm", "llm engineer", "applied ai"]
+title_phrases = ["ai engineer", "ai software engineer", "applied ai engineer", "generative ai engineer", "genai engineer", "llm engineer", "prompt engineer", "forward deployed engineer", "agent engineer", "ai solutions engineer", "ai product engineer", "software engineer ai", "software engineer llm", "conversational ai engineer", "ai developer"]
+title_tokens = ["genai"]
+departments = ["ai engineering", "applied ai", "generative ai"]
+related = ["ml_engineering", "software_backend", "solutions_engineering", "ai_research"]
+typical_skills = ["python", "typescript", "llm", "generative ai", "rag", "prompt engineering", "langchain", "embeddings", "vector database", "ai agents", "fine-tuning", "llm evaluation", "openai api", "claude api", "rest api"]
+
+[[family]]
+id = "software_backend"
+label = "Backend Software Engineering"
+query_aliases = ["swe", "backend", "back end", "backend engineer", "backend developer", "software engineer", "software engineering", "software developer"]
+title_phrases = ["backend engineer", "back end engineer", "backend developer", "back end developer", "software engineer", "software developer", "software development engineer", "server engineer", "api engineer", "backend software engineer", "java developer", "python developer", "golang developer", "go developer", "services engineer", "systems engineer software", "c++ developer", "c++ engineer", "c# developer", ".net developer", "net developer", "ruby developer", "php developer"]
+title_tokens = ["backend"]
+departments = ["backend", "software engineering", "software development", "platform engineering"]
+related = ["software_fullstack", "infrastructure_sre", "software_frontend", "data_engineering"]
+typical_skills = ["python", "java", "go", "sql", "postgresql", "rest api", "microservices", "docker", "kubernetes", "aws", "distributed systems", "system design", "git", "ci/cd", "redis", "kafka"]
+
+[[family]]
+id = "software_frontend"
+label = "Frontend Software Engineering"
+query_aliases = ["swe", "frontend", "front end", "front-end", "frontend engineer", "frontend developer", "ui engineer", "web developer"]
+title_phrases = ["frontend engineer", "front end engineer", "frontend developer", "front end developer", "ui engineer", "ui developer", "web developer", "web engineer", "javascript developer", "react developer", "frontend software engineer", "design engineer", "software engineer frontend", "software engineer front end", "software engineer web", "user interface engineer"]
+title_tokens = ["frontend"]
+departments = ["frontend", "front end", "web development", "ui engineering"]
+related = ["software_fullstack", "product_design", "mobile"]
+typical_skills = ["javascript", "typescript", "react", "html", "css", "next.js", "redux", "webpack", "jest", "web accessibility", "responsive design", "graphql", "figma"]
+
+[[family]]
+id = "software_fullstack"
+label = "Full-Stack Software Engineering"
+query_aliases = ["swe", "fullstack", "full stack", "full-stack", "full stack engineer", "full stack developer", "software engineer", "software developer"]
+title_phrases = ["full stack engineer", "fullstack engineer", "full stack developer", "fullstack developer", "software engineer", "software developer", "product engineer", "founding engineer", "generalist engineer", "full stack software engineer", "software engineer full stack", "web application developer", "application developer", "application engineer"]
+title_tokens = ["fullstack"]
+departments = ["full stack", "fullstack", "software engineering", "product engineering"]
+related = ["software_backend", "software_frontend", "mobile", "ai_engineering"]
+typical_skills = ["javascript", "typescript", "react", "node.js", "python", "sql", "postgresql", "rest api", "graphql", "docker", "aws", "git", "html", "css", "ci/cd"]
+
+[[family]]
+id = "mobile"
+label = "Mobile Engineering"
+query_aliases = ["mobile", "mobile engineer", "mobile developer", "ios", "android", "ios engineer", "android engineer"]
+title_phrases = ["mobile engineer", "mobile developer", "ios engineer", "ios developer", "android engineer", "android developer", "mobile software engineer", "software engineer ios", "software engineer android", "software engineer mobile", "react native developer", "flutter developer", "swift developer", "kotlin developer", "mobile application developer"]
+title_tokens = ["ios", "android", "flutter"]
+departments = ["mobile", "ios", "android", "mobile engineering"]
+related = ["software_frontend", "software_fullstack"]
+typical_skills = ["swift", "kotlin", "ios", "android", "swiftui", "jetpack compose", "react native", "flutter", "rest api", "git", "unit testing", "ci/cd", "objective-c"]
+
+[[family]]
+id = "infrastructure_sre"
+label = "Infrastructure and Site Reliability"
+query_aliases = ["sre", "devops", "site reliability", "site reliability engineer", "infrastructure engineer", "platform engineer", "cloud engineer", "devops engineer"]
+title_phrases = ["site reliability engineer", "site reliability engineering", "devops engineer", "infrastructure engineer", "platform engineer", "cloud engineer", "cloud infrastructure engineer", "systems administrator", "systems engineer", "network engineer", "release engineer", "build engineer", "production engineer", "reliability engineer", "cloud architect", "kubernetes engineer", "infrastructure software engineer", "devsecops engineer", "systems reliability engineer"]
+title_tokens = ["sre", "devops", "sysadmin"]
+departments = ["infrastructure", "site reliability", "devops", "platform", "cloud infrastructure", "it operations"]
+related = ["security", "software_backend", "ml_infrastructure", "data_engineering"]
+typical_skills = ["linux", "kubernetes", "docker", "terraform", "aws", "azure", "gcp", "ci/cd", "python", "bash", "prometheus", "observability", "ansible", "networking", "sre", "incident response"]
+
+[[family]]
+id = "security"
+label = "Security"
+query_aliases = ["security", "cybersecurity", "cyber security", "information security", "infosec", "appsec", "security engineer", "security analyst"]
+title_phrases = ["security engineer", "security analyst", "information security analyst", "cybersecurity analyst", "cyber security engineer", "application security engineer", "product security engineer", "security architect", "penetration tester", "threat researcher", "detection engineer", "incident responder", "soc analyst", "security researcher", "cloud security engineer", "grc analyst", "security operations engineer", "vulnerability researcher", "trust and safety engineer", "ciso"]
+title_tokens = ["infosec", "appsec", "pentester", "cybersecurity", "ciso"]
+departments = ["security", "information security", "cybersecurity", "trust and safety", "security engineering"]
+related = ["infrastructure_sre", "software_backend", "legal"]
+typical_skills = ["security engineering", "penetration testing", "threat modeling", "siem", "owasp", "vulnerability management", "iam", "cryptography", "cloud security", "incident response", "python", "linux", "soc 2"]
+
+[[family]]
+id = "quant_research"
+label = "Quantitative Research"
+query_aliases = ["quant", "quant research", "quantitative research", "quantitative researcher", "quant researcher", "systematic research", "alpha research"]
+title_phrases = ["quantitative researcher", "quantitative research", "quant researcher", "quant research", "quantitative analyst", "quant analyst", "systematic researcher", "alpha researcher", "research analyst quant", "quantitative strategist", "strat", "portfolio researcher", "quantitative research analyst", "quantitative research associate", "risk quant"]
+title_tokens = ["quant", "quants"]
+departments = ["quantitative research", "quant research", "research quant"]
+related = ["quant_development", "data_science", "ai_research", "finance_accounting"]
+typical_skills = ["python", "statistics", "quantitative", "backtesting", "time series", "linear algebra", "numerical methods", "monte carlo", "pandas", "numpy", "systematic", "risk modeling", "portfolio optimization", "econometrics", "c++"]
+
+[[family]]
+id = "quant_development"
+label = "Quantitative Development"
+query_aliases = ["quant", "quant developer", "quant development", "quantitative developer", "quant engineer", "trading engineer", "trading systems"]
+title_phrases = ["quantitative developer", "quant developer", "quant engineer", "quantitative engineer", "trading engineer", "trading systems engineer", "low latency engineer", "low latency developer", "execution engineer", "market data engineer", "algorithmic trading developer", "trading software engineer", "front office developer", "quantitative software engineer", "hft engineer", "strats developer"]
+title_tokens = ["quant"]
+departments = ["quantitative development", "quant development", "trading technology", "trading"]
+related = ["quant_research", "software_backend", "infrastructure_sre"]
+typical_skills = ["c++", "python", "low latency", "high performance", "concurrency", "algorithmic trading", "hft", "kdb+", "linux", "networking", "distributed systems", "systematic", "algorithm", "real-time"]
+
+[[family]]
+id = "product_management"
+label = "Product Management"
+query_aliases = ["product management", "product manager", "product owner", "product lead"]
+title_phrases = ["product manager", "product management", "product owner", "associate product manager", "group product manager", "technical product manager", "senior product manager", "principal product manager", "product lead", "head of product", "director of product", "product operations", "growth product manager", "ai product manager", "chief product officer"]
+title_tokens = []
+departments = ["product", "product management"]
+related = ["technical_program_management", "product_design", "business_operations", "marketing"]
+typical_skills = ["product management", "roadmapping", "product requirements", "stakeholder management", "okrs", "a/b testing", "product analytics", "sql", "user research", "agile", "jira", "strategic planning"]
+
+[[family]]
+id = "technical_program_management"
+label = "Technical Program Management"
+query_aliases = ["technical program management", "technical program manager", "tpm", "program manager", "program management", "project manager"]
+title_phrases = ["technical program manager", "technical program management", "program manager", "program management", "project manager", "project management", "delivery manager", "engineering program manager", "release manager", "technical project manager", "senior program manager", "portfolio manager program", "scrum master", "agile coach", "delivery lead", "implementation manager"]
+title_tokens = ["tpm", "pmo"]
+departments = ["program management", "project management", "technical program management", "pmo"]
+related = ["product_management", "business_operations", "engineering_management"]
+typical_skills = ["program management", "agile", "scrum", "jira", "stakeholder management", "release management", "risk management", "budget management", "okrs", "vendor management", "change management", "technical writing"]
+
+[[family]]
+id = "product_design"
+label = "Product Design"
+query_aliases = ["product design", "product designer", "ux design", "ux designer", "ui design", "ui designer", "visual design", "interaction design", "designer"]
+title_phrases = ["product designer", "product design", "ux designer", "ui designer", "ux ui designer", "interaction designer", "visual designer", "brand designer", "graphic designer", "design lead", "design manager", "content designer", "ux writer", "motion designer", "design systems designer", "senior designer", "head of design", "creative director", "art director", "industrial designer"]
+title_tokens = ["designer"]
+departments = ["design", "product design", "brand design", "creative"]
+related = ["ux_research", "software_frontend", "product_management", "marketing"]
+typical_skills = ["figma", "prototyping", "interaction design", "visual design", "design systems", "information architecture", "user research", "usability testing", "web accessibility", "adobe creative suite", "motion design", "responsive design"]
+
+[[family]]
+id = "ux_research"
+label = "UX Research"
+query_aliases = ["ux research", "ux researcher", "user research", "user researcher", "design research"]
+title_phrases = ["ux researcher", "user researcher", "ux research", "user research", "design researcher", "research operations", "researchops", "usability researcher", "quantitative ux researcher", "qualitative researcher", "customer researcher", "human factors researcher", "human factors engineer", "market researcher"]
+title_tokens = ["researchops"]
+departments = ["user research", "ux research", "research operations", "design research"]
+related = ["product_design", "data_science", "marketing"]
+typical_skills = ["user research", "usability testing", "survey design", "qualitative research", "statistics", "a/b testing", "market research", "interviewing", "r", "accessibility design", "figma"]
+
+[[family]]
+id = "solutions_engineering"
+label = "Solutions Engineering"
+query_aliases = ["solutions engineering", "solutions engineer", "sales engineer", "solutions architect", "pre-sales", "presales", "technical account manager", "forward deployed"]
+title_phrases = ["solutions engineer", "solutions engineering", "sales engineer", "sales engineering", "solutions architect", "solution architect", "customer engineer", "pre sales engineer", "presales engineer", "technical account manager", "technical solutions engineer", "field engineer", "implementation engineer", "integration engineer", "technical consultant", "customer solutions engineer", "partner engineer", "professional services engineer", "forward deployed engineer"]
+title_tokens = ["presales", "tam"]
+departments = ["solutions engineering", "sales engineering", "solutions", "professional services", "pre-sales"]
+related = ["sales", "customer_success", "software_backend", "ai_engineering"]
+typical_skills = ["solution design", "technical demos", "proof of concept", "api integration", "rest api", "sql", "python", "aws", "rfp", "saas", "customer onboarding", "troubleshooting", "enterprise sales"]
+
+[[family]]
+id = "sales"
+label = "Sales"
+query_aliases = ["sales", "account executive", "sdr", "bdr", "business development", "sales development", "enterprise sales", "revenue"]
+title_phrases = ["account executive", "sales representative", "sales rep", "sales development representative", "business development representative", "business development manager", "business development", "sales manager", "sales director", "enterprise account executive", "regional sales manager", "inside sales", "account manager sales", "sales operations", "revenue operations", "sales lead", "channel manager", "partnerships manager", "head of sales", "vp of sales", "chief revenue officer", "sales associate"]
+title_tokens = ["sdr", "bdr", "salesperson", "salesman"]
+departments = ["sales", "revenue", "business development", "enterprise sales", "revenue operations", "partnerships"]
+related = ["customer_success", "solutions_engineering", "marketing"]
+typical_skills = ["salesforce", "crm", "prospecting", "pipeline management", "enterprise sales", "consultative selling", "negotiation", "account management", "saas", "forecasting", "hubspot", "rfp"]
+
+[[family]]
+id = "customer_success"
+label = "Customer Success and Support"
+query_aliases = ["customer success", "customer success manager", "csm", "customer support", "support engineer", "customer experience", "client success"]
+title_phrases = ["customer success manager", "customer success", "client success manager", "customer support specialist", "customer support", "customer experience", "support engineer", "technical support engineer", "technical support specialist", "customer service representative", "customer service", "support specialist", "support manager", "onboarding specialist", "implementation specialist", "renewals manager", "account manager", "customer operations", "customer care", "community manager support", "client services"]
+title_tokens = ["csm"]
+departments = ["customer success", "customer support", "support", "customer experience", "client services", "customer operations"]
+related = ["sales", "solutions_engineering", "marketing"]
+typical_skills = ["customer success", "renewals", "customer onboarding", "customer support", "zendesk", "troubleshooting", "account management", "crm", "salesforce", "saas", "sql", "negotiation"]
+
+[[family]]
+id = "marketing"
+label = "Marketing"
+query_aliases = ["marketing", "marketer", "growth marketing", "product marketing", "content marketing", "digital marketing", "brand marketing", "seo"]
+title_phrases = ["marketing manager", "marketing", "product marketing manager", "product marketer", "growth marketer", "growth marketing manager", "content marketing manager", "content strategist", "content marketer", "digital marketing manager", "digital marketer", "brand manager", "brand marketing manager", "demand generation manager", "performance marketing manager", "seo manager", "seo specialist", "social media manager", "lifecycle marketing manager", "marketing operations manager", "marketing analyst", "communications manager", "public relations manager", "pr manager", "event marketing manager", "field marketing manager", "head of marketing", "vp of marketing", "chief marketing officer", "copywriter", "community manager", "technical writer"]
+title_tokens = ["marketer", "copywriter", "seo", "cmo"]
+departments = ["marketing", "growth", "brand", "communications", "content", "demand generation", "product marketing"]
+related = ["sales", "product_management", "product_design", "customer_success"]
+typical_skills = ["seo", "paid media", "content marketing", "email marketing", "marketing automation", "social media", "brand strategy", "copywriting", "product marketing", "demand generation", "growth marketing", "google analytics", "market research", "public relations", "campaign management"]
+
+[[family]]
+id = "recruiting"
+label = "Recruiting and Talent Acquisition"
+query_aliases = ["recruiting", "recruiter", "talent acquisition", "talent sourcer", "sourcer", "technical recruiter", "recruitment"]
+title_phrases = ["recruiter", "technical recruiter", "talent acquisition", "talent acquisition partner", "talent acquisition specialist", "talent partner", "sourcer", "talent sourcer", "recruiting coordinator", "recruitment consultant", "executive recruiter", "campus recruiter", "university recruiter", "recruiting manager", "head of talent", "recruiting operations", "recruitment manager", "talent acquisition manager", "technical sourcer"]
+title_tokens = ["recruiter", "recruiting", "sourcer", "recruitment"]
+departments = ["recruiting", "talent acquisition", "talent", "recruitment"]
+related = ["people_operations", "sales"]
+typical_skills = ["talent acquisition", "candidate sourcing", "applicant tracking systems", "interviewing", "employer branding", "negotiation", "diversity and inclusion", "workforce planning", "stakeholder management", "hris"]
+
+[[family]]
+id = "finance_accounting"
+label = "Finance and Accounting"
+query_aliases = ["finance", "accounting", "accountant", "financial analyst", "fp&a", "controller", "finance manager", "audit"]
+title_phrases = ["financial analyst", "finance manager", "accountant", "senior accountant", "staff accountant", "accounting manager", "controller", "assistant controller", "financial controller", "fp&a analyst", "fp&a manager", "finance business partner", "treasury analyst", "tax manager", "tax accountant", "internal auditor", "auditor", "accounts payable specialist", "accounts receivable specialist", "revenue accountant", "financial planning and analysis", "head of finance", "cfo", "chief financial officer", "vp of finance", "investment analyst", "credit analyst", "risk analyst", "billing specialist", "payroll specialist", "bookkeeper"]
+title_tokens = ["accountant", "accounting", "bookkeeper", "controller", "auditor", "cfo"]
+departments = ["finance", "accounting", "finance and accounting", "financial planning", "treasury", "tax", "audit", "controllership"]
+related = ["data_analytics", "legal", "business_operations", "quant_research"]
+typical_skills = ["excel", "financial modeling", "financial analysis", "fp&a", "gaap", "financial reporting", "general ledger", "accounts payable", "auditing", "tax", "netsuite", "anaplan", "revenue recognition", "cpa", "treasury", "valuation", "risk management", "sql"]
+
+[[family]]
+id = "legal"
+label = "Legal"
+query_aliases = ["legal", "lawyer", "attorney", "counsel", "paralegal", "general counsel", "legal counsel", "compliance"]
+title_phrases = ["attorney", "lawyer", "counsel", "general counsel", "associate general counsel", "senior counsel", "corporate counsel", "legal counsel", "commercial counsel", "privacy counsel", "product counsel", "employment counsel", "litigation counsel", "patent attorney", "paralegal", "legal operations", "legal assistant", "contracts manager", "contract manager", "compliance officer", "compliance manager", "compliance analyst", "regulatory counsel", "policy counsel", "head of legal", "legal specialist", "ip counsel", "trademark paralegal", "contracts specialist", "governance risk and compliance manager"]
+title_tokens = ["attorney", "lawyer", "counsel", "paralegal", "legal"]
+departments = ["legal", "compliance", "legal and compliance", "law", "regulatory affairs", "policy", "government affairs"]
+related = ["security", "finance_accounting", "people_operations"]
+typical_skills = ["contract drafting", "legal research", "litigation", "intellectual property", "corporate law", "employment law", "privacy law", "regulatory affairs", "compliance", "negotiation", "gdpr", "risk management"]
+
+[[family]]
+id = "people_operations"
+label = "People Operations and HR"
+query_aliases = ["people operations", "people ops", "human resources", "hr", "hr business partner", "people partner", "people team", "hris"]
+title_phrases = ["people operations", "people operations manager", "people operations specialist", "human resources", "human resources manager", "human resources generalist", "hr generalist", "hr business partner", "hr manager", "hr specialist", "hr coordinator", "people partner", "people business partner", "people analyst", "people analytics", "employee experience", "total rewards", "compensation analyst", "compensation manager", "benefits specialist", "benefits manager", "hris analyst", "payroll manager", "learning and development", "l&d manager", "talent development", "organizational development", "employee relations", "head of people", "chief people officer", "chro", "workplace experience", "office manager", "diversity and inclusion manager"]
+title_tokens = ["hr", "hris", "chro"]
+departments = ["people", "people operations", "human resources", "hr", "people team", "total rewards", "learning and development"]
+related = ["recruiting", "legal", "finance_accounting", "business_operations"]
+typical_skills = ["employee relations", "performance management", "compensation", "hris", "learning and development", "employee onboarding", "diversity and inclusion", "workforce planning", "change management", "employment law", "talent acquisition", "excel"]
+
+[[family]]
+id = "engineering_management"
+label = "Engineering Management"
+query_aliases = ["engineering management", "engineering manager", "engineering director", "head of engineering", "vp engineering", "cto"]
+title_phrases = ["engineering manager", "engineering management", "software engineering manager", "director of engineering", "head of engineering", "vp of engineering", "vp engineering", "senior engineering manager", "engineering lead", "technical lead manager", "data engineering manager", "machine learning manager", "ml manager", "chief technology officer", "cto", "head of data", "head of platform", "director of data", "director of infrastructure", "director of machine learning"]
+title_tokens = ["cto"]
+departments = ["engineering management", "engineering leadership"]
+related = ["software_backend", "technical_program_management", "product_management"]
+typical_skills = ["people management", "technical leadership", "system design", "mentoring", "agile", "stakeholder management", "roadmapping", "okrs", "budget management", "performance management", "program management"]
+
+[[family]]
+id = "business_operations"
+label = "Business Operations and Strategy"
+query_aliases = ["business operations", "bizops", "strategy and operations", "chief of staff", "operations manager", "strategy", "operations"]
+title_phrases = ["business operations", "business operations manager", "bizops", "strategy and operations", "strategy and business operations", "chief of staff", "operations manager", "operations lead", "head of operations", "director of operations", "strategy manager", "strategy analyst", "corporate strategy", "management consultant", "consultant", "operations program manager", "supply chain manager", "supply chain analyst", "procurement manager", "procurement specialist", "logistics manager", "logistics coordinator", "sourcing manager", "vendor manager", "coo", "chief operating officer", "operations associate"]
+title_tokens = ["bizops", "coo"]
+departments = ["operations", "business operations", "strategy", "supply chain", "procurement", "logistics", "strategy and operations"]
+related = ["technical_program_management", "product_management", "finance_accounting", "people_operations"]
+typical_skills = ["operations management", "strategic planning", "process improvement", "supply chain", "vendor management", "business analysis", "budget management", "excel", "sql", "okrs", "stakeholder management", "change management", "kpi"]
+
+[[family]]
+id = "embedded_systems"
+label = "Embedded and Firmware Engineering"
+query_aliases = ["embedded", "embedded systems", "embedded engineer", "firmware", "firmware engineer", "embedded software"]
+title_phrases = ["embedded engineer", "embedded software engineer", "embedded systems engineer", "firmware engineer", "firmware developer", "embedded developer", "embedded linux engineer", "rtos engineer", "device driver engineer", "bsp engineer", "systems software engineer", "kernel engineer", "linux kernel engineer", "robotics software engineer", "autonomy engineer", "controls software engineer"]
+title_tokens = ["firmware", "embedded"]
+departments = ["embedded", "firmware", "embedded systems", "robotics", "autonomy"]
+related = ["hardware_engineering", "software_backend", "quant_development"]
+typical_skills = ["c", "c++", "embedded systems", "operating systems", "linux", "control systems", "signal processing", "python", "concurrency", "robotics", "fpga", "networking"]
+
+[[family]]
+id = "hardware_engineering"
+label = "Hardware and Mechanical Engineering"
+query_aliases = ["hardware", "hardware engineer", "mechanical engineer", "electrical engineer", "hardware engineering", "mechanical engineering"]
+title_phrases = ["hardware engineer", "electrical engineer", "mechanical engineer", "mechanical design engineer", "electronics engineer", "rf engineer", "analog design engineer", "digital design engineer", "asic engineer", "fpga engineer", "verification engineer", "design verification engineer", "pcb designer", "hardware design engineer", "manufacturing engineer", "test engineer hardware", "reliability engineer hardware", "thermal engineer", "power engineer", "systems engineer hardware", "industrial engineer", "civil engineer", "structural engineer", "chemical engineer", "process engineer"]
+title_tokens = ["asic", "fpga", "pcb"]
+departments = ["hardware", "mechanical", "electrical", "manufacturing", "hardware engineering", "mechanical engineering"]
+related = ["embedded_systems"]
+typical_skills = ["cad", "mechanical design", "pcb design", "fpga", "signal processing", "control systems", "matlab", "verilog", "embedded systems", "c", "python", "troubleshooting"]
+
+[[family]]
+id = "qa_test_engineering"
+label = "QA and Test Engineering"
+query_aliases = ["qa", "quality assurance", "qa engineer", "test engineer", "sdet", "test automation", "software tester"]
+title_phrases = ["qa engineer", "quality assurance engineer", "quality assurance analyst", "qa analyst", "test engineer", "software test engineer", "sdet", "software development engineer in test", "test automation engineer", "automation engineer", "qa automation engineer", "software tester", "qa lead", "qa manager", "performance test engineer", "quality engineer", "release qa"]
+title_tokens = ["sdet", "qa"]
+departments = ["quality assurance", "qa", "quality engineering", "test engineering"]
+related = ["software_backend", "software_frontend", "infrastructure_sre"]
+typical_skills = ["test automation", "unit testing", "selenium", "cypress", "playwright", "python", "java", "ci/cd", "load testing", "jira", "agile", "tdd", "api design"]
+
+[[family]]
+id = "developer_relations"
+label = "Developer Relations and Technical Writing"
+query_aliases = ["developer relations", "devrel", "developer advocate", "developer evangelist", "technical writer", "documentation"]
+title_phrases = ["developer advocate", "developer relations", "devrel engineer", "developer evangelist", "developer experience engineer", "technical evangelist", "technical writer", "documentation engineer", "senior technical writer", "api technical writer", "developer educator", "developer community manager", "developer marketing", "solutions advocate", "technical content writer"]
+title_tokens = ["devrel", "evangelist", "advocate"]
+departments = ["developer relations", "devrel", "developer experience", "documentation"]
+related = ["marketing", "software_backend", "solutions_engineering"]
+typical_skills = ["developer relations", "technical writing", "content marketing", "technical demos", "python", "javascript", "rest api", "social media", "public relations", "event marketing", "github"]
+
+[[family]]
+id = "it_support"
+label = "IT and Systems Administration"
+query_aliases = ["it support", "help desk", "systems administrator", "sysadmin", "it administrator", "desktop support"]
+title_phrases = ["it support specialist", "it support", "it administrator", "it manager", "it technician", "help desk technician", "helpdesk analyst", "desktop support engineer", "desktop support technician", "systems administrator", "system administrator", "sysadmin", "network administrator", "it systems engineer", "corporate it engineer", "it operations analyst", "endpoint engineer", "it security analyst", "enterprise it", "it specialist"]
+title_tokens = ["sysadmin", "helpdesk"]
+departments = ["it", "information technology", "it support", "it operations", "corporate it", "enterprise it"]
+related = ["infrastructure_sre", "security", "customer_success"]
+typical_skills = ["linux", "networking", "iam", "powershell", "troubleshooting", "customer support", "zendesk", "azure", "bash", "incident response", "jira", "cloud migration"]
+
+[[family]]
+id = "healthcare_clinical"
+label = "Healthcare and Clinical"
+query_aliases = ["healthcare", "clinical", "nurse", "clinician", "medical", "clinical research", "pharmacist"]
+title_phrases = ["registered nurse", "nurse practitioner", "physician", "clinical research associate", "clinical research coordinator", "clinical specialist", "clinical operations manager", "medical assistant", "pharmacist", "physician assistant", "therapist", "medical director", "healthcare analyst", "clinical data manager", "biostatistician", "regulatory affairs specialist", "clinical informatics", "health informatics", "medical writer", "patient care coordinator", "care coordinator", "lab technician", "research associate"]
+title_tokens = ["nurse", "clinician", "pharmacist", "physician", "biostatistician"]
+departments = ["healthcare", "clinical", "clinical operations", "medical", "clinical research", "health informatics"]
+related = ["data_science", "legal"]
+typical_skills = ["healthcare", "regulatory affairs", "statistics", "sas", "r", "sql", "compliance", "data quality", "technical writing", "excel", "spss", "stakeholder management"]

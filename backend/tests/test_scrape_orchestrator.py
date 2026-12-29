@@ -334,7 +334,7 @@ def test_partial_fetch_upserts_what_it_saw_but_skips_absence_and_closing(sweep):
                                          total_reported=3)})
 
     assert stats["errors"] == 1
-    assert stats["updated"] == 1
+    assert stats["updated"] == 0                    # same content: an unchanged sighting
     state = _state(conn, "BigCo")
     assert state["fake-BigCo-1"] == (1, 0)          # seen: refreshed
     assert state["fake-BigCo-2"] == (1, 2)          # not seen: untouched
