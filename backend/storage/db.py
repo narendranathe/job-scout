@@ -333,7 +333,10 @@ def finish_run(conn: sqlite3.Connection, run_id: int, stats: dict):
 
 def get_stats(db_path: str = DB_PATH) -> dict:
     """Get summary stats for display."""
+    from core import visibility
+
     conn = get_conn(db_path)
+    visibility.register(conn)
     row = conn.execute("""
         SELECT
             COUNT(*) as total,
@@ -341,7 +344,7 @@ def get_stats(db_path: str = DB_PATH) -> dict:
             SUM(CASE WHEN is_remote THEN 1 ELSE 0 END) as remote,
             AVG(CASE WHEN salary_max > 0 THEN salary_max ELSE NULL END) as avg_salary,
             COUNT(DISTINCT company) as companies
-        FROM jobs WHERE is_active = 1
+        FROM jobs WHERE is_active = 1 AND user_visible(title, relevance_score)
     """).fetchone()
     conn.close()
     return dict(row) if row else {}

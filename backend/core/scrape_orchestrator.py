@@ -5,8 +5,9 @@ Single source of truth for one scrape cycle, shared by:
   - backend/main.py        CLI and scheduled workflow (status_broker=None)
   - backend/server.py      Flask background thread (status_broker=broker)
 
-Every posting a board returns is stored; see core/ingest.py. Derived data
-(search.derive) is the caller's step. Live progress is reported through the
+Every posting a board returns is stored (core/ingest.py) and scored as it
+arrives. Users see a subset, chosen when the data is read (core/visibility.py).
+Derived data (search.derive) is the caller's step. Live progress is reported through the
 optional status broker (start/tick/finish).
 
 A failed fetch is not an empty board. Postings close only for a company whose
@@ -24,8 +25,9 @@ import time
 from collections import Counter
 
 from config.companies import COMPANIES, get_batch, TOTAL_COMPANIES
-from core import config, ingest
-from storage.db import finish_run, meta_get, meta_set, start_run
+from core import config, ingest, visibility
+from core.relevance import RelevanceEngine
+from storage.db import finish_run, list_resume_versions, meta_get, meta_set, start_run
 from scrapers.utils import ScrapeError, fetch_with_retry
 
 log = logging.getLogger(__name__)
@@ -87,6 +89,34 @@ def _browser_targets() -> list[dict]:
             if not only or t["name"] in only]
 
 
+def _load_resume_text(conn) -> str | None:
+    """The newest resume's text for the scorer, or None to score on keywords only."""
+    try:
+        versions = list_resume_versions(conn)
+        return (versions[0].get("resume_text") or None) if versions else None
+    except Exception as e:
+        log.debug("Resume load skipped: %s", e)
+        return None
+
+
+def _as_shown(stats: dict) -> dict:
+    """The run stats as users see them: counts cover visible postings only."""
+    return {**stats,
+            "new": stats["visible_new"],
+            "updated": stats["visible_updated"],
+            "relevant": stats["visible"],
+            "skipped": stats["found"] - stats["visible"]}
+
+
+def _alert(job: dict) -> None:
+    """Send the dream-job alert; a failure must not stop the scrape."""
+    try:
+        from alerts.notifier import notify_dream_job
+        notify_dream_job(job)
+    except Exception as e:
+        log.debug("Alert check failed: %s", e)
+
+
 class _NoBrowser(Exception):
     """The browser stage cannot run here; this says nothing about any board."""
 
@@ -94,8 +124,9 @@ class _NoBrowser(Exception):
 class _Run:
     """The state of one cycle: the running stats and how to record a company."""
 
-    def __init__(self, conn, stats: dict, broker, names: list[str]):
+    def __init__(self, conn, stats: dict, broker, names: list[str], engine):
         self.conn = conn
+        self.engine = engine
         self.stats = stats
         self.broker = broker
         # Sources still to come per company name. A name with two boards closes
@@ -141,10 +172,24 @@ class _Run:
         # Built before any ingest: a posting that fails to ingest was still listed.
         seen_ids = {ingest.external_id_for(raw, company) for raw in result.jobs}
 
-        outcomes = Counter()
+        outcomes, shown = Counter(), Counter()
+        alerts = []
         for raw in result.jobs:
             try:
-                outcomes[ingest.ingest_posting(conn, raw, company)] += 1
+                ext_id = ingest.external_id_for(raw, company)
+                was_visible = visibility.visible_posting(conn, ext_id) is not None
+                outcome = ingest.ingest_posting(conn, raw, company)
+                matched = visibility.score_posting(conn, self.engine, ext_id)
+                outcomes[outcome] += 1
+                job = visibility.visible_posting(conn, ext_id)
+                if job is None:
+                    continue
+                shown["all"] += 1
+                if not was_visible:
+                    shown["new"] += 1
+                    alerts.append({**job, "matched_skills": matched})
+                elif outcome == "updated":
+                    shown["updated"] += 1
             except (KeyError, ValueError, TypeError) as err:
                 outcomes["bad"] += 1
                 log.warning("%s - bad posting skipped: %r", name, err)
@@ -166,6 +211,13 @@ class _Run:
         stats["skipped"] += outcomes["bad"]
         stats["bad_postings"] += outcomes["bad"]
         stats["closed"] += closed
+        stats["visible"] += shown["all"]
+        stats["visible_new"] += shown["new"]
+        stats["visible_updated"] += shown["updated"]
+        # Alerts come from the server's runs only, after the postings are saved.
+        if self.broker is not None:
+            for job in alerts:
+                _alert(job)
         if result.complete:
             log.info("OK %s - %d postings, %d closed", name, found, closed)
         else:
@@ -174,7 +226,7 @@ class _Run:
             log.warning("PARTIAL %s - read %d of %s postings; none are closed",
                         name, found, result.total_reported or "?")
         if self.broker is not None:
-            self.broker.tick(name, found_delta=found, new_delta=outcomes["new"],
+            self.broker.tick(name, found_delta=found, new_delta=shown["new"],
                              error_delta=0)
 
     def _failed(self, name: str, ats: str, err: Exception) -> None:
@@ -209,6 +261,9 @@ def run_scrape(conn, *, mode: str = "fast", status_broker=None) -> dict:
         Stats dict: companies, found, new, updated, errors, skipped, relevant,
         unread, closed, bad_postings (counts), failed_companies,
         partial_companies (names), elapsed_by_ats (seconds) and cycle.
+        new, updated and relevant cover every stored posting; visible,
+        visible_new and visible_updated cover those users see, and are what the
+        scrape_runs table and the status broker report.
         ``errors`` counts failed fetches; ``unread`` counts distinct companies
         that failed or were partial.
     """
@@ -217,10 +272,13 @@ def run_scrape(conn, *, mode: str = "fast", status_broker=None) -> dict:
         "companies": 0, "found": 0, "new": 0, "updated": 0, "errors": 0,
         "skipped": 0, "relevant": 0, "unread": 0, "closed": 0,
         "bad_postings": 0, "failed_companies": [], "partial_companies": [],
+        "visible": 0, "visible_new": 0, "visible_updated": 0,
         "elapsed_by_ats": {},
     }
     try:
         ingest.backfill_clean_descriptions(conn)
+        visibility.register(conn)
+        engine = RelevanceEngine(resume_text=_load_resume_text(conn))
         run_id = start_run(conn)
         cycle = stats["cycle"] = _next_cycle(conn)
         companies = _select_companies(mode, cycle)
@@ -236,7 +294,8 @@ def run_scrape(conn, *, mode: str = "fast", status_broker=None) -> dict:
                  mode.upper(), cycle, len(companies) + len(targets), TOTAL_COMPANIES)
 
         run = _Run(conn, stats, status_broker,
-                   [c["name"] for c in companies] + [t["name"] for t in targets])
+                   [c["name"] for c in companies] + [t["name"] for t in targets],
+                   engine)
 
         for company in companies:
             scraper = SCRAPERS.get(company["ats"])
@@ -260,11 +319,11 @@ def run_scrape(conn, *, mode: str = "fast", status_broker=None) -> dict:
 
         stats["unread"] = len(set(stats["failed_companies"] + stats["partial_companies"]))
         stats["elapsed_by_ats"] = {ats: round(s, 1) for ats, s in run.elapsed.items()}
-        finish_run(conn, run_id, stats)
+        finish_run(conn, run_id, _as_shown(stats))
 
-        log.info("=== Done - found=%d new=%d updated=%d closed=%d errors=%d ===",
-                 stats["found"], stats["new"], stats["updated"],
-                 stats["closed"], stats["errors"])
+        log.info("=== Done - found=%d new=%d (%d shown) updated=%d closed=%d errors=%d ===",
+                 stats["found"], stats["new"], stats["visible_new"],
+                 stats["updated"], stats["closed"], stats["errors"])
 
         try:
             from alerts.notifier import alert_high_error_rate
@@ -275,7 +334,7 @@ def run_scrape(conn, *, mode: str = "fast", status_broker=None) -> dict:
         return stats
     finally:
         if status_broker is not None:
-            status_broker.finish(stats)
+            status_broker.finish(_as_shown(stats))
 
 
 def _run_browser(run: _Run, targets: list[dict]) -> None:

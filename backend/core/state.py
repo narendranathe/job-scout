@@ -46,7 +46,7 @@ class State:
         self.last_scrape_at = datetime.now(timezone.utc).isoformat()
         self.last_duration = round(duration, 1)
         self.total_cycles += 1
-        self.total_new += stats.get("new", 0)
+        self.total_new += stats.get("visible_new", stats.get("new", 0))
         self.last_error = error
         self.is_scraping = False
 

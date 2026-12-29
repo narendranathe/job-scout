@@ -12,6 +12,8 @@ from datetime import datetime, timezone
 from collections import Counter
 from statistics import quantiles
 
+from core import visibility
+
 try:
     from config.profile import RARE_SKILLS_WATCH
 except ImportError:
@@ -81,6 +83,7 @@ def export(db_path: str = DB_PATH, output_path: str = None, cycle_counter: int =
 
     conn = sqlite3.connect(db_path)
     conn.row_factory = sqlite3.Row
+    visibility.register(conn)
 
     # LEFT JOIN applications so the dashboard knows which jobs the user already
     # acted on. Match by external_id OR content_hash — content_hash catches
@@ -106,7 +109,7 @@ def export(db_path: str = DB_PATH, output_path: str = None, cycle_counter: int =
                    OR (a.content_hash IS NOT NULL
                        AND a.content_hash = j.content_hash))
               AND a.status != 'removed'
-        WHERE j.is_active = 1
+        WHERE j.is_active = 1 AND user_visible(j.title, j.relevance_score)
         GROUP BY j.id
         ORDER BY j.relevance_score DESC
         LIMIT 500
@@ -160,9 +163,11 @@ def export(db_path: str = DB_PATH, output_path: str = None, cycle_counter: int =
 
     # The feed above is capped (LIMIT 500). Report how many active jobs exist in
     # total so the dashboard can say how many are not in the feed. Additive only.
+    # Both count only the postings users see (core/visibility.py).
     total_active = len(jobs)
     try:
-        total_active = int(conn.execute("SELECT COUNT(*) FROM jobs WHERE is_active = 1").fetchone()[0])
+        total_active = int(conn.execute("SELECT COUNT(*) FROM jobs WHERE is_active = 1 "
+            "AND user_visible(title, relevance_score)").fetchone()[0])
     except Exception as e:
         log.warning("Could not count active jobs: %s", e)
 

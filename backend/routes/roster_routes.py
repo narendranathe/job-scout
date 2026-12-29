@@ -21,6 +21,7 @@ import time
 from flask import Blueprint, jsonify, request
 
 from core import config as _config
+from core import visibility
 
 log = logging.getLogger(__name__)
 
@@ -118,11 +119,13 @@ def companies_roster():
             counts: dict[str, int] = {}
             try:
                 conn = get_conn(_config.DB_PATH)
+                visibility.register(conn)
                 rows = conn.execute(
                     """
                     SELECT company, COUNT(*) AS n
                     FROM jobs
                     WHERE is_active = 1
+                      AND user_visible(title, relevance_score)
                       AND (
                         posted_at IS NULL
                         OR posted_at >= datetime('now', '-30 days')
@@ -172,11 +175,13 @@ def locations_roster():
         def build():
             try:
                 conn = get_conn(_config.DB_PATH)
+                visibility.register(conn)
                 rows = conn.execute(
                     """
                     SELECT location, COUNT(*) AS n
                     FROM jobs
                     WHERE is_active = 1
+                      AND user_visible(title, relevance_score)
                       AND location IS NOT NULL
                       AND TRIM(location) != ''
                       AND (

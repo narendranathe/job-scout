@@ -57,7 +57,8 @@ def _now_iso(days_ago=0):
 def _seed_jobs(db_path, jobs):
     """Insert ``jobs`` (list of dicts) into the test DB.
 
-    Dates default to now so they stay inside the roster's 30-day window.
+    Dates default to now so they stay inside the roster's 30-day window, and
+    each row has a passing score: the roster counts only what users see.
     """
     from storage.db import get_conn
     now = _now_iso()
@@ -68,8 +69,8 @@ def _seed_jobs(db_path, jobs):
             INSERT INTO jobs (external_id, title, company, location,
                               department, description, url, ats,
                               is_remote, posted_at, first_seen_at, last_seen_at,
-                              is_active)
-            VALUES (?, ?, ?, ?, '', '', '', ?, 0, ?, ?, ?, 1)
+                              is_active, relevance_score)
+            VALUES (?, ?, ?, ?, '', '', '', ?, 0, ?, ?, ?, 1, 0.8)
             """,
             (
                 j["external_id"], j["title"], j["company"], j.get("location", ""),
@@ -134,9 +135,9 @@ def test_companies_roster_job_count_reflects_db(client):
     c, db_path = client
     # Anthropic is in COMPANIES — add 3 active jobs for it.
     _seed_jobs(db_path, [
-        {"external_id": "a1", "title": "DE", "company": "Anthropic"},
-        {"external_id": "a2", "title": "MLE", "company": "Anthropic"},
-        {"external_id": "a3", "title": "SWE", "company": "Anthropic"},
+        {"external_id": "a1", "title": "Data Engineer", "company": "Anthropic"},
+        {"external_id": "a2", "title": "Machine Learning Engineer", "company": "Anthropic"},
+        {"external_id": "a3", "title": "Software Engineer, Data", "company": "Anthropic"},
     ])
     # Bust the in-memory cache so the next call re-queries the DB.
     from routes import roster_routes
@@ -150,7 +151,7 @@ def test_companies_roster_job_count_reflects_db(client):
 def test_companies_roster_excludes_jobs_older_than_30d(client):
     c, db_path = client
     _seed_jobs(db_path, [
-        {"external_id": "old1", "title": "DE", "company": "Stripe",
+        {"external_id": "old1", "title": "Data Engineer", "company": "Stripe",
          "posted_at": _now_iso(45)},
     ])
     from routes import roster_routes
@@ -173,11 +174,11 @@ def test_locations_roster_empty_when_no_jobs(client):
 def test_locations_roster_distinct_with_counts(client):
     c, db_path = client
     _seed_jobs(db_path, [
-        {"external_id": "l1", "title": "DE", "company": "Stripe",
+        {"external_id": "l1", "title": "Data Engineer", "company": "Stripe",
          "location": "San Francisco, CA"},
-        {"external_id": "l2", "title": "DE", "company": "Stripe",
+        {"external_id": "l2", "title": "Data Engineer", "company": "Stripe",
          "location": "San Francisco, CA"},
-        {"external_id": "l3", "title": "DE", "company": "Anthropic",
+        {"external_id": "l3", "title": "Data Engineer", "company": "Anthropic",
          "location": "Remote"},
     ])
     from routes import roster_routes
@@ -192,11 +193,11 @@ def test_locations_roster_distinct_with_counts(client):
 def test_locations_roster_ignores_blank(client):
     c, db_path = client
     _seed_jobs(db_path, [
-        {"external_id": "b1", "title": "DE", "company": "Stripe",
+        {"external_id": "b1", "title": "Data Engineer", "company": "Stripe",
          "location": ""},
-        {"external_id": "b2", "title": "DE", "company": "Stripe",
+        {"external_id": "b2", "title": "Data Engineer", "company": "Stripe",
          "location": "   "},
-        {"external_id": "b3", "title": "DE", "company": "Stripe",
+        {"external_id": "b3", "title": "Data Engineer", "company": "Stripe",
          "location": "NYC"},
     ])
     from routes import roster_routes
@@ -215,7 +216,7 @@ def test_locations_roster_capped(client, monkeypatch):
     from routes import roster_routes
     monkeypatch.setattr(roster_routes, "_MAX_LOCATIONS", 200)
     _seed_jobs(db_path, [
-        {"external_id": f"loc{i}", "title": "DE", "company": "Stripe",
+        {"external_id": f"loc{i}", "title": "Data Engineer", "company": "Stripe",
          "location": f"City-{i:03d}"}
         for i in range(250)
     ])
