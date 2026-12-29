@@ -488,6 +488,91 @@ def test_stats_include_elapsed_by_ats_and_company_lists(monkeypatch, sweep):
     assert dict(broker.ticks) == {"DownCo": 1, "PartialCo": 0, "FineCo": 0, "Jane Street": 0}
 
 
+def _seed_ats(conn, company, ats, hours_old):
+    job = _raw_job(company, 1) | {"ats": ats}
+    upsert_job(conn, job)
+    conn.execute("UPDATE jobs SET last_seen_at = ? WHERE external_id = ?",
+                 (_hours_ago(hours_old), job["external_id"]))
+    conn.commit()
+
+
+def test_postings_of_a_switched_off_board_type_close_by_age(monkeypatch, sweep):
+    run, conn = sweep
+    _seed_ats(conn, "Visa", "smartrecruiters", 97)
+    _seed_ats(conn, "Bosch", "smartrecruiters", 95)
+    _seed_ats(conn, "Rotated", "greenhouse", 240)
+
+    stats = run({"Acme": FetchResult([])})
+
+    assert stats["closed"] == 1
+    assert _state(conn, "Visa") == {"fake-Visa-1": (0, 0)}
+    assert conn.execute(
+        "SELECT closed_at FROM jobs WHERE company = 'Visa'").fetchone()[0]
+    assert _state(conn, "Bosch") == {"fake-Bosch-1": (1, 0)}
+    assert _state(conn, "Rotated") == {"fake-Rotated-1": (1, 0)}
+
+    monkeypatch.setattr(config, "ENABLED_ATS", ("greenhouse", "smartrecruiters"))
+    _seed_ats(conn, "KPMG", "smartrecruiters", 240)
+    assert run({"Acme": FetchResult([])})["closed"] == 0
+    assert _state(conn, "KPMG") == {"fake-KPMG-1": (1, 0)}
+
+
+def _outside_write(conn):
+    """Another writer that does not wait: fails while the scrape holds the lock."""
+    path = conn.execute("PRAGMA database_list").fetchone()[2]
+    other = sqlite3.connect(path, timeout=0)
+    try:
+        other.execute("INSERT OR REPLACE INTO meta (key, value) VALUES ('probe', '1')")
+        other.commit()
+    finally:
+        other.close()
+
+
+def test_other_writers_get_in_while_a_large_board_is_stored(monkeypatch, sweep):
+    run, conn = sweep
+    monkeypatch.setattr(scrape_orchestrator, "MAX_WRITE_SECONDS", 0)
+    written = []
+
+    def pause(seconds):
+        if seconds == scrape_orchestrator.WRITER_PAUSE_SECONDS:
+            _outside_write(conn)
+            written.append(conn.execute("SELECT COUNT(*) FROM jobs").fetchone()[0])
+
+    monkeypatch.setattr(scrape_orchestrator.time, "sleep", pause)
+
+    stats = run({"Big": FetchResult([_raw_job("Big", n) for n in range(3)])})
+
+    assert written == [1, 2]
+    assert (stats["new"], stats["relevant"], stats["errors"]) == (3, 3, 0)
+    assert _day(conn, "Big")["new_count"] == 3
+
+
+def test_db_error_after_a_committed_batch_keeps_its_counts(monkeypatch, sweep):
+    run, conn = sweep
+    monkeypatch.setattr(scrape_orchestrator, "MAX_WRITE_SECONDS", 0)
+    _seed(conn, "Acme", [1], missing=1)
+    real = scrape_orchestrator.ingest.ingest_posting
+
+    def locked(c, raw, company):
+        if raw["external_id"] == "fake-Acme-4":
+            raise sqlite3.OperationalError("database is locked")
+        return real(c, raw, company)
+
+    monkeypatch.setattr(scrape_orchestrator.ingest, "ingest_posting", locked)
+    alerts = []
+    monkeypatch.setattr(scrape_orchestrator, "_alert",
+                        lambda job: alerts.append(job["external_id"]))
+
+    stats = run({"Acme": FetchResult([_raw_job("Acme", 3), _raw_job("Acme", 4)])},
+                status_broker=_Broker())
+
+    assert _state(conn, "Acme") == {"fake-Acme-1": (1, 1), "fake-Acme-3": (1, 0)}
+    assert alerts == ["fake-Acme-3"]
+    assert (stats["new"], stats["visible_new"], stats["closed"]) == (1, 1, 0)
+    day = _day(conn, "Acme")
+    assert (day["fetch_status"], day["new_count"]) == ("error", 1)
+
+
 # ---------------------------------------------------------------------------
 # mark_stale_jobs can be limited to companies that were really fetched
 # ---------------------------------------------------------------------------

@@ -3,6 +3,7 @@
 Every posting from every company is kept: nothing here looks at a title or at
 anyone's profile. A posting closes only when its company's board was read
 successfully and in full and no longer lists it, on two such reads in a row.
+A board type that is switched off is never read, so its postings close by age.
 
 Only backfill_clean_descriptions commits. For the rest the caller owns the
 transaction.
@@ -106,6 +107,23 @@ def close_missing(conn: sqlite3.Connection, company: str, seen_ids: set[str],
         else:
             conn.execute("UPDATE jobs SET cycles_missing = ? WHERE id = ?", (misses, job_id))
     return closed
+
+
+def close_unread(conn: sqlite3.Connection, ats_types: list[str], hours: int = 96) -> int:
+    """Close active postings of the `ats_types` not seen for `hours` hours.
+
+    Only for board types that are not scraped: no fetch can close their
+    postings. Returns the number closed.
+    """
+    if not ats_types:
+        return 0
+    now = datetime.now(timezone.utc)
+    marks = ",".join("?" * len(ats_types))
+    return conn.execute(
+        "UPDATE jobs SET is_active = 0, closed_at = ? "
+        f"WHERE is_active = 1 AND last_seen_at < ? AND ats IN ({marks})",
+        (now.isoformat(), (now - timedelta(hours=hours)).isoformat(), *ats_types),
+    ).rowcount
 
 
 def record_company_day(conn: sqlite3.Connection, company: str, ats: str, status: str,

@@ -13,7 +13,11 @@ optional status broker (start/tick/finish).
 A failed fetch is not an empty board. Postings close only for a company whose
 board was fetched successfully and in full. A fetch that raised, or a database
 error while storing, records an error for the company; a partial fetch stores
-what it saw. Neither closes anything.
+what it saw. Neither closes anything. The exception is a board type that is
+switched off (ENABLED_ATS): it is never read, so its postings close by age.
+
+A large board is committed in several short transactions, so that other writers
+(the server's API requests) are not locked out while it is stored.
 
 Connection lifecycle: the caller owns `conn` (open + close). SQLite
 connections are not thread-safe, so server.py creates the connection
@@ -31,6 +35,15 @@ from storage.db import finish_run, list_resume_versions, meta_get, meta_set, sta
 from scrapers.utils import ScrapeError, fetch_with_retry
 
 log = logging.getLogger(__name__)
+
+# Longest one transaction stores postings before it commits. It has to stay well
+# under the busy_timeout of storage.db.get_conn.
+MAX_WRITE_SECONDS = 0.5
+# Pause after such a commit. A waiting writer retries at most 0.1 s apart
+# (SQLite's busy handler), so a shorter pause could keep missing it.
+WRITER_PAUSE_SECONDS = 0.12
+# Board types the scrapers can read; the browser pages are handled apart.
+_API_ATS = ("greenhouse", "lever", "ashby", "smartrecruiters", "bamboohr", "workday")
 
 
 # --- Scraper registry ------------------------------------------------------
@@ -136,6 +149,8 @@ class _Run:
         self.unread_sources: set[str] = set()
         self.elapsed: dict[str, float] = {}
         self.started = 0
+        # What is committed for the current company: new and newly shown.
+        self.committed = Counter()
 
     def pause(self) -> None:
         """Wait between companies, not before the first."""
@@ -148,6 +163,7 @@ class _Run:
         name, ats = company["name"], company["ats"]
         self.pending[name] -= 1
         self.stats["companies"] += 1
+        self.committed = Counter()
         began = time.monotonic()
         try:
             self._read(company, fetch)
@@ -172,29 +188,9 @@ class _Run:
         # Built before any ingest: a posting that fails to ingest was still listed.
         seen_ids = {ingest.external_id_for(raw, company) for raw in result.jobs}
 
-        outcomes, shown = Counter(), Counter()
-        alerts = []
-        for raw in result.jobs:
-            try:
-                ext_id = ingest.external_id_for(raw, company)
-                was_visible = visibility.visible_posting(conn, ext_id) is not None
-                outcome = ingest.ingest_posting(conn, raw, company)
-                matched = visibility.score_posting(conn, self.engine, ext_id)
-                outcomes[outcome] += 1
-                job = visibility.visible_posting(conn, ext_id)
-                if job is None:
-                    continue
-                shown["all"] += 1
-                if not was_visible:
-                    shown["new"] += 1
-                    alerts.append({**job, "matched_skills": matched})
-                elif outcome == "updated":
-                    shown["updated"] += 1
-            except (KeyError, ValueError, TypeError) as err:
-                outcomes["bad"] += 1
-                log.warning("%s - bad posting skipped: %r", name, err)
-
         self.seen.setdefault(name, set()).update(seen_ids)
+        self._store(company, result.jobs)
+
         closed = 0
         if not result.complete:
             status = "partial"
@@ -202,22 +198,10 @@ class _Run:
             status = "ok"
             if not self.pending[name] and name not in self.unread_sources:
                 closed = ingest.close_missing(conn, name, self.seen[name])
-        ingest.record_company_day(conn, name, ats, status, found, outcomes["new"], closed)
+        ingest.record_company_day(conn, name, ats, status, found,
+                                  self.committed["new"], closed)
         conn.commit()
-
-        stats["new"] += outcomes["new"]
-        stats["updated"] += outcomes["updated"]
-        stats["relevant"] += found - outcomes["bad"]
-        stats["skipped"] += outcomes["bad"]
-        stats["bad_postings"] += outcomes["bad"]
         stats["closed"] += closed
-        stats["visible"] += shown["all"]
-        stats["visible_new"] += shown["new"]
-        stats["visible_updated"] += shown["updated"]
-        # Alerts come from the server's runs only, after the postings are saved.
-        if self.broker is not None:
-            for job in alerts:
-                _alert(job)
         if result.complete:
             log.info("OK %s - %d postings, %d closed", name, found, closed)
         else:
@@ -226,21 +210,82 @@ class _Run:
             log.warning("PARTIAL %s - read %d of %s postings; none are closed",
                         name, found, result.total_reported or "?")
         if self.broker is not None:
-            self.broker.tick(name, found_delta=found, new_delta=shown["new"],
+            self.broker.tick(name, found_delta=found, new_delta=self.committed["shown_new"],
                              error_delta=0)
+
+    def _store(self, company: dict, jobs: list[dict]) -> None:
+        """Store and score a board's postings.
+
+        Commits whenever the write lock has been held for MAX_WRITE_SECONDS and
+        at the end of the list. A database error leaves the batches committed
+        before it stored and counted; the caller rolls back the rest.
+        """
+        conn = self.conn
+        name = company["name"]
+        outcomes, shown = Counter(), Counter()
+        alerts = []
+        began = time.monotonic()
+        for i, raw in enumerate(jobs, 1):
+            try:
+                ext_id = ingest.external_id_for(raw, company)
+                was_visible = visibility.visible_posting(conn, ext_id) is not None
+                outcome = ingest.ingest_posting(conn, raw, company)
+                matched = visibility.score_posting(conn, self.engine, ext_id)
+                outcomes[outcome] += 1
+                job = visibility.visible_posting(conn, ext_id)
+                if job is not None:
+                    shown["all"] += 1
+                    if not was_visible:
+                        shown["new"] += 1
+                        alerts.append({**job, "matched_skills": matched})
+                    elif outcome == "updated":
+                        shown["updated"] += 1
+            except (KeyError, ValueError, TypeError) as err:
+                outcomes["bad"] += 1
+                log.warning("%s - bad posting skipped: %r", name, err)
+
+            full = time.monotonic() - began >= MAX_WRITE_SECONDS
+            if not full and i < len(jobs):
+                continue
+            conn.commit()
+            self._count(outcomes, shown)
+            # Alerts come from the server's runs only, after the postings are saved.
+            if self.broker is not None:
+                for job in alerts:
+                    _alert(job)
+            outcomes, shown, alerts = Counter(), Counter(), []
+            if i < len(jobs):
+                time.sleep(WRITER_PAUSE_SECONDS)
+                began = time.monotonic()
+
+    def _count(self, outcomes: Counter, shown: Counter) -> None:
+        """Add one committed batch to the run's stats."""
+        stats = self.stats
+        self.committed.update(new=outcomes["new"], shown_new=shown["new"])
+        stats["new"] += outcomes["new"]
+        stats["updated"] += outcomes["updated"]
+        stats["relevant"] += (outcomes["new"] + outcomes["updated"]
+                              + outcomes["unchanged"])
+        stats["skipped"] += outcomes["bad"]
+        stats["bad_postings"] += outcomes["bad"]
+        stats["visible"] += shown["all"]
+        stats["visible_new"] += shown["new"]
+        stats["visible_updated"] += shown["updated"]
 
     def _failed(self, name: str, ats: str, err: Exception) -> None:
         self.unread_sources.add(name)
         self.stats["errors"] += 1
         self.stats["failed_companies"].append(name)
         try:
-            ingest.record_company_day(self.conn, name, ats, "error", 0, 0, 0, str(err))
+            ingest.record_company_day(self.conn, name, ats, "error", 0,
+                                      self.committed["new"], 0, str(err))
             self.conn.commit()
         except Exception as record_err:
             self.conn.rollback()
             log.error("FAIL %s - could not record the failure: %s", name, record_err)
         if self.broker is not None:
-            self.broker.tick(name, error_delta=1)
+            self.broker.tick(name, new_delta=self.committed["shown_new"],
+                             error_delta=1)
 
 
 # --- Orchestrator ----------------------------------------------------------
@@ -313,7 +358,11 @@ def run_scrape(conn, *, mode: str = "fast", status_broker=None) -> dict:
         if targets:
             _run_browser(run, targets)
 
+        unread_ats = [a for a in _API_ATS if a not in config.ENABLED_ATS]
+        stats["closed"] += ingest.close_unread(conn, unread_ats)
+        conn.commit()
         ingest.purge_closed(conn, 180)
+        conn.commit()
         ingest.optimize_fts(conn)
         conn.commit()
 

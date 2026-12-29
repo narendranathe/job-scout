@@ -39,6 +39,7 @@ def _comma_list(value: str) -> list[str]:
 
 
 # SmartRecruiters is off by default: its API robots.txt disallows generic agents.
+# Stored postings of a board type left out here close once unseen for 96 hours.
 ENABLED_ATS = tuple(
     name.lower()
     for name in _comma_list(
