@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added - Ten more employers, and up to 1000 jobs listed
+
+- OpenAI, DoorDash, IMC Trading, Jump Trading and six others are now read through their public job-board APIs instead of a browser read that failed or did not exist. Companies that are still not collected are listed in code with a reason.
+- The public feed lists up to 1000 jobs (was 500), each with its full description.
+
 ### Security - The public job feed holds no tracker data
 
 - `GET /api/data` and the static feed no longer say which jobs the owner saved, applied to or is interviewing for. The dashboard works that out from the owner's own tracker rows.
