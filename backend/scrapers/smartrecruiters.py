@@ -23,8 +23,8 @@ MAX_PAGES = 20  # safety limit: 2000 postings
 def fetch(company: dict) -> FetchResult:
     """Fetch a SmartRecruiters board, page by page.
 
-    Raises ScrapeError when any page fails. Returns complete=False when the
-    page cap stopped the walk while the API reports more postings.
+    Raises ScrapeError when any page fails. Returns complete=False when fewer
+    distinct postings were parsed than the API reports.
     """
     slug = company["slug"]
     name = company["name"]
@@ -38,11 +38,11 @@ def fetch(company: dict) -> FetchResult:
                             params={"offset": offset, "limit": PAGE_SIZE},
                             timeout=TIMEOUT, company=name, ats="smartrecruiters")
         data = response_json(resp, company=name, ats="smartrecruiters")
-        if not isinstance(data, dict):
+        if not isinstance(data, dict) or not isinstance(data.get("content"), list):
             raise ScrapeError(f"SmartRecruiters [{name}] unexpected response shape",
                               company=name, ats="smartrecruiters", status=resp.status_code)
 
-        raw_jobs = data.get("content") or []
+        raw_jobs = data["content"]
         total_found = data.get("totalFound") or 0
         if not raw_jobs:
             exhausted = True
@@ -59,7 +59,9 @@ def fetch(company: dict) -> FetchResult:
             exhausted = True
             break
 
-    complete = exhausted or offset >= total_found
+    # Unparsed or skipped postings are still listed, so the read is partial.
+    unique = len({job["external_id"] for job in jobs})
+    complete = (exhausted or offset >= total_found) and unique >= total_found
     log.info("SmartRecruiters [%s] total: %d jobs (complete=%s)", name, len(jobs), complete)
     return FetchResult(jobs, complete=complete,
                        total_reported=total_found if total_found else None)

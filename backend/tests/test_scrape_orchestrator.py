@@ -8,11 +8,13 @@ Playwright targets replaced by fakes.
 import inspect
 import sqlite3
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 import pytest
 
 from core import config, scrape_orchestrator
 from core.scrape_orchestrator import run_scrape
+from scrapers import greenhouse
 from scrapers import playwright_scraper as pw
 from scrapers import utils as scraper_utils
 from scrapers.utils import FetchResult, ScrapeError
@@ -567,3 +569,40 @@ def test_api_board_success_does_not_cover_a_failed_playwright_page(monkeypatch, 
 
     assert stats["errors"] == 1
     assert _state(conn, "Dual Co") == {"fake-Dual Co-1": (1, 0), "fake-Dual Co-2": (1, 1)}
+
+
+@pytest.mark.parametrize("second_body, status", [
+    ({"error": "temporarily unavailable"}, "error"),
+    ({"jobs": [{"id": 1, "title": "Kept"},
+               {"id": 2, "title": "Unreadable", "departments": [None]}]}, "partial"),
+])
+def test_bad_greenhouse_body_never_closes(monkeypatch, db_conn, second_body, status):
+    bodies = [{"jobs": [{"id": 1, "title": "Kept"}, {"id": 2, "title": "Unreadable"}]},
+              second_body, second_body]
+
+    class Response:
+        status_code = 200
+        headers: dict = {}
+
+        def json(self):
+            return bodies.pop(0)
+
+    monkeypatch.setattr(scraper_utils.requests, "request",
+                        lambda method, url, **kwargs: Response())
+    monkeypatch.setattr(scrape_orchestrator, "COMPANIES", [
+        {"name": "Acme", "ats": "greenhouse", "slug": "acme", "tier": 1}])
+    monkeypatch.setattr(scrape_orchestrator, "SCRAPERS", {"greenhouse": greenhouse})
+
+    for _ in range(3):
+        run_scrape(db_conn)
+
+    assert _state(db_conn, "Acme") == {"gh-acme-1": (1, 0), "gh-acme-2": (1, 0)}
+    row = db_conn.execute("SELECT fetch_status FROM company_daily").fetchone()
+    assert row[0] == status
+
+
+def test_scheduled_workflow_turns_the_browser_stage_on():
+    workflow = Path(__file__).resolve().parents[2] / ".github/workflows/scrape-and-deploy.yml"
+    text = workflow.read_text(encoding="utf-8")
+    step = text.split("Scrape all boards", 1)[1].split("- name:", 1)[0]
+    assert "SCRAPE_BROWSER: '1'" in step

@@ -332,6 +332,47 @@ def test_workday_404_raises_scrape_error(http):
     assert ei.value.status == 404
 
 
+# ------------------------------------------- closure depends on completeness
+
+@pytest.mark.parametrize("name", MODULES)
+@pytest.mark.parametrize("body", [{}, {"error": "temporarily unavailable"}])
+def test_body_without_a_listing_is_a_failed_fetch(name, body, http):
+    http(_const(body))
+    with pytest.raises(ScrapeError) as ei:
+        _mod(name).fetch(_company(name))
+    assert ei.value.status == 200
+
+
+@pytest.mark.parametrize("name", MODULES)
+def test_unparsed_posting_marks_incomplete(name, http):
+    broken = 7  # a number where a posting object belongs
+    http(_const({
+        "greenhouse": {"jobs": [broken]},
+        "lever": [broken],
+        "ashby": {"jobs": [broken]},
+        "smartrecruiters": {"content": [broken], "totalFound": 1},
+        "bamboohr": {"result": [broken]},
+        "workday": {"total": 1, "jobPostings": [broken]},
+    }[name]))
+    res = _mod(name).fetch(_company(name))
+    assert res.jobs == [] and res.complete is False and res.total_reported == 1
+
+
+def test_workday_shifted_pages_mark_incomplete(http):
+    pages = _wd_handler(40)
+
+    def shifted(method, url, kwargs):
+        body = kwargs["json"]
+        if body["offset"]:  # page two starts one row early
+            kwargs = {**kwargs, "json": {**body, "offset": body["offset"] - 1}}
+        return pages(method, url, kwargs)
+
+    http(shifted)
+    res = _mod("workday").fetch(_company("workday"))
+    assert len(res.jobs) == 39 and res.total_reported == 40
+    assert res.complete is False
+
+
 # ---------------------------------------------------------------------- retry
 
 def test_fetch_with_retry_retries_5xx_then_raises(monkeypatch):

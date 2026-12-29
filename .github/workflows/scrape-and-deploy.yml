@@ -98,6 +98,9 @@ jobs:
           fi
         env:
           DB_PATH: jobscout.db
+          # Chromium is installed above; without this the browser-only career
+          # pages are not read and their postings never refresh or close.
+          SCRAPE_BROWSER: '1'
 
       - name: "📊 Print stats"
         working-directory: backend
