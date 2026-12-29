@@ -48,13 +48,22 @@ def test_export_includes_tier_in_jobs():
 
 
 # ---------------------------------------------------------------------------
-# application_status in the exported feed
+# The public feed carries nothing from the application tracker
 #
-# The dashboard dims jobs the user already acted on. The export has to report
-# the real status for every tracked job, not only "applied" and "saved".
+# The feed is served without a token (GET /api/data) and committed to a public
+# repository (frontend/public/api-data.json), so it must not say which jobs the
+# owner saved, applied to or is interviewing for. The dashboard works the status
+# out for itself from the owner's private sources.
 # ---------------------------------------------------------------------------
 
 import pytest
+
+# Values that can only come from a tracker row.
+_PRIVATE_VALUES = (
+    "2031-01-02T03:04:05+00:00",
+    "tracker-note-marker",
+    "tracker-resume-marker",
+)
 
 
 def _job(ext_id, **extra):
@@ -79,101 +88,95 @@ def _job(ext_id, **extra):
     return job
 
 
-def _track(conn, ext_id, status, applied_at=None, content_hash=None):
+def _track(conn, ext_id, status, content_hash=None):
+    applied_at, notes, resume = _PRIVATE_VALUES
     conn.execute(
         "INSERT INTO applications (external_id, title, company, status, saved_at,"
-        " applied_at, updated_at, content_hash) VALUES (?,?,?,?,?,?,?,?)",
-        (ext_id, "t", "c", status, "2026-05-01T00:00:00+00:00", applied_at,
-         "2026-05-01T00:00:00+00:00", content_hash),
+        " applied_at, updated_at, content_hash, notes, resume_version)"
+        " VALUES (?,?,?,?,?,?,?,?,?,?)",
+        (ext_id, "t", "c", status, applied_at, applied_at, applied_at,
+         content_hash, notes, resume),
     )
 
 
-def _export_statuses(db_path, tmp_path):
+def _tracked_db(tmp_path, status):
+    """Two jobs: one the tracker names by id, one only by its content_hash."""
+    from storage.db import get_conn, init_db, upsert_job
+
+    db_path = str(tmp_path / "t.db")
+    init_db(db_path)
+    conn = get_conn(db_path)
+    upsert_job(conn, _job("job-by-id"))
+    upsert_job(conn, _job("job-by-hash"))
+    _track(conn, "job-by-id", status)
+    content_hash = conn.execute(
+        "SELECT content_hash FROM jobs WHERE external_id = 'job-by-hash'"
+    ).fetchone()[0]
+    _track(conn, "an-older-posting-id", status, content_hash=content_hash)
+    conn.commit()
+    conn.close()
+    return db_path
+
+
+def _keys(value):
+    if isinstance(value, dict):
+        for key, inner in value.items():
+            yield key
+            yield from _keys(inner)
+    elif isinstance(value, list):
+        for inner in value:
+            yield from _keys(inner)
+
+
+def _assert_no_tracker_data(data):
+    derived = sorted({k for k in _keys(data) if "appli" in k.lower()})
+    assert derived == [], f"tracker fields in the public feed: {derived}"
+    text = json.dumps(data, default=str)
+    for value in _PRIVATE_VALUES:
+        assert value not in text
+
+
+_STATUSES = ["saved", "applied", "interview", "offer", "rejected", "removed"]
+
+
+@pytest.mark.parametrize("status", _STATUSES)
+def test_exported_file_carries_nothing_from_the_tracker(tmp_path, status):
     from export_data import export
 
-    out = str(tmp_path / "api-data.json")
-    export(db_path, out, cycle_counter=1)
-    with open(out) as f:
-        data = json.load(f)
-    return {j["external_id"]: j for j in data["jobs"]}
+    db_path = _tracked_db(tmp_path, status)
+    out = tmp_path / "api-data.json"
+    returned = export(db_path, str(out), cycle_counter=1)
+    written = json.loads(out.read_text())
+
+    for data in (returned, written):
+        assert sorted(j["external_id"] for j in data["jobs"]) == ["job-by-hash", "job-by-id"]
+        _assert_no_tracker_data(data)
 
 
-@pytest.mark.parametrize("status", ["saved", "applied", "interview", "offer", "rejected"])
-def test_export_reports_each_real_status(tmp_path, status):
-    from storage.db import get_conn, init_db, upsert_job
+def test_api_data_carries_nothing_from_the_tracker(tmp_path, monkeypatch):
+    import server
+    from core import scrape_loop
+    from core.state import state
 
-    db_path = str(tmp_path / "t.db")
-    init_db(db_path)
-    conn = get_conn(db_path)
-    upsert_job(conn, _job("job-a"))
-    _track(conn, "job-a", status)
-    conn.commit()
-    conn.close()
-    jobs = _export_statuses(db_path, tmp_path)
-    assert jobs["job-a"]["application_status"] == status
+    db_path = _tracked_db(tmp_path, "interview")
+    monkeypatch.setattr(scrape_loop, "DB_PATH", db_path)
+    monkeypatch.setattr(state, "_cached_json", None)
+    server.app.config["TESTING"] = True
 
+    resp = server.app.test_client().get("/api/data")
 
-def test_export_untracked_and_removed_jobs_have_no_status(tmp_path):
-    from storage.db import get_conn, init_db, upsert_job
-
-    db_path = str(tmp_path / "t.db")
-    init_db(db_path)
-    conn = get_conn(db_path)
-    upsert_job(conn, _job("job-none"))
-    upsert_job(conn, _job("job-removed"))
-    _track(conn, "job-removed", "removed")
-    conn.commit()
-    conn.close()
-    jobs = _export_statuses(db_path, tmp_path)
-    assert jobs["job-none"]["application_status"] is None
-    assert jobs["job-removed"]["application_status"] is None
+    assert resp.status_code == 200
+    data = resp.get_json()
+    assert sorted(j["external_id"] for j in data["jobs"]) == ["job-by-hash", "job-by-id"]
+    _assert_no_tracker_data(data)
 
 
-def test_export_status_priority_across_rows_for_one_job(tmp_path):
-    """Two tracker rows can match one job (same external_id history or the
-    same content_hash after a repost). The strongest status wins:
-    offer > interview > applied > saved > rejected."""
-    from storage.db import get_conn, init_db, upsert_job
+def test_each_job_keeps_its_content_hash(tmp_path):
+    """The dashboard uses it to recognise a republished posting."""
+    from export_data import export
 
-    db_path = str(tmp_path / "t.db")
-    init_db(db_path)
-    conn = get_conn(db_path)
+    db_path = _tracked_db(tmp_path, "applied")
+    jobs = export(db_path)["jobs"]
 
-    combos = [
-        ("offer", ["rejected", "saved", "applied", "interview"]),
-        ("interview", ["rejected", "saved", "applied"]),
-        ("applied", ["rejected", "saved"]),
-        ("saved", ["rejected"]),
-    ]
-    expected = {}
-    for n, (winner, losers) in enumerate(combos):
-        ext = f"job-p{n}"
-        upsert_job(conn, _job(ext))
-        # Older tracker rows reach the job through its content_hash.
-        conn.execute("UPDATE jobs SET content_hash = ? WHERE external_id = ?",
-                     (f"hash-{n}", ext))
-        _track(conn, f"old-{n}-w", winner, content_hash=f"hash-{n}")
-        for k, st in enumerate(losers):
-            _track(conn, f"old-{n}-{k}", st, content_hash=f"hash-{n}")
-        expected[ext] = winner
-    conn.commit()
-    conn.close()
-
-    jobs = _export_statuses(db_path, tmp_path)
-    for ext, winner in expected.items():
-        assert jobs[ext]["application_status"] == winner, ext
-
-
-def test_export_applied_at_follows_the_tracker_row(tmp_path):
-    from storage.db import get_conn, init_db, upsert_job
-
-    db_path = str(tmp_path / "t.db")
-    init_db(db_path)
-    conn = get_conn(db_path)
-    upsert_job(conn, _job("job-i"))
-    _track(conn, "job-i", "interview", applied_at="2026-05-02T10:00:00+00:00")
-    conn.commit()
-    conn.close()
-    jobs = _export_statuses(db_path, tmp_path)
-    assert jobs["job-i"]["application_status"] == "interview"
-    assert jobs["job-i"]["application_applied_at"] == "2026-05-02T10:00:00+00:00"
+    assert all(len(j["content_hash"]) == 64 for j in jobs)
+    assert len({j["content_hash"] for j in jobs}) == 2

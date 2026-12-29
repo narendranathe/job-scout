@@ -28,7 +28,7 @@ export function JobsTab({ state }) {
     selStates, setSelStates, selCities, setSelCities, selATS, setSelATS,
     defaultResumeVersion, defaultHintDismissed, dismissDefaultHint, setTab,
     fj, allJobs, xJ, visibleCount, setVisibleCount, PAGE_SIZE,
-    apps, coHistoryByCompany, bestMatchByJob, jobFitByJob,
+    apps, statusByJob, coHistoryByCompany, bestMatchByJob, jobFitByJob,
     vdMapByJob, expandedByJob, pdfStateByJob,
     toggleCardOpen, saveApp, removeApp, markApplied,
     fetchBestMatch, toggleVersionRow, downloadResumePdf,
@@ -167,6 +167,7 @@ export function JobsTab({ state }) {
               t={t}
               open={xJ === j.external_id}
               app={apps[j.external_id]}
+              status={statusByJob.get(j.external_id)}
               coHistory={coHistoryByCompany[coKey] || EMPTY_ARR}
               bm={bestMatchByJob[j.external_id]}
               jobFit={jobFitByJob[j.external_id]}

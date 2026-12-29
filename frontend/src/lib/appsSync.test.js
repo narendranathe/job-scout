@@ -89,6 +89,32 @@ describe('mergeApplications', () => {
   })
 })
 
+describe('mergeApplications keeps the content_hash', () => {
+  const older = '2026-03-01T00:00:00.000Z'
+  const newer = '2026-03-02T00:00:00.000Z'
+
+  it('takes it from the local row when the newer server row has none', () => {
+    const local = { a: row('a', { notes: 'local', content_hash: 'h1', updated_at: older }) }
+    const server = [row('a', { notes: 'server', content_hash: null, updated_at: newer })]
+    expect(mergeApplications(local, server).a).toMatchObject({ notes: 'server', content_hash: 'h1' })
+    // The inputs stay as they were.
+    expect(server[0].content_hash).toBeNull()
+  })
+
+  it('takes it from the server row when the newer local row has none', () => {
+    const local = { a: row('a', { notes: 'local', updated_at: newer }) }
+    const server = [row('a', { notes: 'server', content_hash: 'h1', updated_at: older })]
+    expect(mergeApplications(local, server).a).toMatchObject({ notes: 'local', content_hash: 'h1' })
+    expect(local.a.content_hash).toBeUndefined()
+  })
+
+  it('leaves the winner its own content_hash', () => {
+    const local = { a: row('a', { content_hash: 'mine', updated_at: newer }) }
+    const server = [row('a', { content_hash: 'theirs', updated_at: older })]
+    expect(mergeApplications(local, server).a).toBe(local.a)
+  })
+})
+
 describe('rowsToResend', () => {
   it('returns every local row when the server list is empty', () => {
     const rows = rowsToResend({ a: row('a'), b: row('b') }, [])
