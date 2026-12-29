@@ -418,8 +418,9 @@ function useApplications(notify, ready = true) {
       return;
     }
     const {rows, rejected} = parsed;
-    const merged = mergeApplications(appsRef.current, rows);
-    const taken = rows.filter(r => merged[r.external_id] === r).length;
+    // The rows of the file that are new or newer than what the browser holds,
+    // which are the ones the merge takes.
+    const taken = rowsToResend(rows, appsRef.current).length;
     setApps(prev => mergeApplications(prev, rows));
     let message = importedNotice(taken, rejected + (rows.length - taken));
     let tone = "ok";
