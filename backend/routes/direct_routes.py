@@ -13,7 +13,8 @@ The ``direct`` package is imported lazily inside the handlers so the server
 boots even if it (or an optional dependency) is missing.
 
 Privacy (R5): responses contain employer data, our timestamps, verdicts and
-reason codes only; see ``direct.exporters.shards``.
+reason codes only; see ``direct.exporters.shards``. A role's status (which
+includes "applied") is never sent.
 """
 import logging
 import threading
@@ -144,6 +145,10 @@ def direct_roles():
         rows, total = query_roles(conn, verdicts, company=company, limit=limit, offset=offset)
         terms = _privacy_terms(privacy_terms_from_candidate)
         roles = [public_role(r, terms) for r in rows]
+        # A role's status says what the owner did with it (claimed, awaiting
+        # approval, applied). This route needs no token, so it is left out.
+        for role in roles:
+            role.pop("status", None)
     except Exception:
         log.exception("direct roles query failed")
         return jsonify({"error": "direct roles could not be read", "hint": _HINT}), 500, {
