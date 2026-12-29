@@ -116,6 +116,25 @@ def _browser_target_companies():
     return {t.get("company", t["name"]) for t in PLAYWRIGHT_TARGETS}
 
 
+def test_every_browser_company_has_a_target_or_is_listed_as_not_collected():
+    from config.companies import COMPANIES
+    from scrapers.playwright_scraper import NOT_COLLECTED
+
+    covered = _browser_target_companies() | set(NOT_COLLECTED)
+    missing = [c["name"] for c in COMPANIES if c["ats"] == "playwright" and c["name"] not in covered]
+    assert missing == []
+
+
+def test_not_collected_list_is_current_and_gives_reasons():
+    from config.companies import COMPANIES
+    from scrapers.playwright_scraper import NOT_COLLECTED
+
+    browser = {c["name"] for c in COMPANIES if c["ats"] == "playwright"}
+    assert set(NOT_COLLECTED) - browser == set()
+    assert set(NOT_COLLECTED) & _browser_target_companies() == set()
+    assert all(reason.strip() for reason in NOT_COLLECTED.values())
+
+
 def test_no_company_is_both_api_scraped_and_a_browser_target():
     """A browser read that fails marks its company unread for the whole run, so
     a target left behind would stop an API company's jobs from ever closing."""
