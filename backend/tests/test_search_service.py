@@ -491,3 +491,17 @@ def test_sample_has_curated_zero_match_ai_company():
     assert 0 in without_match
     tracked = {row["company"] for row in data["company_daily"]}
     assert any(name in tracked for name in ai_companies)
+
+
+def test_note_when_one_source_is_cut_off(db_conn, add):
+    for i in range(205):
+        add("Kafka Operator %d" % i, classified=False)
+    response = run(db_conn, "kafka")
+    assert response.total_candidates == 200
+    assert "some matching postings are left out; add filters to narrow the search" in response.notes
+
+
+def test_no_cut_note_at_exactly_the_source_limit(db_conn, add):
+    for i in range(200):
+        add("Kafka Operator %d" % i, classified=False)
+    assert not any("left out" in note for note in run(db_conn, "kafka").notes)

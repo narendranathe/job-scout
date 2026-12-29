@@ -32,6 +32,7 @@ _CANDIDATE_COLUMNS = (
 )
 
 _CAP_NOTE = "showing the top %d candidates; add filters to narrow the search" % POOL_LIMIT
+_CUT_NOTE = "some matching postings are left out; add filters to narrow the search"
 _NO_FTS_NOTE = "no postings match these words; showing field matches only"
 _BROWSE_NOTE = "no search words; showing the most recent postings"
 _METADATA_NOTE = (
@@ -93,8 +94,8 @@ def _fts_candidates(conn, match: str, where: str, params: list) -> list:
         f"SELECT {_CANDIDATE_COLUMNS}, top.b FROM ("
         "SELECT j.id AS id, bm25(jobs_fts, 10, 2, 3, 1.5, 1) AS b "
         "FROM jobs_fts CROSS JOIN jobs j ON j.id = jobs_fts.rowid "
-        f"WHERE jobs_fts MATCH ? AND {where} ORDER BY b, j.id LIMIT {SOURCE_LIMIT}"
-        ") AS top CROSS JOIN jobs j ON j.id = top.id",
+        f"WHERE jobs_fts MATCH ? AND {where} ORDER BY b, j.id LIMIT {SOURCE_LIMIT + 1}"
+        ") AS top CROSS JOIN jobs j ON j.id = top.id ORDER BY top.b, top.id",
         [match, *params],
     ).fetchall()
 
@@ -107,8 +108,9 @@ def _family_candidates(conn, families: list[str], where: str, params: list) -> l
         f"SELECT j.id AS id, {_PUBLISHED} AS published FROM jobs j "
         "WHERE j.id IN (SELECT jf.job_id FROM job_family jf "
         f"WHERE jf.family IN ({_marks(families)})) AND {where} "
-        f"ORDER BY published DESC, j.id LIMIT {SOURCE_LIMIT}"
-        ") AS top CROSS JOIN jobs j ON j.id = top.id",
+        f"ORDER BY published DESC, j.id LIMIT {SOURCE_LIMIT + 1}"
+        ") AS top CROSS JOIN jobs j ON j.id = top.id "
+        "ORDER BY top.published DESC, top.id",
         [*families, *params],
     ).fetchall()
 
@@ -220,6 +222,9 @@ def search(conn: sqlite3.Connection, req: SearchRequest, user_id: str = "legacy"
         hits = _fts_candidates(conn, match, where, params) if match else []
         related = (_family_candidates(conn, plan.families, where, params)
                    if plan.families else [])
+        # One row past each limit shows whether that source was cut off.
+        cut = len(hits) > SOURCE_LIMIT or len(related) > SOURCE_LIMIT
+        hits, related = hits[:SOURCE_LIMIT], related[:SOURCE_LIMIT]
         rows = {r["id"]: r for r in related}
         rows.update((r["id"], r) for r in hits)
         # bm25 is negative and lower is better.
@@ -227,6 +232,8 @@ def search(conn: sqlite3.Connection, req: SearchRequest, user_id: str = "legacy"
         lex = {r["id"]: max(-r["b"], 0.0) / best if best > 0 else 0.0 for r in hits}
         if len(rows) >= POOL_LIMIT:
             notes.append(_CAP_NOTE)
+        elif cut:
+            notes.append(_CUT_NOTE)
         if not hits and related:
             notes.append(_NO_FTS_NOTE)
 
