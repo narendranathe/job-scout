@@ -25,9 +25,10 @@ PUBLIC = {
     ("/api/health", "GET"): "uptime and cycle counters; the Settings panel probes it before sign-in",
     ("/api/stats", "GET"): "counts over the public job feed",
     # The job feed. The static dashboard reads the same data from api-data.json.
-    # OPEN QUESTION: the export carries application_status for each job (the
-    # owner's own applied, interview and offer marks). Left public for now.
-    ("/api/data", "GET"): "the public job feed (OPEN QUESTION: includes application_status)",
+    # Neither carries anything from the application tracker (test_export.py
+    # checks it); the dashboard adds each job's status from the owner's private
+    # sources.
+    ("/api/data", "GET"): "the public job feed: scraped postings only, no tracker data",
     # Wizard pickers: fixed lists built from the company roster and taxonomy.
     ("/api/role-taxonomy", "GET"): "fixed role list for the wizard",
     ("/api/companies-roster", "GET"): "scraped company roster for the wizard",

@@ -85,33 +85,15 @@ def export(db_path: str = DB_PATH, output_path: str = None, cycle_counter: int =
     conn.row_factory = sqlite3.Row
     visibility.register(conn)
 
-    # LEFT JOIN applications so the dashboard knows which jobs the user already
-    # acted on. Match by external_id OR content_hash — content_hash catches
-    # the case where Greenhouse/Lever republishes the same req with a new ID.
-    # Priority-based aggregation (offer > interview > applied > saved >
-    # rejected) so a job matched by several rows surfaces with its strongest
-    # status. MAX() over the status string would sort alphabetically and could
-    # let 'saved' hide 'applied'. Removed rows are excluded in the JOIN below.
+    # Scraped postings only. This feed is public (GET /api/data and the static
+    # file), so nothing from the application tracker may be joined into it. The
+    # dashboard works out each job's status from the owner's private sources,
+    # matching on external_id and then on content_hash.
     rows = conn.execute("""
-        SELECT j.*,
-               CASE
-                 WHEN SUM(CASE WHEN a.status = 'offer'     THEN 1 ELSE 0 END) > 0 THEN 'offer'
-                 WHEN SUM(CASE WHEN a.status = 'interview' THEN 1 ELSE 0 END) > 0 THEN 'interview'
-                 WHEN SUM(CASE WHEN a.status = 'applied'   THEN 1 ELSE 0 END) > 0 THEN 'applied'
-                 WHEN SUM(CASE WHEN a.status = 'saved'     THEN 1 ELSE 0 END) > 0 THEN 'saved'
-                 WHEN SUM(CASE WHEN a.status = 'rejected'  THEN 1 ELSE 0 END) > 0 THEN 'rejected'
-                 ELSE NULL
-               END AS application_status,
-               MAX(a.applied_at) AS application_applied_at
-        FROM jobs j
-        LEFT JOIN applications a
-               ON (a.external_id = j.external_id
-                   OR (a.content_hash IS NOT NULL
-                       AND a.content_hash = j.content_hash))
-              AND a.status != 'removed'
-        WHERE j.is_active = 1 AND user_visible(j.title, j.relevance_score)
-        GROUP BY j.id
-        ORDER BY j.relevance_score DESC
+        SELECT *
+        FROM jobs
+        WHERE is_active = 1 AND user_visible(title, relevance_score)
+        ORDER BY relevance_score DESC, id
         LIMIT 500
     """).fetchall()
 
