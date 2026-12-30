@@ -31,7 +31,8 @@ from urllib.parse import urlsplit
 from direct.collectors.portal_sitemap import _location_text, jobposting_from_html, parse_sitemap
 from direct.http import RobotsRules
 
-from .utils import FetchResult, ScrapeError, http_request, is_remote, parse_posted_date
+from .utils import (FetchResult, ScrapeError, http_request, is_remote, out_of_time,
+                    parse_posted_date)
 
 log = logging.getLogger(__name__)
 
@@ -125,6 +126,9 @@ def fetch(company: dict) -> FetchResult:
     attempted: set[str] = set()
     failed: list[str] = []
     for external_id, (url, _) in new[:max_new]:
+        if out_of_time(company):
+            complete = False
+            break
         attempted.add(external_id)
         if not site.allows(url):
             failed.append(external_id)

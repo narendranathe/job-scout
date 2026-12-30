@@ -27,7 +27,8 @@ from direct.collectors.portal_eightfold import normalize_position, page_rows
 from direct.models import Target
 
 from .details import add_descriptions
-from .utils import FetchResult, ScrapeError, http_request, is_remote, response_json
+from .utils import (FetchResult, ScrapeError, http_request, is_remote, out_of_time,
+                    response_json)
 
 log = logging.getLogger(__name__)
 
@@ -94,7 +95,7 @@ def fetch(company: dict) -> FetchResult:
 
         start += len(positions)
         # The latest total: the board may have grown since the first page.
-        if start >= total or read >= max_postings:
+        if start >= total or read >= max_postings or out_of_time(company):
             break
         time.sleep(PAGE_PAUSE_SECONDS)
 

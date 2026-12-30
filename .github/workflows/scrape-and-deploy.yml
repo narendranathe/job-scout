@@ -101,6 +101,10 @@ jobs:
           # Chromium is installed above; without this the browser-only career
           # pages are not read and their postings never refresh or close.
           SCRAPE_BROWSER: '1'
+          # After this many seconds no more posting pages, descriptions or
+          # further Eightfold pages are requested, so the job ends inside its
+          # timeout and the state is saved. Reads cut short close nothing.
+          SCRAPE_SLOW_SECONDS: '1080'
 
       - name: "📊 Print stats"
         working-directory: backend

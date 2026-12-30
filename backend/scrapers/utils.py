@@ -60,6 +60,12 @@ def _build_user_agent() -> str:
 USER_AGENT = _build_user_agent()
 
 
+def out_of_time(company: dict) -> bool:
+    """True once the run's time for slow reads is over (see core/config.py)."""
+    deadline = company.get("deadline")
+    return deadline is not None and time.monotonic() >= deadline
+
+
 def parse_retry_after(value) -> float | None:
     """Read a Retry-After header: whole seconds or an HTTP date.
 

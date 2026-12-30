@@ -64,6 +64,11 @@ def scrape_delay() -> float:
     return float(os.environ.get("SCRAPE_DELAY", "1.0"))
 
 
+def slow_read_seconds() -> float:
+    """Seconds into a run after which slow reads stop; 0 means no limit."""
+    return float(os.environ.get("SCRAPE_SLOW_SECONDS") or 0)
+
+
 # CORS values shared by the app-level hook in server.py and by the vault and
 # admin blueprints, which set their own. PATCH is used by the application
 # tracker; X-CSRF-Token is sent with cookie-authenticated writes.

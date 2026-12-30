@@ -19,7 +19,7 @@ from typing import Callable
 
 from core.relevance import RelevanceEngine
 
-from .utils import ScrapeError
+from .utils import ScrapeError, out_of_time
 
 log = logging.getLogger(__name__)
 
@@ -53,6 +53,8 @@ def add_descriptions(jobs: list[dict], company: dict, read: Callable[[dict], str
     failed: list[str] = []
     failures = 0
     for job in missing[:0 if refused else company.get("max_details", 0)]:
+        if out_of_time(company):
+            break
         time.sleep(PAUSE_SECONDS)
         attempted.add(job["external_id"])
         try:

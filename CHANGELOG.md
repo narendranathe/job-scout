@@ -22,7 +22,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Snowflake is read from its Ashby board and Salesforce from its Workday board.
 - dbt Labs postings are listed under Fivetran and Dagster postings under Prefect. The old names are kept as former names, so their stored postings close after two complete reads.
-- The scrape job may run for 30 minutes.
+- The scrape job may run for 30 minutes. After 18 minutes of scraping it requests no more posting pages, descriptions or further Eightfold pages; the reads cut short are partial.
 
 ### Added - Ten more employers, and up to 1000 jobs listed
 

@@ -158,6 +158,9 @@ class _Run:
         self.unread_sources: set[str] = set()
         self.elapsed: dict[str, float] = {}
         self.started = 0
+        seconds = config.slow_read_seconds()
+        # When the slow reads of this run stop (scrapers.utils.out_of_time).
+        self.deadline = time.monotonic() + seconds if seconds else None
         # What is committed for the current company: new and newly shown.
         self.committed = Counter()
 
@@ -172,6 +175,8 @@ class _Run:
         the ids or descriptions, and the ids it could not read before."""
         known = getattr(scraper, "READS_KNOWN", False)
         described = getattr(scraper, "READS_DESCRIPTIONS", False) and company.get("max_details")
+        if self.deadline is not None:
+            company = {**company, "deadline": self.deadline}
         if not known and not described:
             return company
         names = [company["name"], *company.get("former_names", ())]
