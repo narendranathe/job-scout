@@ -475,7 +475,10 @@ SEED_OVERRIDES = [
 def _seed_entry(name: str, ats: str, tier: int, params: dict, note: str = "") -> dict:
     params = dict(params)
     careers = None
-    if ats == "workday" and {"slug", "wd_instance", "wd_board"} <= set(params):
+    if ats == "eightfold" and {"host", "domain"} <= set(params):
+        params["api"] = "pcsx"
+        careers = f"https://{params['host']}/careers?domain={params['domain']}"
+    elif ats == "workday" and {"slug", "wd_instance", "wd_board"} <= set(params):
         params["host"] = f"{params['slug']}.{params['wd_instance']}.myworkdayjobs.com"
         careers = f"https://{params['host']}/{params['wd_board']}"
     elif ats in _CAREERS_URLS and "slug" in params:
@@ -497,7 +500,7 @@ def generate_seed() -> list[dict]:
     entries: dict[str, dict] = {}
     for co in COMPANIES:
         params = {"slug": co["slug"]}
-        for key in ("wd_instance", "wd_board"):
+        for key in ("wd_instance", "wd_board", "host", "domain"):
             if key in co:
                 params[key] = co[key]
         entries[co["name"]] = _seed_entry(co["name"], co["ats"], int(co.get("tier", 3)), params)

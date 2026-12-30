@@ -63,7 +63,7 @@ def _remote(pos: dict, location: str) -> Optional[bool]:
     return None
 
 
-def _rows(data, api: str) -> tuple[Optional[list], Optional[int]]:
+def page_rows(data, api: str) -> tuple[Optional[list], Optional[int]]:
     """``(positions, total)`` or ``(None, None)`` when the payload has the wrong shape."""
     body = data.get("data") if api == "pcsx" and isinstance(data, dict) else data
     if not isinstance(body, dict):
@@ -120,13 +120,13 @@ class EightfoldCollector(Collector):
                     fail_notes(res, notes)
                     break
                 data, why = parse_json(res)
-                positions, total = _rows(data, api) if why is None else (None, None)
+                positions, total = page_rows(data, api) if why is None else (None, None)
                 if positions is None:
                     incomplete = "error"
                     notes.add("malformed", why or "unexpected payload shape")
                     break
                 for pos in positions:
-                    role = _normalize(pos, target, host, domain, api)
+                    role = normalize_position(pos, target, host, domain, api)
                     if role is None:
                         invalid += 1
                         continue
@@ -230,7 +230,7 @@ def _apply_detail(role: NormalizedRole, description: str) -> None:
     role.refresh_hash()
 
 
-def _normalize(pos, target: Target, host: str, domain: str, api: str) -> Optional[NormalizedRole]:
+def normalize_position(pos, target: Target, host: str, domain: str, api: str) -> Optional[NormalizedRole]:
     if not isinstance(pos, dict):
         return None
     pid = pos.get("id")

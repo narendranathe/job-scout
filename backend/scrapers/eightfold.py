@@ -1,0 +1,126 @@
+"""
+Eightfold ATS scraper (the pcsx search API of an Eightfold careers site).
+Endpoint: GET https://{host}/api/pcsx/search?domain={domain}&query=&start={n}
+Returns {"data": {"positions": [...], "count": N}}, 10 positions per page.
+The sites' robots.txt allows /api/pcsx. No authentication required.
+
+Company dict must include:
+  ats:    "eightfold"
+  slug:   "morganstanley"                  # used in the stored job ids
+  host:   "morganstanley.eightfold.ai"
+  domain: "morganstanley.com"
+Optional:
+  max_postings: 3000                       # stop reading after this many postings
+
+A refusal (401, 403, 429) is a failed fetch; no other API is tried.
+"""
+
+import logging
+import time
+from typing import Generator
+
+from direct.collectors.portal_eightfold import normalize_position, page_rows
+from direct.models import Target
+
+from .utils import FetchResult, ScrapeError, http_request, is_remote, response_json
+
+log = logging.getLogger(__name__)
+
+TIMEOUT = 20
+PAGE_PAUSE_SECONDS = 1.0
+DEFAULT_MAX_POSTINGS = 3000
+
+
+def fetch(company: dict) -> FetchResult:
+    """Read an Eightfold board page by page.
+
+    Raises ScrapeError when any request fails or a page cannot be read.
+    complete is True only when every posting the board reports was read and
+    parsed.
+    """
+    name = company["name"]
+    slug = company["slug"]
+    host = company["host"]
+    domain = company["domain"]
+    max_postings = company.get("max_postings", DEFAULT_MAX_POSTINGS)
+    target = Target(name, "eightfold")
+    url = f"https://{host}/api/pcsx/search"
+
+    jobs: list[dict] = []
+    seen_ids: set[str] = set()
+    read = 0
+    reported = 0
+    start = 0
+
+    while True:
+        # Newest first, so postings added during the read move rows down
+        # (read twice) and not up (skipped).
+        resp = http_request("GET", url,
+                            params={"domain": domain, "query": "", "start": start,
+                                    "sort_by": "timestamp"},
+                            headers={"Accept": "application/json"},
+                            timeout=TIMEOUT, company=name, ats="eightfold")
+        data = response_json(resp, company=name, ats="eightfold")
+        positions, total = page_rows(data, "pcsx")
+        if positions is None or total is None:
+            raise ScrapeError(f"Eightfold [{name}] unexpected response shape",
+                              company=name, ats="eightfold", status=resp.status_code)
+        if start == 0:
+            reported = max(total, len(positions))
+        if not positions:
+            break
+
+        for pos in positions[:max(max_postings - read, 0)]:
+            read += 1
+            job = _parse_position(pos, target, slug, host, domain)
+            if job and job["external_id"] not in seen_ids:
+                seen_ids.add(job["external_id"])
+                jobs.append(job)
+
+        start += len(positions)
+        # The latest total: the board may have grown since the first page.
+        if start >= total or read >= max_postings:
+            break
+        time.sleep(PAGE_PAUSE_SECONDS)
+
+    # Count distinct parsed postings, not rows: when pages shift between
+    # requests one posting repeats and another is skipped.
+    complete = len(jobs) >= reported
+    log.info("Eightfold [%s] read %d of %d postings (%d unique, complete=%s)",
+             name, read, reported, len(jobs), complete)
+    return FetchResult(jobs, complete=complete, total_reported=reported)
+
+
+def _parse_position(pos, target: Target, slug: str, host: str, domain: str) -> dict | None:
+    try:
+        role = normalize_position(pos, target, host, domain, "pcsx")
+        if role is None:
+            return None
+        remote = role.remote
+        if remote is None:
+            remote = is_remote(role.location, role.title, "")
+        posted = (role.posted_at or "").replace("Z", "+00:00")
+        return {
+            "external_id": f"eightfold-{slug}-{pos['id']}",
+            "title": role.title,
+            "company": target.company,
+            "location": role.location,
+            "department": role.extra.get("department", ""),
+            # The search payload has no description or comp; the title stands in.
+            "description": role.title,
+            "url": role.url,
+            "ats": "eightfold",
+            "is_remote": remote,
+            "posted_at": posted,
+            "ats_published_at": posted or None,
+            "salary_min": 0,
+            "salary_max": 0,
+        }
+    except Exception as e:
+        log.warning("Eightfold [%s] position parse error: %s", target.company, e)
+        return None
+
+
+def scrape(company: dict) -> Generator[dict, None, None]:
+    """Compatibility wrapper: yields the jobs of fetch()."""
+    yield from fetch(company).jobs

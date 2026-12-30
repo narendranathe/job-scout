@@ -301,3 +301,9 @@ and findings: "Coverage breadth and rot-proofing" in `docs/direct-sourcing.md`.
   once, under Fivetran. The `dbt Labs` target is kept, disabled, as a former name.
 * **Dagster** joined Prefect, which is collected from Ashby. The Dagster
   Greenhouse target is removed.
+* **Microsoft** and **Morgan Stanley** are also collected by the main scraper
+  (`backend/scrapers/eightfold.py`) from the pcsx search, the whole board with an
+  empty query, one page per second and without description requests. On
+  2026-12-30 Microsoft reported 1860 postings and Morgan Stanley 965. A request
+  for the last Microsoft page, seconds after two others, was answered 429 "Please try again later"; such a
+  refusal is recorded as a failed read and nothing closes.

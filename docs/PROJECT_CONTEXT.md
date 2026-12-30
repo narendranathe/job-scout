@@ -6,7 +6,7 @@ Last updated: 2026-12-29. Read this first in any new working session. It is the 
 
 A free, one-owner job hunt tool for a data or machine learning engineer. Goals, in order:
 
-1. **Discover**: scrape about 150 company career pages (Greenhouse, Lever, Ashby, SmartRecruiters, BambooHR, Workday, plus browser targets) and keep postings fresh.
+1. **Discover**: scrape about 150 company career pages (Greenhouse, Lever, Ashby, SmartRecruiters, BambooHR, Workday, Eightfold, plus browser targets) and keep postings fresh.
 2. **Score**: rate each job against the owner's profile and resume. The dashboard has four sliders (Skills, Role Fit, Logistics, Company Tier) that re-weight the stored score.
 3. **Match**: pick the best of about 95 tailored resume PDFs for a job (the resume vault, TF-IDF plus skill match).
 4. **Alert**: Discord or Telegram message when a dream company posts a matching role.
@@ -71,7 +71,7 @@ Also open: `POST /api/login` has no limit on wrong PIN tries (matters only if a 
 
 0. Direct Sourcing, owner side (nothing in the repo blocks these): run a sweep, then `python -m direct calibrate --target-pass-count N` and `--write` once the report has no warnings, then re-sweep and look at a dry-run digest. Read the Terms pages of the 11 enabled targets that are still `unreviewed` (the record says which; unreadable pages were not stamped). The `direct-sweep.yml` workflow is disabled on purpose; turn it on only after the first-run steps in `docs/direct-sourcing.md`.
 1. Wire dream-job alerts into the scheduled scrape (needs a Discord webhook or Telegram bot as a GitHub secret; none is set anywhere today).
-2. The feed lists up to 1000 jobs. If active jobs pass that, or the file nears 15 MB, split descriptions out of the list. Companies still not collected are listed in `backend/scrapers/playwright_scraper.py` (`NOT_COLLECTED`), for example Uber, Microsoft and Rippling.
+2. The feed lists up to 1000 jobs. If active jobs pass that, or the file nears 15 MB, split descriptions out of the list. Companies still not collected are listed in `backend/scrapers/playwright_scraper.py` (`NOT_COLLECTED`), for example Uber and Rippling.
 3. Per-company coverage on the Companies tab and a "check manually" row for sites that cannot be scraped (most quant firm career pages return nothing).
 4. One-click "apply with top resume" that records the resume used; merge the Tracker and Pipeline tabs.
 5. A durable home for the vault PDFs: the Supabase `resumes` bucket has backup code and the project is restored, but nothing calls the backup on a schedule. Free Supabase projects pause after about a week idle.

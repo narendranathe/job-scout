@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added - Microsoft and Morgan Stanley are read from their Eightfold career sites
+
+- Both are read through the pcsx search API, which their robots.txt allows. A read is complete only when every reported posting was read; a refusal is recorded as failed.
+- The search list has no descriptions or pay, so these postings are scored on the title.
+- The Morgan Stanley browser target is removed.
+
 ### Changed - Snowflake and Salesforce are collected; merged companies are listed once
 
 - Snowflake is read from its Ashby board and Salesforce from its Workday board.

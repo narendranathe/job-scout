@@ -16,7 +16,7 @@ from scrapers.utils import (
     scrape_with_retry,
 )
 
-MODULES = ["greenhouse", "lever", "ashby", "smartrecruiters", "bamboohr", "workday"]
+MODULES = ["greenhouse", "lever", "ashby", "smartrecruiters", "bamboohr", "workday", "eightfold"]
 
 
 class FakeResponse:
@@ -76,6 +76,7 @@ def _empty_payload(name):
         "smartrecruiters": {"content": [], "totalFound": 0},
         "bamboohr": {"result": []},
         "workday": {"total": 0, "jobPostings": []},
+        "eightfold": {"data": {"positions": [], "count": 0}},
     }[name]
 
 
@@ -83,6 +84,8 @@ def _company(name):
     c = dict(CO, ats=name)
     if name == "workday":
         c.update(wd_instance="wd5", wd_board="Ext")
+    if name == "eightfold":
+        c.update(host="acme.eightfold.ai", domain="acme.com")
     return c
 
 
@@ -378,6 +381,7 @@ def test_unparsed_posting_marks_incomplete(name, http):
         "smartrecruiters": {"content": [broken], "totalFound": 1},
         "bamboohr": {"result": [broken]},
         "workday": {"total": 1, "jobPostings": [broken]},
+        "eightfold": {"data": {"positions": [broken], "count": 1}},
     }[name]))
     res = _mod(name).fetch(_company(name))
     assert res.jobs == [] and res.complete is False and res.total_reported == 1

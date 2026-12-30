@@ -18,6 +18,7 @@ export const ATS_META = {
   smartrecruiters: {l:"SmartRecr.",    c:"#5B7B8D"},
   bamboohr:        {l:"BambooHR",      c:"#73B761"},
   workday:         {l:"Workday",       c:"#E86339"},
+  eightfold:       {l:"Eightfold",     c:"#4C8FBD"},
   unknown:         {l:"Other",         c:"#7A7A7A"},
 };
 

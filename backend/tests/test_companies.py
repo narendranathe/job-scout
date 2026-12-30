@@ -89,6 +89,8 @@ READ_BY_API = {
     "Snowflake": ("ashby", "snowflake", 1),
     "Fivetran": ("greenhouse", "fivetran", 1),
     "Prefect": ("ashby", "prefect", 2),
+    "Microsoft": ("eightfold", "microsoft", 0),
+    "Morgan Stanley": ("eightfold", "morganstanley", 0),
 }
 
 
@@ -190,3 +192,13 @@ def test_merged_companies_are_former_names_and_no_board_is_read_twice():
     assert by_name["Prefect"]["former_names"] == ["Dagster"]
     boards = Counter((c["ats"], c["slug"]) for c in COMPANIES if c["ats"] != "playwright")
     assert [b for b, n in boards.items() if n > 1] == []
+
+
+def test_eightfold_companies_name_their_host_and_domain():
+    from config.companies import COMPANIES
+
+    got = {c["name"]: (c["host"], c["domain"]) for c in COMPANIES if c["ats"] == "eightfold"}
+    assert got == {
+        "Microsoft": ("apply.careers.microsoft.com", "microsoft.com"),
+        "Morgan Stanley": ("morganstanley.eightfold.ai", "morganstanley.com"),
+    }

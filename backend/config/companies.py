@@ -211,7 +211,7 @@ COMPANIES = [
     # ── Finance on Workday (confirmed working) ──
     # Goldman/JPMorgan/Fidelity/Citadel/Bloomberg return HTTP 422 — Workday API locked, use Playwright
     {"name": "Goldman Sachs",   "ats": "playwright", "slug": "goldmansachs",                                                    "tier": 0},
-    {"name": "Morgan Stanley",  "ats": "playwright", "slug": "morganstanley",                                                   "tier": 0},
+    {"name": "Morgan Stanley",  "ats": "eightfold",  "slug": "morganstanley", "host": "morganstanley.eightfold.ai", "domain": "morganstanley.com", "tier": 0},
     {"name": "JP Morgan Chase", "ats": "playwright", "slug": "jpmc",                                                            "tier": 1},
     {"name": "Fidelity",        "ats": "playwright", "slug": "fidelity",                                                        "tier": 1},
     {"name": "Citadel",         "ats": "playwright", "slug": "citadel",                                                         "tier": 0},
@@ -223,7 +223,7 @@ COMPANIES = [
     {"name": "Walmart",         "ats": "workday", "slug": "walmart",       "wd_instance": "wd504", "wd_board": "WalmartExternal", "tier": 1},
     # Apple/Microsoft/Amazon/Meta/Google use proprietary portals, block API access — Playwright
     {"name": "Apple",           "ats": "playwright", "slug": "apple",                                                           "tier": 0},
-    {"name": "Microsoft",       "ats": "playwright", "slug": "microsoft",                                                       "tier": 0},
+    {"name": "Microsoft",       "ats": "eightfold",  "slug": "microsoft", "host": "apply.careers.microsoft.com", "domain": "microsoft.com", "tier": 0},
     {"name": "Amazon",          "ats": "playwright", "slug": "amazon",                                                          "tier": 0},
     {"name": "Meta",            "ats": "playwright", "slug": "meta",                                                            "tier": 0},
     {"name": "Google",          "ats": "playwright", "slug": "google",                                                          "tier": 0},

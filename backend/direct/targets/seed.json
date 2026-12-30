@@ -1584,11 +1584,15 @@
     },
     {
       "company": "Morgan Stanley",
-      "ats": "playwright",
+      "ats": "eightfold",
       "tier": 0,
       "params": {
-        "slug": "morganstanley"
+        "slug": "morganstanley",
+        "host": "morganstanley.eightfold.ai",
+        "domain": "morganstanley.com",
+        "api": "pcsx"
       },
+      "careers_url": "https://morganstanley.eightfold.ai/careers?domain=morganstanley.com",
       "access": {
         "robots": "unknown",
         "tos": "unreviewed",
@@ -1697,11 +1701,15 @@
     },
     {
       "company": "Microsoft",
-      "ats": "playwright",
+      "ats": "eightfold",
       "tier": 0,
       "params": {
-        "slug": "microsoft"
+        "slug": "microsoft",
+        "host": "apply.careers.microsoft.com",
+        "domain": "microsoft.com",
+        "api": "pcsx"
       },
+      "careers_url": "https://apply.careers.microsoft.com/careers?domain=microsoft.com",
       "access": {
         "robots": "unknown",
         "tos": "unreviewed",
