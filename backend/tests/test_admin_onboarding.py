@@ -252,3 +252,20 @@ def test_profile_update_fires_ping_only_for_novel_unscraped(client, monkeypatch)
         json={"tracked_companies": ["Acme Corp", "Beta Inc", "Gamma LLC"]},
     )
     assert fired and fired[-1] == ["Gamma LLC"]
+
+
+def test_a_former_name_counts_as_a_company_that_is_scraped(client, monkeypatch):
+    """A company that joined another is still collected, under the other name."""
+    c, db_path = client
+    fired = []
+    import alerts.notifier as nm
+    monkeypatch.setattr(nm, "notify_unscraped_tracking",
+                        lambda names: fired.append(list(names)) or True)
+
+    c.post("/api/profile",
+           json={"tracked_companies": ["dbt Labs", "dagster", "Acme Corp"]})
+
+    assert fired == [["Acme Corp"]]
+    [check] = [chk for chk in c.get("/api/admin/doctor").get_json()["checks"]
+               if chk["name"] == "tracked_but_unscraped_companies_count"]
+    assert check["detail"] == "1"

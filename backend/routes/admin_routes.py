@@ -219,7 +219,8 @@ def _check_tracked_but_unscraped_companies_count() -> dict:
     try:
         from storage.db import get_conn
         from config.companies import COMPANIES
-        scraped = {(c.get("name") or "").lower() for c in COMPANIES}
+        scraped = {name.lower() for c in COMPANIES
+                   for name in (c.get("name") or "", *c.get("former_names", ()))}
         conn = get_conn(DB_PATH)
         try:
             row = conn.execute(

@@ -90,7 +90,7 @@ def _select_companies(mode: str, cycle: int) -> list[dict]:
     # Browser-only entries are read from PLAYWRIGHT_TARGETS, not from this list.
     return [c for c in companies
             if c.get("ats") in config.ENABLED_ATS and c.get("ats") != "playwright"
-            and (not only or c["name"] in only)]
+            and (not only or only & {c["name"], *c.get("former_names", ())})]
 
 
 def _browser_targets() -> list[dict]:

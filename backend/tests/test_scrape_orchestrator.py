@@ -906,3 +906,24 @@ def test_salesforce_postings_are_stored_under_the_public_board_address(monkeypat
         "https://salesforce.wd12.myworkdayjobs.com/External_Career_Site/job/")
         for row in rows)
     assert _day(db_conn, "Salesforce")["fetch_status"] == "ok"
+
+
+@pytest.mark.parametrize("named, read", [
+    ("dbt Labs", ["Fivetran"]),
+    ("Dagster", ["Prefect"]),
+    ("Fivetran,dbt Labs", ["Fivetran"]),
+])
+def test_a_former_name_asks_for_the_company_that_has_the_postings_now(
+        monkeypatch, db_conn, named, read):
+    from config.companies import COMPANIES
+
+    module = _FakeModule()
+    module.outcomes = {c["name"]: FetchResult([]) for c in COMPANIES}
+    monkeypatch.setattr(scrape_orchestrator, "COMPANIES", COMPANIES)
+    monkeypatch.setattr(scrape_orchestrator, "SCRAPERS",
+                        {ats: module for ats in config.ENABLED_ATS})
+    monkeypatch.setenv("SCRAPE_ONLY", named)
+
+    run_scrape(db_conn, mode="all")
+
+    assert module.calls == read

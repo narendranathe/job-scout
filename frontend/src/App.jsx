@@ -114,6 +114,9 @@ const COMPANY_ALIASES = {
   "hrt":"hudson river trading",
   "tsla":"tesla",
   "ubs":"ubs",
+  // Former names of companies that joined another one (backend/config/companies.py).
+  "dbt labs":"fivetran",
+  "dagster":"prefect",
 };
 // Target role keywords for boosting in sort
 const TARGET_ROLE_KW = [
