@@ -93,8 +93,8 @@ COMPANIES = [
     {"name": "Linear",             "ats": "ashby",      "slug": "linear",                "tier": 1},
     {"name": "Supabase",           "ats": "ashby",      "slug": "supabase",              "tier": 1},
 
-    # Salesforce / Uber / Grubhub are not read through an API; DoorDash's board is on Greenhouse
-    {"name": "Salesforce",         "ats": "playwright", "slug": "salesforce",            "tier": 1},
+    # Salesforce is on Workday and DoorDash on Greenhouse; Uber / Grubhub are not read through an API
+    {"name": "Salesforce",         "ats": "workday",    "slug": "salesforce", "wd_instance": "wd12", "wd_board": "External_Career_Site", "tier": 1},
     {"name": "Uber",               "ats": "playwright", "slug": "uber",                  "tier": 1},
     {"name": "DoorDash",           "ats": "greenhouse", "slug": "doordashusa",           "tier": 1},
     {"name": "Grubhub",            "ats": "playwright", "slug": "grubhub",               "tier": 2},

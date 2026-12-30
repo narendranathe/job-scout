@@ -541,11 +541,15 @@
     },
     {
       "company": "Salesforce",
-      "ats": "playwright",
+      "ats": "workday",
       "tier": 1,
       "params": {
-        "slug": "salesforce"
+        "slug": "salesforce",
+        "wd_instance": "wd12",
+        "wd_board": "External_Career_Site",
+        "host": "salesforce.wd12.myworkdayjobs.com"
       },
+      "careers_url": "https://salesforce.wd12.myworkdayjobs.com/External_Career_Site",
       "access": {
         "robots": "unknown",
         "tos": "unreviewed",

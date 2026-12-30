@@ -90,6 +90,7 @@ READ_BY_API = {
     "IMC Trading": ("greenhouse", "imc", 0),
     "Bridgewater Associates": ("greenhouse", "bridgewater89", 0),
     "Flow Traders": ("greenhouse", "flowtraders", 0),
+    "Salesforce": ("workday", "salesforce", 1),
 }
 
 
@@ -98,6 +99,12 @@ def test_public_boards_are_read_by_api_and_keep_their_tier():
     by_name = {c["name"]: c for c in COMPANIES}
     got = {n: (by_name[n]["ats"], by_name[n]["slug"], by_name[n]["tier"]) for n in READ_BY_API}
     assert got == READ_BY_API
+
+
+def test_salesforce_names_its_workday_board():
+    from config.companies import COMPANIES
+    [entry] = [c for c in COMPANIES if c["name"] == "Salesforce"]
+    assert (entry["wd_instance"], entry["wd_board"]) == ("wd12", "External_Career_Site")
 
 
 def test_every_api_company_has_a_supported_scraper_and_a_slug():
