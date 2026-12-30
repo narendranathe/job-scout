@@ -137,3 +137,25 @@ def test_the_three_companies_read_descriptions():
     by_name = {c["name"]: c for c in COMPANIES}
     for name in ("Salesforce", "Morgan Stanley", "Microsoft"):
         assert by_name[name]["max_details"] == 40
+
+
+@pytest.mark.parametrize("empty", ["<p> </p>", "<div><br></div>", "<p>Data Engineer 1</p>"])
+def test_a_description_with_no_text_goes_last_on_the_next_run(monkeypatch, empty):
+    """It is not stored as a description, so it must not stay first in line."""
+    monkeypatch.setattr(details.time, "sleep", lambda s: None)
+    asked = []
+
+    def read(job):
+        asked.append(job["external_id"])
+        return empty if job["external_id"] == "1" else TEXT
+
+    def jobs():
+        return [{"external_id": i, "title": f"Data Engineer {i}", "description": ""}
+                for i in ("1", "2")]
+
+    company = {"name": "Acme", "max_details": 1}
+    unread = details.add_descriptions(jobs(), company, read)
+    details.add_descriptions(jobs(), {**company, "unread_ids": unread}, read)
+
+    assert unread == ["1"]
+    assert asked == ["1", "2"]

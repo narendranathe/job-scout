@@ -19,7 +19,7 @@ from typing import Callable
 
 from core.relevance import RelevanceEngine
 
-from .utils import ScrapeError, out_of_time
+from .utils import ScrapeError, html_to_text, out_of_time
 
 log = logging.getLogger(__name__)
 
@@ -66,7 +66,10 @@ def add_descriptions(jobs: list[dict], company: dict, read: Callable[[dict], str
             if err.status in _REFUSED or failures >= _MAX_FAILURES_IN_A_ROW:
                 break
             continue
-        if not isinstance(text, str) or not text.strip():
+        # Markup with no text, or the title again, would not count as stored and
+        # so would be asked for first on every run.
+        if (not isinstance(text, str)
+                or html_to_text(text) in ("", html_to_text(job["title"]))):
             failed.append(job["external_id"])
             failures += 1
             if failures >= _MAX_FAILURES_IN_A_ROW:
