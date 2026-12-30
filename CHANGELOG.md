@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed - Snowflake and Salesforce are collected; merged companies are listed once
+
+- Snowflake is read from its Ashby board and Salesforce from its Workday board.
+- dbt Labs postings are listed under Fivetran and Dagster postings under Prefect. The old names are kept as former names, so their stored postings close after two complete reads.
+- The scrape job may run for 30 minutes.
+
 ### Added - Ten more employers, and up to 1000 jobs listed
 
 - OpenAI, DoorDash, IMC Trading, Jump Trading and six others are now read through their public job-board APIs instead of a browser read that failed or did not exist. Companies that are still not collected are listed in code with a reason.

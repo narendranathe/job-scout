@@ -85,6 +85,10 @@ def test_workflow_parses_and_actionlint_accepts_it_when_installed():
 
 # ------------------------------------------------------------ deploy retry
 
+def test_the_scrape_job_has_thirty_minutes(doc):
+    assert doc["jobs"]["scrape"]["timeout-minutes"] == 30
+
+
 def test_first_deploy_step_keeps_its_id_and_continues_on_error(deploy_steps):
     deploys = _deploy_pages_steps(deploy_steps)
     assert len(deploys) == 2, "one first attempt and one retry"

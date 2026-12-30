@@ -69,7 +69,7 @@ def test_enabled_entries_are_verified_or_have_a_documented_reason(doc):
         if not t["access"]["enabled"]:
             continue
         note = t["access"]["note"].lower()
-        assert "verified 2026-12-16" in note or "not re-verified" in note or "not live-verified" in note or "carried over" in note, t["company"]
+        assert "verified 2026-12-16" in note or "verified 2026-12-30" in note or "not re-verified" in note or "not live-verified" in note or "carried over" in note, t["company"]
 
 
 def test_no_dead_token_is_enabled(merged):

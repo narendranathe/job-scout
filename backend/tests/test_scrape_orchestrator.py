@@ -719,6 +719,10 @@ _MOVED = [
     ("OpenAI", "OpenAI"),
     ("Jane Street", "Jane Street"),
     ("AQR Capital", "AQR"),  # the browser target stored a shorter name
+    ("Snowflake", "Snowflake"),
+    ("Salesforce", "Salesforce"),
+    ("Fivetran", "dbt Labs"),  # both companies' postings are on one board
+    ("Prefect", "Dagster"),  # Dagster joined Prefect
 ]
 
 
@@ -754,9 +758,9 @@ def _run_configured_company(monkeypatch, conn, name, outcome):
     scraper = _FakeModule()
     scraper.outcomes = {name: outcome}
     monkeypatch.setattr(scrape_orchestrator, "SCRAPERS",
-                        {"greenhouse": scraper, "ashby": scraper})
+                        {"greenhouse": scraper, "ashby": scraper, "workday": scraper})
     monkeypatch.setattr(scrape_orchestrator, "_load_scrapers", lambda: None)
-    return run_scrape(conn, mode="fast")
+    return run_scrape(conn, mode="all")
 
 
 def _is_active(conn, ext_id):

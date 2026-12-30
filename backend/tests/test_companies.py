@@ -86,6 +86,9 @@ READ_BY_API = {
     "IMC Trading": ("greenhouse", "imc", 0),
     "Bridgewater Associates": ("greenhouse", "bridgewater89", 0),
     "Flow Traders": ("greenhouse", "flowtraders", 0),
+    "Snowflake": ("ashby", "snowflake", 1),
+    "Fivetran": ("greenhouse", "fivetran", 1),
+    "Prefect": ("ashby", "prefect", 2),
 }
 
 
@@ -150,3 +153,40 @@ def test_no_company_is_both_api_scraped_and_a_browser_target():
     assert api_names & target_names == set()
     browser = {c["name"] for c in COMPANIES if c["ats"] == "playwright"}
     assert _browser_target_companies() - browser == set()
+
+
+def test_salesforce_is_read_from_its_workday_board(monkeypatch):
+    from config.companies import COMPANIES
+    from scrapers import workday
+
+    company = next(c for c in COMPANIES if c["name"] == "Salesforce")
+    assert (company["ats"], company["tier"]) == ("workday", 1)
+
+    class Response:
+        status_code = 200
+
+        def json(self):
+            return {"total": 0, "jobPostings": []}
+
+    urls = []
+
+    def http_request(method, url, **kwargs):
+        urls.append(url)
+        return Response()
+
+    monkeypatch.setattr(workday, "http_request", http_request)
+    workday.fetch(company)
+    assert urls == ["https://salesforce.wd12.myworkdayjobs.com"
+                    "/wday/cxs/salesforce/External_Career_Site/jobs"]
+
+
+def test_merged_companies_are_former_names_and_no_board_is_read_twice():
+    from collections import Counter
+    from config.companies import COMPANIES
+
+    by_name = {c["name"]: c for c in COMPANIES}
+    assert "dbt Labs" not in by_name and "Dagster" not in by_name
+    assert by_name["Fivetran"]["former_names"] == ["dbt Labs"]
+    assert by_name["Prefect"]["former_names"] == ["Dagster"]
+    boards = Counter((c["ats"], c["slug"]) for c in COMPANIES if c["ats"] != "playwright")
+    assert [b for b, n in boards.items() if n > 1] == []

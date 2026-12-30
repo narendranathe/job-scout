@@ -147,6 +147,23 @@ def test_doctor_tracked_but_unscraped_counts_only_unknown(client):
     assert chk["detail"] == "2"
 
 
+def test_a_former_company_name_is_not_reported_as_unscraped(client, monkeypatch):
+    c, db_path = client
+    from storage.profile_manager import update_profile
+    update_profile(updates={"tracked_companies": ["dbt Labs", "Dagster"]}, db_path=db_path)
+
+    chk = next(chk for chk in c.get("/api/admin/doctor").get_json()["checks"]
+               if chk["name"] == "tracked_but_unscraped_companies_count")
+    assert chk["detail"] == "0"
+
+    from alerts import notifier
+    from routes import profile_routes
+    pinged = []
+    monkeypatch.setattr(notifier, "notify_unscraped_tracking", pinged.extend)
+    profile_routes._maybe_ping_unscraped(["dbt Labs", "Dagster", "Acme Corp"], [])
+    assert pinged == ["Acme Corp"]
+
+
 # ─── notify_unscraped_tracking ───────────────────────────────────────────
 
 def test_notify_unscraped_returns_false_when_no_webhook(monkeypatch):

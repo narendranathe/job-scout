@@ -1609,22 +1609,6 @@
       "_status": "verified"
     },
     {
-      "company": "Dagster",
-      "ats": "greenhouse",
-      "tier": 2,
-      "params": {
-        "slug": "dagsterlabs"
-      },
-      "careers_url": "https://job-boards.greenhouse.io/dagsterlabs",
-      "access": {
-        "robots": "allowed: robots.txt disallows only /embed/",
-        "tos": "allowed",
-        "enabled": true,
-        "note": "moved BambooHR -> Greenhouse (token dagsterlabs); board answers but has 0 postings; Dagster and Prefect merged in 2026; verified 2026-12-16 (0 postings)"
-      },
-      "_status": "verified"
-    },
-    {
       "company": "Great Expectations",
       "ats": "bamboohr",
       "tier": 3,
@@ -2221,6 +2205,38 @@
         "note": "triage 2026-12-17: was a playwright target with no collector; Workday tenant and board name are a guess from the common Salesforce pattern . Not live-verified by the triage step itself; verify-targets 2026-12-17: HTTP 200, 1434 postings (Workday often answers 429 from shared IPs); terms not readable 2026-12-21 (404, as in your evidence table); review in a browser"
       },
       "_status": "verified"
+    },
+    {
+      "company": "Snowflake",
+      "ats": "ashby",
+      "tier": 1,
+      "params": {
+        "slug": "snowflake"
+      },
+      "careers_url": "https://jobs.ashbyhq.com/snowflake",
+      "access": {
+        "robots": "allowed: api.ashbyhq.com has no readable robots.txt (see verified.json hosts)",
+        "tos": "unreviewed",
+        "enabled": true,
+        "note": "public Ashby job board; verified 2026-12-30 (392 postings)"
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "dbt Labs",
+      "ats": "greenhouse",
+      "tier": 1,
+      "params": {
+        "slug": "fivetran"
+      },
+      "careers_url": "https://boards.greenhouse.io/fivetran",
+      "access": {
+        "robots": "see the Fivetran target",
+        "tos": "unreviewed",
+        "enabled": false,
+        "note": "former name: dbt Labs postings are on the Fivetran board and are collected once, under Fivetran (2026-12-30)"
+      },
+      "_status": "unverified"
     }
   ]
 }

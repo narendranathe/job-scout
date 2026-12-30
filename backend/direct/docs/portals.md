@@ -292,3 +292,12 @@ verification pass over every non-Workday target, 2 to re-check one target after 
 (an already percent-encoded slug was encoded twice), and 19 for Workday tenants. Details
 and findings: "Coverage breadth and rot-proofing" in `docs/direct-sourcing.md`.
 
+## 6. Changes 2026-12-30
+
+* **Snowflake** is collected from its public Ashby board
+  (`api.ashbyhq.com/posting-api/job-board/snowflake`: HTTP 200, 392 postings).
+  This replaces the Snowflake gap recorded in 5.4; the Phenom site is not read.
+* **dbt Labs** postings are on the Fivetran Greenhouse board and are collected
+  once, under Fivetran. The `dbt Labs` target is kept, disabled, as a former name.
+* **Dagster** joined Prefect, which is collected from Ashby. The Dagster
+  Greenhouse target is removed.

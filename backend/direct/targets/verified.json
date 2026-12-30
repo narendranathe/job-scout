@@ -909,23 +909,6 @@
       },
       "_verified": {
         "checked_on": "2026-12-17",
-        "count": 0,
-        "detail": "",
-        "http_status": 200,
-        "probe": "greenhouse.jobs",
-        "requests": 1,
-        "skip_reason": null,
-        "status": "empty"
-      },
-      "company": "Dagster"
-    },
-    {
-      "_compliance": {
-        "tos_basis": "access.tos=allowed recorded by the stream 01/02 decisions (2026-12-16)",
-        "tos_reviewed_on": "2026-12-16"
-      },
-      "_verified": {
-        "checked_on": "2026-12-17",
         "count": 775,
         "detail": "",
         "http_status": 200,
@@ -955,13 +938,13 @@
     },
     {
       "_verified": {
-        "checked_on": "2026-12-17",
+        "checked_on": "2026-12-30",
         "count": null,
-        "detail": "triage probe 2026-12-17: Greenhouse API HTTP 404; recorded as a gap",
+        "detail": "access.enabled is false: never contacted",
         "http_status": null,
         "probe": null,
         "requests": 0,
-        "skip_reason": "no_probe",
+        "skip_reason": "disabled",
         "status": "skipped"
       },
       "company": "dbt Labs"
@@ -2304,14 +2287,14 @@
     },
     {
       "_verified": {
-        "checked_on": "2026-12-17",
-        "count": null,
-        "detail": "ats 'portal_unsupported': no request by design (see portals.md / the target's reason)",
-        "http_status": null,
-        "probe": null,
-        "requests": 0,
-        "skip_reason": "no_probe",
-        "status": "skipped"
+        "checked_on": "2026-12-30",
+        "count": 392,
+        "detail": "",
+        "http_status": 200,
+        "probe": "ashby.board",
+        "requests": 1,
+        "skip_reason": null,
+        "status": "ok"
       },
       "company": "Snowflake"
     },

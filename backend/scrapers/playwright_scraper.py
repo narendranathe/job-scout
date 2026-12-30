@@ -192,10 +192,7 @@ NOT_COLLECTED = {
     "Grubhub": "own careers site; no public job feed found",
     "Microsoft": "Eightfold portal; no scraper for it here (Direct Sourcing reads it)",
     "Rippling": "Rippling's own job system; no scraper for it",
-    "Salesforce": "Workday board that often refuses GitHub's addresses",
-    "Snowflake": "Phenom careers site; no scraper for it",
     "Uber": "own careers site; its robots.txt disallows the search API",
-    "dbt Labs": "its Greenhouse job-board API answers 404",
 }
 
 # ---------------------------------------------------------------------------

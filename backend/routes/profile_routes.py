@@ -147,7 +147,8 @@ def _maybe_ping_unscraped(new_tracked, prior_tracked):
     """
     try:
         from config.companies import COMPANIES
-        scraped = {(c.get("name") or "").lower() for c in COMPANIES}
+        scraped = {(n or "").lower() for c in COMPANIES
+                   for n in (c.get("name"), *c.get("former_names", ()))}
         prior_set = {(n or "").lower() for n in (prior_tracked or [])}
         novel = [
             n for n in (new_tracked or [])
