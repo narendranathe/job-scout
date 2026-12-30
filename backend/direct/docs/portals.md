@@ -211,7 +211,7 @@ shown.
 
 | Employer | Decision | robots.txt | Terms |
 |----------|----------|------------|-------|
-| D.E. Shaw | collect one page, `/careers/choose-your-path` | `www.deshaw.com` disallows `/careers/open-roles`, `/recruit/` and some other paths, not this one | Terms of Use (effective 2026-04-10, `/assets/important-disclosure/Terms_and_Conditions_of_Use.pdf`): viewing and copying are allowed for personal, non-commercial use; scraping is barred where robots.txt disallows it; providing the content to third parties is barred, so the text is not published |
+| D.E. Shaw | reader ready for one page, `/careers/choose-your-path`; switched off until the terms are accepted | `www.deshaw.com` disallows `/careers/open-roles`, `/recruit/` and some other paths, not this one | Terms of Use (effective 2026-04-10, `/assets/important-disclosure/Terms_and_Conditions_of_Use.pdf`): viewing and copying are allowed for personal, non-commercial use; scraping is barred where robots.txt disallows it; providing the content to third parties is barred, so the text is not published |
 | Optiver | collect the sitemap and `/join-us/jobs/<department>/<city>/<slug>/` | `www.optiver.com` disallows only `/externalContentView/` and names the sitemap | No website terms of use found (footer, sitemap, notices and disclosures pages). "All Rights Reserved" notice only, so the text is not published |
 | State Street | **not collected**; the reader exists and no company uses it | `careers.statestreet.com` disallows apply and widget paths and names the sitemap index | The careers site has no terms of its own (its "privacy notices and important information" page was read). The corporate legal disclosure (https://www.statestreet.com/disclosures-and-disclaimers/legal-disclosure) says the site is for the user's own use and that no permission is granted to copy, distribute or modify its material. It names no robots or scraping. Whether that covers a personal job search tool, or the careers subdomain, cannot be told from the text |
 
@@ -248,6 +248,16 @@ not retried by another route.
    after a verified request.
 3. Not collectable: `ats = "portal_unsupported"`, `params.status` `restricted`
    or `unsupported`, a reason and the careers search URL.
+
+### 4.1 Boards the main scraper reads (`backend/config/companies.py`)
+
+Checked 2026-12-30 with a plain `job-board-check/1.0` user agent.
+
+| Company | Feed | robots.txt | Terms and notes |
+|---------|------|------------|-----------------|
+| Salesforce | Workday, `salesforce.wd12.myworkdayjobs.com`, site `External_Career_Site` | 200: allows `/External_Career_Site/`, disallows only `/refreshFacet/`; the search path under `/wday/cxs/` is not mentioned | https://www.salesforce.com/company/legal/sfdc-website-terms-of-service/ (updated 2025-04-08): no clause on robots or scraping; site content may not be reused without permission. The list holds titles only, so the feed shows titles and links |
+| Snowflake | Ashby public posting API, `api.ashbyhq.com`, board `snowflake` (documented at https://developers.ashbyhq.com/docs/public-job-posting-api) | 401, no file, treated as absent (RFC 9309, as the direct client does) | Residual risk: `www.snowflake.com/en/legal/` answered 403 with a challenge page, so the current website terms were not read and it was not got around. A search summary reports that a 2019 version bars automated tools on pages of the snowflake.com site; the feed is not on that site. To stop, set the entry back to `playwright` and list it in `NOT_COLLECTED` |
+| dbt Labs (joined Fivetran), Dagster (joined Prefect) | the Greenhouse board `fivetran` and the Ashby board `prefect`, both read before | `boards-api.greenhouse.io` disallows only `/embed/`; `api.ashbyhq.com/robots.txt` answers 401, no file, treated as absent (RFC 9309) | no new host; the `dagsterlabs` Greenhouse board answered 404 |
 
 ## 5. ATS vendors, second pass (2026-12-17)
 

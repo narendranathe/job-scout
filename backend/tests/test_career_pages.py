@@ -768,20 +768,29 @@ def test_the_full_sweep_reads_career_pages(sweep, site, monkeypatch):
 # ---------------------------------------------------------------------------
 
 
-def test_deshaw_and_optiver_are_read_from_their_career_pages():
+def test_optiver_is_read_from_its_career_page():
     from config.companies import COMPANIES
     from core import config
     from scrapers.playwright_scraper import PLAYWRIGHT_TARGETS
 
     by_name = {c["name"]: c for c in COMPANIES}
-    assert (by_name["D.E. Shaw"]["ats"], by_name["D.E. Shaw"]["slug"],
-            by_name["D.E. Shaw"]["tier"]) == ("careers_page", "deshaw", 0)
     assert (by_name["Optiver"]["ats"], by_name["Optiver"]["slug"],
             by_name["Optiver"]["tier"]) == ("careers_page", "optiver", 1)
-    assert {"D.E. Shaw", "Optiver"} & {t["name"] for t in PLAYWRIGHT_TARGETS} == set()
+    assert "Optiver" not in {t["name"] for t in PLAYWRIGHT_TARGETS}
     assert "careers_page" in config.ENABLED_ATS
     scrape_orchestrator._load_scrapers()
     assert scrape_orchestrator.SCRAPERS["careers_page"] is career_pages
+
+
+def test_deshaw_is_not_read_until_its_terms_are_accepted():
+    """Its terms bar passing its content on, and the saved database is uploaded
+    with each run. Switching this on is an owner's decision."""
+    from config.companies import COMPANIES
+    from scrapers.playwright_scraper import NOT_COLLECTED
+
+    assert not [c for c in COMPANIES
+                if c["ats"] == "careers_page" and c["slug"] == "deshaw"]
+    assert "D.E. Shaw" in NOT_COLLECTED
 
 
 def test_statestreet_is_not_read_from_its_careers_site():

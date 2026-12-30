@@ -1,4 +1,8 @@
 import sys, os
+from collections import Counter
+
+import pytest
+
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 
@@ -86,6 +90,8 @@ READ_BY_API = {
     "IMC Trading": ("greenhouse", "imc", 0),
     "Bridgewater Associates": ("greenhouse", "bridgewater89", 0),
     "Flow Traders": ("greenhouse", "flowtraders", 0),
+    "Salesforce": ("workday", "salesforce", 1),
+    "Snowflake": ("ashby", "snowflake", 1),
 }
 
 
@@ -94,6 +100,12 @@ def test_public_boards_are_read_by_api_and_keep_their_tier():
     by_name = {c["name"]: c for c in COMPANIES}
     got = {n: (by_name[n]["ats"], by_name[n]["slug"], by_name[n]["tier"]) for n in READ_BY_API}
     assert got == READ_BY_API
+
+
+def test_salesforce_names_its_workday_board():
+    from config.companies import COMPANIES
+    [entry] = [c for c in COMPANIES if c["name"] == "Salesforce"]
+    assert (entry["wd_instance"], entry["wd_board"]) == ("wd12", "External_Career_Site")
 
 
 def test_every_api_company_has_a_supported_scraper_and_a_slug():
@@ -150,3 +162,31 @@ def test_no_company_is_both_api_scraped_and_a_browser_target():
     assert api_names & target_names == set()
     browser = {c["name"] for c in COMPANIES if c["ats"] == "playwright"}
     assert _browser_target_companies() - browser == set()
+
+
+# ─── Companies that joined another one ───
+# Their postings are on the other company's board, which is read once.
+
+JOINED = {"dbt Labs": "Fivetran", "Dagster": "Prefect"}
+
+
+@pytest.mark.parametrize("old, new", JOINED.items())
+def test_a_company_that_joined_another_is_a_former_name_of_it(old, new):
+    from config.companies import COMPANIES
+    assert [c for c in COMPANIES if c["name"] == old] == []
+    assert [c["name"] for c in COMPANIES if old in c.get("former_names", [])] == [new]
+
+
+def test_no_board_is_read_twice():
+    from config.companies import COMPANIES
+    boards = Counter((c["ats"], c["slug"]) for c in COMPANIES if c["ats"] != "playwright")
+    assert {board: n for board, n in boards.items() if n > 1} == {}
+
+
+def test_a_former_name_belongs_to_one_company_and_to_no_current_one():
+    """A full read closes the rows stored under a former name, so a former name
+    that is also in use would close another company's postings."""
+    from config.companies import COMPANIES
+    former = [n for c in COMPANIES for n in c.get("former_names", [])]
+    assert len(former) == len(set(former))
+    assert set(former) & {c["name"] for c in COMPANIES} == set()

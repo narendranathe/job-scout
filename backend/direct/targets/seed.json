@@ -57,7 +57,7 @@
     },
     {
       "company": "D.E. Shaw",
-      "ats": "careers_page",
+      "ats": "playwright",
       "tier": 0,
       "params": {
         "slug": "deshaw"
@@ -248,11 +248,12 @@
     },
     {
       "company": "Snowflake",
-      "ats": "playwright",
+      "ats": "ashby",
       "tier": 1,
       "params": {
         "slug": "snowflake"
       },
+      "careers_url": "https://jobs.ashbyhq.com/snowflake",
       "access": {
         "robots": "unknown",
         "tos": "unreviewed",
@@ -391,19 +392,6 @@
       "tier": 1,
       "params": {
         "slug": "rippling"
-      },
-      "access": {
-        "robots": "unknown",
-        "tos": "unreviewed",
-        "enabled": true
-      }
-    },
-    {
-      "company": "dbt Labs",
-      "ats": "playwright",
-      "tier": 1,
-      "params": {
-        "slug": "dbtlabs"
       },
       "access": {
         "robots": "unknown",
@@ -554,11 +542,15 @@
     },
     {
       "company": "Salesforce",
-      "ats": "playwright",
+      "ats": "workday",
       "tier": 1,
       "params": {
-        "slug": "salesforce"
+        "slug": "salesforce",
+        "wd_instance": "wd12",
+        "wd_board": "External_Career_Site",
+        "host": "salesforce.wd12.myworkdayjobs.com"
       },
+      "careers_url": "https://salesforce.wd12.myworkdayjobs.com/External_Career_Site",
       "access": {
         "robots": "unknown",
         "tos": "unreviewed",
@@ -1571,20 +1563,6 @@
         "slug": "prefect"
       },
       "careers_url": "https://jobs.ashbyhq.com/prefect",
-      "access": {
-        "robots": "unknown",
-        "tos": "unreviewed",
-        "enabled": true
-      }
-    },
-    {
-      "company": "Dagster",
-      "ats": "greenhouse",
-      "tier": 2,
-      "params": {
-        "slug": "dagsterlabs"
-      },
-      "careers_url": "https://boards.greenhouse.io/dagsterlabs",
       "access": {
         "robots": "unknown",
         "tos": "unreviewed",

@@ -95,7 +95,7 @@ def _select_companies(mode: str, cycle: int) -> list[dict]:
     return [c for c in companies
             if c.get("ats") in config.ENABLED_ATS and c.get("ats") != "playwright"
             and not (mode == "fast" and c.get("ats") == "careers_page")
-            and (not only or c["name"] in only)]
+            and (not only or only & {c["name"], *c.get("former_names", ())})]
 
 
 def _browser_targets() -> list[dict]:

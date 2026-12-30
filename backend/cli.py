@@ -361,7 +361,8 @@ def _parser() -> argparse.ArgumentParser:
     scrape.add_argument("--browser", action="store_true",
                         help="also read the pages that need a browser (Playwright)")
     scrape.add_argument("--company", nargs="+", action="extend", metavar="NAME", type=_name,
-                        help="only these companies, named as in config/companies.py")
+                        help="only these companies, named or formerly named as in "
+                             "config/companies.py")
     scrape.add_argument("--json", action="store_true", help="print the run stats as JSON")
 
     feedback = command("feedback", _feedback,
