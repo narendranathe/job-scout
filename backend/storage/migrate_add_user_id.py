@@ -1,5 +1,9 @@
-import sqlite3, sys
+import logging
+import sqlite3
+import sys
 from contextlib import closing
+
+log = logging.getLogger(__name__)
 
 def _col_names(conn, table):
     return [r[1] for r in conn.execute(f"PRAGMA table_info({table})").fetchall()]
@@ -46,8 +50,9 @@ def migrate(db_path: str) -> None:
             cur.execute("CREATE INDEX IF NOT EXISTS idx_resume_versions_user_id ON resume_versions(user_id)")
 
         conn.commit()
-    print(f"[migrate] done: {db_path}")
+    log.info("[migrate] done: %s", db_path)
 
 if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
     path = sys.argv[1] if len(sys.argv) > 1 else "data/jobscout.db"
     migrate(path)
