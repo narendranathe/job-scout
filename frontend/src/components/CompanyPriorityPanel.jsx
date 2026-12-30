@@ -111,7 +111,7 @@ export default function CompanyPriorityPanel({
   }
   const headerStyle = {
     width: '100%', padding: '9px 12px', textAlign: 'left',
-    background: 'none', border: 'none', cursor: 'pointer',
+    background: 'none', border: 'none', cursor: 'pointer', color: 'inherit',
     fontWeight: 600, fontSize: 13, display: 'flex', justifyContent: 'space-between',
     alignItems: 'center',
   }
