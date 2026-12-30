@@ -590,6 +590,210 @@ def test_statestreet_child_sitemap_that_fails_is_a_failed_read(site):
 
 
 # ---------------------------------------------------------------------------
+# In the sweep: what stays open and what closes
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def sweep(monkeypatch, db_conn, site):
+    """One full cycle over `companies`, read from the made-up site."""
+    monkeypatch.setattr(scrape_orchestrator, "SCRAPERS", {"careers_page": career_pages})
+    monkeypatch.setattr(scrape_orchestrator, "_load_scrapers", lambda: None)
+    monkeypatch.setattr(scrape_orchestrator.time, "sleep", lambda s: None)
+    monkeypatch.setattr(scraper_utils.time, "sleep", lambda s: None)
+    monkeypatch.setenv("SCRAPE_DELAY", "0")
+    monkeypatch.delenv("SCRAPE_BROWSER", raising=False)
+    monkeypatch.delenv("SCRAPE_ONLY", raising=False)
+
+    def run(*companies, mode="all"):
+        monkeypatch.setattr(scrape_orchestrator, "COMPANIES", list(companies or [OPTIVER]))
+        site.requests.clear()
+        return run_scrape(db_conn, mode=mode)
+
+    return run
+
+
+def _rows(conn, company="Optiver"):
+    rows = conn.execute("SELECT external_id, is_active, cycles_missing FROM jobs "
+                        "WHERE company = ?", (company,)).fetchall()
+    return {r[0]: (r[1], r[2]) for r in rows}
+
+
+def _status(conn, company="Optiver"):
+    return conn.execute("SELECT fetch_status, postings_seen FROM company_daily "
+                        "WHERE company = ?", (company,)).fetchone()
+
+
+def test_a_listed_stored_posting_counts_as_seen(sweep, site, db_conn):
+    _optiver(site, "a", "b")
+    sweep()
+    old = (datetime.now(timezone.utc) - timedelta(days=9)).isoformat()
+    db_conn.execute("UPDATE jobs SET last_seen_at = ?, cycles_missing = 1", (old,))
+    db_conn.commit()
+
+    stats = sweep()
+
+    assert site.requests == [OP + "/robots.txt", OP_MAP]
+    assert _rows(db_conn) == {_op_id("a"): (1, 0), _op_id("b"): (1, 0)}
+    assert db_conn.execute("SELECT MIN(last_seen_at) FROM jobs").fetchone()[0] > old
+    assert tuple(_status(db_conn)) == ("ok", 2)
+    assert (stats["found"], stats["relevant"], stats["new"], stats["closed"]) == (2, 2, 0, 0)
+
+
+def test_a_posting_the_sitemap_drops_closes_after_two_reads(sweep, site, db_conn):
+    _optiver(site, "a", "b")
+    sweep()
+    _optiver(site, "a")
+
+    sweep()
+    assert _rows(db_conn)[_op_id("b")] == (1, 1)
+    stats = sweep()
+
+    assert stats["closed"] == 1
+    assert _rows(db_conn) == {_op_id("a"): (1, 0), _op_id("b"): (0, 2)}
+
+
+def test_a_closed_posting_that_returns_is_read_again(sweep, site, db_conn):
+    _optiver(site, "a", "b")
+    sweep()
+    _optiver(site, "a")
+    sweep()
+    sweep()
+    _optiver(site, "a", "b")
+
+    sweep()
+
+    assert _pages_asked(site) == [_op_url("b")]
+    assert _rows(db_conn)[_op_id("b")] == (1, 0)
+
+
+def _break_sitemap(site):
+    site.pages[OP_MAP] = (503, "")
+
+
+def _refuse_sitemap(site):
+    site.pages[OP_MAP] = (403, "")
+
+
+def _empty_sitemap(site):
+    site.pages[OP_MAP] = _urlset()
+
+
+def _fail_a_new_page(site):
+    site.pages[OP_MAP] = _urlset(_op_url("a"), _op_url("new"))
+    site.pages[_op_url("new")] = (500, "")
+
+
+def _refuse_a_new_page(site):
+    site.pages[OP_MAP] = _urlset(_op_url("a"), _op_url("new"))
+    site.pages[_op_url("new")] = (403, "")
+
+
+def _disallow(site):
+    site.pages[OP + "/robots.txt"] = "User-agent: *\nDisallow: /\n"
+
+
+@pytest.mark.parametrize("breakage, status", [
+    (_break_sitemap, "error"), (_refuse_sitemap, "error"), (_empty_sitemap, "error"),
+    (_disallow, "error"), (_fail_a_new_page, "partial"), (_refuse_a_new_page, "partial"),
+])
+def test_a_failed_or_partial_read_closes_nothing(sweep, site, db_conn, breakage, status):
+    _optiver(site, "a", "b")
+    sweep()
+    db_conn.execute("UPDATE jobs SET cycles_missing = 1")
+    db_conn.commit()
+    breakage(site)
+
+    for _ in range(3):
+        stats = sweep()
+
+    assert stats["closed"] == 0
+    assert _status(db_conn)["fetch_status"] == status
+    assert [row[0] for row in _rows(db_conn).values()] == [1, 1]
+
+
+def test_a_capped_read_closes_nothing_until_every_page_is_read(sweep, site, db_conn, monkeypatch):
+    _optiver(site, "old")
+    sweep()
+    monkeypatch.setattr(career_pages, "MAX_NEW_PAGES", 2)
+    _optiver(site, "a", "b", "c", "d", "e")  # "old" is no longer listed
+
+    first = sweep()
+    second = sweep()
+
+    assert first["closed"] == second["closed"] == 0
+    assert first["partial_companies"] == second["partial_companies"] == ["Optiver"]
+    assert _rows(db_conn)[_op_id("old")] == (1, 0)
+    assert len(_rows(db_conn)) == 5
+
+    third = sweep()  # the last new page: a complete read, first miss for "old"
+    fourth = sweep()
+
+    assert third["closed"] == 0 and fourth["closed"] == 1
+    assert _rows(db_conn)[_op_id("old")] == (0, 2)
+
+
+def test_rows_the_browser_stored_are_not_kept_alive(sweep, site, db_conn):
+    upsert_job(db_conn, {"external_id": "pw-optiver-1", "title": "Data Engineer",
+                         "company": "Optiver", "url": _op_url("a"), "ats": "playwright"})
+    db_conn.commit()
+    _optiver(site, "a")
+
+    sweep()
+    assert _pages_asked(site) == [_op_url("a")]
+    sweep()
+
+    assert _rows(db_conn) == {"pw-optiver-1": (0, 2), _op_id("a"): (1, 0)}
+
+
+def test_the_quick_sweep_does_not_read_career_pages(sweep, site, db_conn):
+    _optiver(site, "a")
+
+    stats = sweep(OPTIVER, mode="fast")
+
+    assert site.requests == [] and stats["companies"] == 0
+
+
+def test_the_full_sweep_reads_career_pages(sweep, site, monkeypatch):
+    _optiver(site, "a")
+    monkeypatch.setattr(scrape_orchestrator, "get_batch", lambda cycle: [OPTIVER])
+
+    stats = sweep(OPTIVER, mode="full")
+
+    assert stats["companies"] == 1 and stats["new"] == 1
+
+
+# ---------------------------------------------------------------------------
+# Which companies are read this way
+# ---------------------------------------------------------------------------
+
+
+def test_deshaw_and_optiver_are_read_from_their_career_pages():
+    from config.companies import COMPANIES
+    from core import config
+    from scrapers.playwright_scraper import PLAYWRIGHT_TARGETS
+
+    by_name = {c["name"]: c for c in COMPANIES}
+    assert (by_name["D.E. Shaw"]["ats"], by_name["D.E. Shaw"]["slug"],
+            by_name["D.E. Shaw"]["tier"]) == ("careers_page", "deshaw", 0)
+    assert (by_name["Optiver"]["ats"], by_name["Optiver"]["slug"],
+            by_name["Optiver"]["tier"]) == ("careers_page", "optiver", 1)
+    assert {"D.E. Shaw", "Optiver"} & {t["name"] for t in PLAYWRIGHT_TARGETS} == set()
+    assert "careers_page" in config.ENABLED_ATS
+    scrape_orchestrator._load_scrapers()
+    assert scrape_orchestrator.SCRAPERS["careers_page"] is career_pages
+
+
+def test_statestreet_is_not_read_from_its_careers_site():
+    """Its website terms give no permission to copy. Switching this on is an
+    owner's decision; see direct/docs/portals.md."""
+    from config.companies import COMPANIES
+
+    assert not [c for c in COMPANIES
+                if c["ats"] == "careers_page" and c["slug"] == "statestreet"]
+
+
+# ---------------------------------------------------------------------------
 # The public feed carries no text from these pages
 # ---------------------------------------------------------------------------
 
@@ -612,3 +816,72 @@ def test_the_feed_leaves_out_the_text_of_career_page_postings(tmp_db, db_conn):
     assert jobs["page-1"]["rare_skill_hits"] == jobs["gh-1"]["rare_skill_hits"] != []
     stored = db_conn.execute("SELECT description FROM jobs WHERE external_id = 'page-1'").fetchone()
     assert stored[0].startswith("Python SQL")
+
+
+# ---------------------------------------------------------------------------
+# Alerts: reading the back catalogue is not news
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def alerts_sent(monkeypatch, tmp_db, db_conn):
+    """Alerts already on; returns a function that runs them and the messages."""
+    import alerts.notifier
+    from alerts.scheduled import send_alerts
+
+    messages = []
+
+    def post(url, json=None, **kwargs):
+        messages.append(json)
+        return SimpleNamespace(status_code=204, headers={})
+
+    monkeypatch.setattr(requests, "post", post)
+    monkeypatch.setattr(alerts.notifier, "is_dream_job", lambda job: True)
+    monkeypatch.setenv("DISCORD_WEBHOOK_URL", "https://discord.example.test/hook")
+    meta_set(db_conn, "alerts_watermark",
+             (datetime.now(timezone.utc) - timedelta(hours=1)).isoformat())
+    db_conn.commit()
+
+    def send():
+        send_alerts(tmp_db)
+        return [embed["url"] for m in messages for embed in m.get("embeds", [])]
+
+    return send
+
+
+def _data_jobs(site, *names):
+    """Optiver postings a data engineer would be shown."""
+    _optiver(site, *names)
+    for name in names:
+        site.pages[_op_url(name)] = _op_page(
+            f"Senior Data Engineer {name}", location="Remote",
+            body=f"Python SQL Spark Kafka Airflow ETL on AWS and Databricks. Team {name}.")
+
+
+def test_a_backfill_is_not_announced_as_new_roles(sweep, site, alerts_sent, monkeypatch):
+    monkeypatch.setattr(career_pages, "MAX_NEW_PAGES", 2)
+    _data_jobs(site, "a", "b", "c", "d", "e")
+
+    for _ in range(3):  # two, two, then the last one
+        sweep()
+        assert alerts_sent() == []
+
+    _data_jobs(site, "a", "b", "c", "d", "e", "f")
+    sweep()
+
+    assert alerts_sent() == [_op_url("f")]
+
+
+def test_a_new_posting_on_a_single_page_is_announced(sweep, site, alerts_sent):
+    description = {"websiteDescription": "Python SQL Spark Kafka Airflow ETL on AWS."}
+    first, second = _entry(1, "Senior Data Engineer"), _entry(2, "Staff Data Engineer")
+    first["data"]["jobDescription"] = second["data"]["jobDescription"] = description
+    second["data"]["jobDescription"] = {**description, "responsibilitiesHtml": "Streaming."}
+    _deshaw(site, first)
+    sweep(DESHAW)
+    assert alerts_sent() == []
+
+    _deshaw(site, first, second)
+    sweep(DESHAW)
+
+    assert alerts_sent() == [DS + "/careers/made-up-role-2"]

@@ -24,15 +24,16 @@ COMPANIES = [
     # ═══════════════════════════════════════
 
     # ── Quant/HFT ──
-    # Firms with a public job-board API are read through it. The rest are marked
-    # playwright, which the API loop skips (see scrapers/playwright_scraper.py).
+    # Firms with a public job-board API are read through it. careers_page firms
+    # are read from their own public pages (scrapers/career_pages.py). The rest
+    # are marked playwright, which the API loop skips (scrapers/playwright_scraper.py).
     # former_names: company names that the browser scraper stored on old rows.
     # A full read of the board lets those rows close as well.
     {"name": "Jane Street",          "ats": "greenhouse", "slug": "janestreet",    "tier": 0},
     {"name": "Two Sigma",            "ats": "playwright", "slug": "twosigma",      "tier": 0},
     {"name": "Hudson River Trading", "ats": "playwright", "slug": "hrt",           "tier": 0},
     {"name": "AQR Capital",          "ats": "greenhouse", "slug": "aqr",           "tier": 0, "former_names": ["AQR"]},
-    {"name": "D.E. Shaw",            "ats": "playwright", "slug": "deshaw",        "tier": 0},
+    {"name": "D.E. Shaw",            "ats": "careers_page", "slug": "deshaw",      "tier": 0},
     {"name": "Jump Trading",         "ats": "greenhouse", "slug": "jumptrading",   "tier": 0},
     # Expanded quant/HFT/market-maker coverage
     {"name": "Citadel Securities",   "ats": "playwright", "slug": "citadelsec",    "tier": 0},
@@ -80,7 +81,7 @@ COMPANIES = [
     {"name": "Confluent",          "ats": "playwright", "slug": "confluent",             "tier": 1},
     {"name": "Discord",            "ats": "greenhouse", "slug": "discord",               "tier": 1},
     # Niche quant/finance firms
-    {"name": "Optiver",            "ats": "playwright", "slug": "optiver",               "tier": 1},
+    {"name": "Optiver",            "ats": "careers_page", "slug": "optiver",             "tier": 1},
     {"name": "Virtu Financial",    "ats": "greenhouse", "slug": "virtu",                 "tier": 1},
     {"name": "PIMCO",              "ats": "workday",    "slug": "pimco",     "wd_instance": "wd1", "wd_board": "pimco-careers",  "tier": 1},
 

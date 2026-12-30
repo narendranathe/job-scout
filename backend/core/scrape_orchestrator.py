@@ -43,7 +43,8 @@ MAX_WRITE_SECONDS = 0.5
 # (SQLite's busy handler), so a shorter pause could keep missing it.
 WRITER_PAUSE_SECONDS = 0.12
 # Board types the scrapers can read; the browser pages are handled apart.
-_API_ATS = ("greenhouse", "lever", "ashby", "smartrecruiters", "bamboohr", "workday")
+_API_ATS = ("greenhouse", "lever", "ashby", "smartrecruiters", "bamboohr", "workday",
+            "careers_page")
 
 
 # --- Scraper registry ------------------------------------------------------
@@ -54,8 +55,9 @@ def _load_scrapers() -> None:
     global SCRAPERS
     if SCRAPERS:
         return
-    from scrapers import greenhouse, lever, ashby, smartrecruiters, bamboohr
+    from scrapers import greenhouse, lever, ashby, smartrecruiters, bamboohr, career_pages
     SCRAPERS = {
+        "careers_page":    career_pages,
         "greenhouse":      greenhouse,
         "lever":           lever,
         "ashby":           ashby,
@@ -88,8 +90,11 @@ def _select_companies(mode: str, cycle: int) -> list[dict]:
         companies = get_batch(cycle)
     only = set(config.scrape_only())
     # Browser-only entries are read from PLAYWRIGHT_TARGETS, not from this list.
+    # Career pages are web pages, not job-board APIs: the quick sweep, which the
+    # API server repeats every few minutes, leaves them to the full one.
     return [c for c in companies
             if c.get("ats") in config.ENABLED_ATS and c.get("ats") != "playwright"
+            and not (mode == "fast" and c.get("ats") == "careers_page")
             and (not only or c["name"] in only)]
 
 
@@ -164,13 +169,15 @@ class _Run:
         conn, stats = self.conn, self.stats
         name, ats = company["name"], company["ats"]
         result = fetch_with_retry(fetch, name)
-        found = len(result.jobs)
+        found = len(result.jobs) + len(result.listed)
         stats["found"] += found
         # Built before any ingest: a posting that fails to ingest was still listed.
         seen_ids = {ingest.external_id_for(raw, company) for raw in result.jobs}
 
-        self.seen.setdefault(name, set()).update(seen_ids)
-        self._store(company, result.jobs)
+        self.seen.setdefault(name, set()).update(seen_ids, result.listed)
+        self._store(company, result.jobs, result.listed)
+        if result.backlog is False:  # after storing, so these count as old
+            ingest.record_caught_up(conn, name)
 
         closed = 0
         if not result.complete:
@@ -196,8 +203,11 @@ class _Run:
             self.broker.tick(name, found_delta=found, new_delta=self.committed["shown_new"],
                              error_delta=0)
 
-    def _store(self, company: dict, jobs: list[dict]) -> None:
+    def _store(self, company: dict, jobs: list[dict], listed: set[str]) -> None:
         """Store and score a board's postings.
+
+        `listed` holds stored postings the board still lists that were not read
+        again: they are marked as seen and scored again with the rest.
 
         Commits whenever the write lock has been held for MAX_WRITE_SECONDS and
         at the end of the list. A database error leaves the batches committed
@@ -207,11 +217,14 @@ class _Run:
         name = company["name"]
         outcomes, shown = Counter(), Counter()
         began = time.monotonic()
-        for i, raw in enumerate(jobs, 1):
+        postings = [*jobs, *sorted(listed)]  # a str is the id of a listed one
+        for i, posting in enumerate(postings, 1):
             try:
-                ext_id = ingest.external_id_for(raw, company)
+                again = isinstance(posting, str)
+                ext_id = posting if again else ingest.external_id_for(posting, company)
                 was_visible = visibility.visible_posting(conn, ext_id) is not None
-                outcome = ingest.ingest_posting(conn, raw, company)
+                outcome = (ingest.mark_listed(conn, ext_id) if again
+                           else ingest.ingest_posting(conn, posting, company))
                 visibility.score_posting(conn, self.engine, ext_id)
                 outcomes[outcome] += 1
                 job = visibility.visible_posting(conn, ext_id)
@@ -226,12 +239,12 @@ class _Run:
                 log.warning("%s - bad posting skipped: %r", name, err)
 
             full = time.monotonic() - began >= MAX_WRITE_SECONDS
-            if not full and i < len(jobs):
+            if not full and i < len(postings):
                 continue
             conn.commit()
             self._count(outcomes, shown)
             outcomes, shown = Counter(), Counter()
-            if i < len(jobs):
+            if i < len(postings):
                 time.sleep(WRITER_PAUSE_SECONDS)
                 began = time.monotonic()
 
@@ -265,6 +278,13 @@ class _Run:
                              error_delta=1)
 
 
+def _reader(conn, scraper, company: dict):
+    """The call that fetches one company's board."""
+    if not getattr(scraper, "SKIPS_STORED_PAGES", False):
+        return lambda: scraper.fetch(company)
+    return lambda: scraper.fetch(company, stored=ingest.active_ids(conn, company["name"]))
+
+
 # --- Orchestrator ----------------------------------------------------------
 def run_scrape(conn, *, mode: str = "fast", status_broker=None) -> dict:
     """Execute one scrape cycle against an already-open DB connection.
@@ -273,8 +293,8 @@ def run_scrape(conn, *, mode: str = "fast", status_broker=None) -> dict:
         conn: SQLite connection. Caller owns open/close. SQLite connections
             are not thread-safe, so threaded callers (e.g. server.py's
             /api/scrape) must create the connection inside the worker thread.
-        mode: "fast" reads tiers 0 and 1, "full" the tiers due this cycle
-            (get_batch), "all" every company.
+        mode: "fast" reads tiers 0 and 1 without the career pages, "full" the
+            tiers due this cycle (get_batch), "all" every company.
         status_broker: Optional progress broker (core.scrape_status.broker).
             When provided, start/tick/finish are called to drive
             GET /api/scrape/status. CLI invocations pass None.
@@ -331,7 +351,7 @@ def run_scrape(conn, *, mode: str = "fast", status_broker=None) -> dict:
                     status_broker.tick(company["name"], error_delta=1)
                 continue
             run.pause()
-            run.company(company, lambda: scraper.fetch(company))
+            run.company(company, _reader(conn, scraper, company))
 
         if targets:
             _run_browser(run, targets)

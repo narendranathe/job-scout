@@ -76,6 +76,41 @@ def ingest_posting(conn: sqlite3.Connection, raw: dict, company: dict) -> str:
     return upsert_job(conn, job)
 
 
+def active_ids(conn: sqlite3.Connection, company: str) -> set[str]:
+    """External ids of the open postings stored for `company`."""
+    rows = conn.execute(
+        "SELECT external_id FROM jobs WHERE company = ? AND is_active = 1", (company,),
+    )
+    return {row[0] for row in rows}
+
+
+def mark_listed(conn: sqlite3.Connection, external_id: str) -> str:
+    """A board still lists a stored posting that was not read again.
+
+    Counts as a sighting, as ingest_posting does, and leaves the content alone.
+    Returns 'unchanged'.
+    """
+    conn.execute(
+        "UPDATE jobs SET last_seen_at = ?, cycles_missing = 0 WHERE external_id = ?",
+        (datetime.now(timezone.utc).isoformat(), external_id),
+    )
+    return "unchanged"
+
+
+def caught_up_key(company: str) -> str:
+    """The meta key holding when record_caught_up first ran for `company`."""
+    return f"caught_up:{company}"
+
+
+def record_caught_up(conn: sqlite3.Connection, company: str) -> None:
+    """Note when every posting a company lists had first been asked for.
+
+    Postings first seen until then are its back catalogue: alerts leave them out.
+    """
+    if not meta_get(conn, caught_up_key(company)):
+        meta_set(conn, caught_up_key(company), datetime.now(timezone.utc).isoformat())
+
+
 def close_missing(conn: sqlite3.Connection, company: str, seen_ids: set[str],
                   miss_threshold: int = 2) -> int:
     """Count a miss for each active posting of `company` not in `seen_ids`.

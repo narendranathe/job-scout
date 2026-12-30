@@ -57,7 +57,7 @@
     },
     {
       "company": "D.E. Shaw",
-      "ats": "playwright",
+      "ats": "careers_page",
       "tier": 0,
       "params": {
         "slug": "deshaw"
@@ -454,7 +454,7 @@
     },
     {
       "company": "Optiver",
-      "ats": "playwright",
+      "ats": "careers_page",
       "tier": 1,
       "params": {
         "slug": "optiver"
