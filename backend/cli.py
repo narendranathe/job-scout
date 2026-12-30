@@ -25,6 +25,9 @@ from datetime import datetime, timezone  # noqa: E402
 
 DEFAULT_DB = os.path.join(BACKEND_DIR, "jobscout.db")
 MAX_TARGET_CHARS = 300
+NO_DESCRIPTIONS = ("The public corpus has no job descriptions; run "
+                   "`python backend/cli.py scrape` to fetch them for the postings "
+                   "you care about.")
 
 
 class _Refused(Exception):
@@ -275,6 +278,47 @@ def _feedback(args, db: str) -> None:
         print(f"{kind.capitalize()} {args.target} was not {state}")
 
 
+def _sync(args, db: str) -> None:
+    from core.ingest import optimize_fts
+    from storage import corpus
+    from storage.db import get_conn, meta_get
+
+    with closing(get_conn(db)) as conn:
+        _refuse_sample(conn, db)
+        stats = corpus.import_corpus(conn, args.from_file, args.sha256)
+        _derive(conn)
+        with conn:
+            optimize_fts(conn)
+        generated = meta_get(conn, "corpus_generated_at")
+    print(f"Synced: {stats.inserted} new, {stats.updated} updated, "
+          f"{stats.unchanged} unchanged.")
+    print(f"Corpus date: {_line(generated) or 'unknown'}")
+    print(NO_DESCRIPTIONS)
+
+
+def _corpus_export(args, db: str) -> None:
+    from storage import corpus
+
+    manifest = corpus.export_corpus(db, args.out)
+    print(f"Wrote {os.path.join(args.out, manifest.asset)} and manifest.json")
+    print(f"{_count(manifest.postings_total, 'posting')} ({manifest.postings_active} open) "
+          f"from {_count(manifest.companies, 'company', 'companies')}, "
+          "without descriptions or personal data.")
+    print(f"sha256: {manifest.sha256}")
+
+
+def _corpus_check(args, db: str) -> None:
+    from storage import corpus
+    from storage.db import get_conn
+
+    with closing(get_conn(db)) as conn:
+        warnings = corpus.check_corpus(conn)
+    for warning in warnings:
+        print(f"Warning: {_line(warning)}")
+    if not warnings:
+        print("No warnings.")
+
+
 # --- the program ------------------------------------------------------------
 
 def _parser() -> argparse.ArgumentParser:
@@ -284,11 +328,15 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--db", default="",
         help="database file, before the command (default: DB_PATH, else backend/jobscout.db)")
+    # A command may set these: it reads a database that must already be there,
+    # or it only reads one and leaves its schema as it is.
+    parser.set_defaults(needs_file=False, migrates=True)
     commands = parser.add_subparsers(dest="command", required=True, metavar="COMMAND")
 
-    def command(name: str, handler, summary: str):
-        sub = commands.add_parser(name, help=summary, description=summary)
-        sub.set_defaults(handler=handler)
+    def command(name: str, handler, summary: str, to=commands, **defaults):
+        sub = to.add_parser(name, help=summary, description=summary)
+        if handler:
+            sub.set_defaults(handler=handler, **defaults)
         return sub
 
     command("init", _init, "create or upgrade the database and print what it holds")
@@ -324,6 +372,23 @@ def _parser() -> argparse.ArgumentParser:
     feedback.add_argument("--company", action="store_true",
                           help="TARGET is a company name")
     feedback.add_argument("--undo", action="store_true", help="take it back")
+
+    sync = command("sync", _sync, "merge a corpus snapshot file into the database")
+    sync.add_argument("--from-file", required=True, metavar="PATH",
+                      help="the .db.xz snapshot (downloading one is not built yet)")
+    sync.add_argument("--sha256", metavar="HEX",
+                      help="refuse the file unless this is its sha256")
+
+    corpus = command("corpus", None, "make a shareable snapshot, or check the counts")
+    actions = corpus.add_subparsers(dest="action", required=True, metavar="ACTION")
+    export = command("export", _corpus_export,
+                     "write the public fields of the postings to a snapshot file",
+                     to=actions, needs_file=True, migrates=False)
+    export.add_argument("--out", required=True, metavar="DIR",
+                        help="folder for the snapshot and manifest.json")
+    command("check", _corpus_check,
+            "warn when a board type has under half its usual postings today "
+            "(run it after a scrape)", to=actions, needs_file=True)
     return parser
 
 
@@ -340,10 +405,13 @@ def main(argv: list[str] | None = None) -> int:
     db = args.db or os.environ.get("DB_PATH") or DEFAULT_DB
     with _environment(DB_PATH=db):
         try:
-            from storage.migrations import migrate
+            if args.needs_file and not os.path.isfile(db):
+                raise _Refused(f"there is no database at {db}")
+            if args.migrates:
+                from storage.migrations import migrate
 
-            os.makedirs(os.path.dirname(os.path.abspath(db)), exist_ok=True)
-            args.schema_version = migrate(db)
+                os.makedirs(os.path.dirname(os.path.abspath(db)), exist_ok=True)
+                args.schema_version = migrate(db)
             args.handler(args, db)
         except Exception as error:
             message = " ".join(str(error).split()) or type(error).__name__

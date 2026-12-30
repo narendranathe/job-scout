@@ -7,6 +7,7 @@ import json
 import os
 import re
 import sqlite3
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -561,3 +562,162 @@ def test_feedback_usage_errors_exit_2_and_store_nothing(run, tmp_path, argv):
 def test_feedback_accepts_a_target_of_300_characters(run, db):
     assert run("--db", db, "feedback", "hide", "x" * 300)[0] == 0
     assert len(_feedback_rows(db)) == 1
+
+
+# --- corpus export and sync -------------------------------------------------
+
+NO_DESCRIPTIONS = ("The public corpus has no job descriptions; run "
+                   "`python backend/cli.py scrape` to fetch them for the postings "
+                   "you care about.")
+
+
+@pytest.fixture
+def published(run, tmp_path):
+    """A snapshot of three made-up postings, one of them closed, made by the CLI."""
+    source = str(tmp_path / "publisher.db")
+    _store(source, "gh-1")
+    _store(source, "gh-2", company="Globex")
+    _store(source, "gh-3", company="Initech")
+    _query_write(source, "UPDATE jobs SET is_active = 0 WHERE external_id = 'gh-3'")
+    out_dir = tmp_path / "not" / "yet"
+
+    code, out, _err = run("--db", source, "corpus", "export", "--out", out_dir)
+
+    assert code == 0
+    with open(out_dir / "manifest.json", encoding="utf-8") as fh:
+        manifest = json.load(fh)
+    return {"asset": str(out_dir / manifest["asset"]), "manifest": manifest,
+            "out": out, "source": source}
+
+
+def test_corpus_export_writes_a_snapshot_and_says_what_is_in_it(published):
+    manifest = published["manifest"]
+
+    assert os.path.isfile(published["asset"])
+    assert published["out"].splitlines() == [
+        f"Wrote {published['asset']} and manifest.json",
+        "3 postings (2 open) from 2 companies, without descriptions or personal data.",
+        f"sha256: {manifest['sha256']}",
+    ]
+
+
+def test_corpus_export_refuses_the_sample(run, db, tmp_path):
+    run("--db", db, "demo")
+
+    code, out, err = run("--db", db, "corpus", "export", "--out", tmp_path / "out")
+
+    assert (code, out) == (1, "")
+    assert "sample" in err
+    assert not (tmp_path / "out").exists()
+
+
+@pytest.mark.parametrize("action", [["export", "--out", "out"], ["check"]])
+def test_corpus_commands_do_not_create_a_missing_database(run, tmp_path, monkeypatch, action):
+    monkeypatch.chdir(tmp_path)
+
+    code, out, err = run("--db", tmp_path / "typo" / "js.db", "corpus", *action)
+
+    assert (code, out) == (1, "")
+    assert "no database" in err
+    assert os.listdir(tmp_path) == []
+
+
+def test_corpus_check_prints_a_drop_and_exits_0(run, db):
+    migrate(db)
+    today = datetime.now(timezone.utc).date()
+    for days_ago, active in ((3, 100), (2, 100), (1, 100), (0, 10)):
+        _query_write(
+            db, "INSERT INTO company_daily (company, day, ats, fetch_status, active_count) "
+                "VALUES ('Acme', ?, 'greenhouse', 'ok', ?)",
+            ((today - timedelta(days=days_ago)).isoformat(), active))
+
+    code, out, _err = run("--db", db, "corpus", "check")
+
+    assert code == 0
+    assert out.startswith("Warning: greenhouse: 10 active postings today, under half")
+
+
+def test_corpus_check_with_nothing_to_report(run, db):
+    migrate(db)
+
+    assert run("--db", db, "corpus", "check")[:2] == (0, "No warnings.\n")
+
+
+def test_sync_on_a_new_database_imports_every_posting(run, tmp_path, published):
+    path = tmp_path / "fresh" / "user.db"
+
+    code, out, _err = run("--db", path, "sync", "--from-file", published["asset"])
+
+    assert code == 0
+    assert out.splitlines() == [
+        "Synced: 3 new, 0 updated, 0 unchanged.",
+        f"Corpus date: {published['manifest']['generated_at']}",
+        NO_DESCRIPTIONS,
+    ]
+    assert _query(path, "SELECT external_id FROM jobs ORDER BY 1") == [
+        ("gh-1",), ("gh-2",), ("gh-3",)]
+    assert f"Schema version: {_query(path, 'PRAGMA user_version')[0][0]}" in run(
+        "--db", path, "init")[1]
+    found = _search_json(run, path, "data engineer")
+    assert sorted(_ids(found)) == ["gh-1", "gh-2"]
+    assert found["corpus"]["source"] == "sync"
+    assert "synced corpus dated" in run("--db", path, "search", "data engineer")[1]
+
+
+def test_sync_derives_and_leaves_postings_unscored(run, db, published):
+    run("--db", db, "sync", "--from-file", published["asset"])
+
+    assert _query(db, "SELECT COUNT(*) FROM jobs WHERE derived_version IS NULL") == [(0,)]
+    assert _query(db, "SELECT COUNT(*) FROM job_family") == [(3,)]
+    assert _query(db, "SELECT DISTINCT relevance_score FROM jobs") == [(None,)]
+
+
+def test_sync_again_changes_nothing(run, db, published):
+    run("--db", db, "sync", "--from-file", published["asset"])
+
+    code, out, _err = run("--db", db, "sync", "--from-file", published["asset"])
+
+    assert code == 0
+    assert "Synced: 0 new, 0 updated, 3 unchanged." in out
+
+
+def test_sync_checks_the_sha256(run, db, published):
+    wrong = run("--db", db, "sync", "--from-file", published["asset"], "--sha256", "0" * 64)
+    assert wrong[:2] == (1, "")
+    assert "sha256" in wrong[2]
+    assert _query(db, "SELECT COUNT(*) FROM jobs") == [(0,)]
+
+    right = run("--db", db, "sync", "--from-file", published["asset"],
+                "--sha256", published["manifest"]["sha256"])
+    assert right[0] == 0
+
+
+@pytest.mark.parametrize("content", [None, b"not a snapshot"])
+def test_sync_of_a_missing_or_broken_file_exits_1(run, db, tmp_path, content):
+    path = tmp_path / "broken.db.xz"
+    if content is not None:
+        path.write_bytes(content)
+
+    code, out, err = run("--db", db, "sync", "--from-file", path)
+
+    assert (code, out) == (1, "")
+    assert len(err.strip().splitlines()) == 1
+    assert str(path) in err
+
+
+def test_sync_refuses_a_sample_database(run, db, published):
+    run("--db", db, "demo")
+    before = _query(db, "SELECT COUNT(*) FROM jobs")
+
+    code, out, err = run("--db", db, "sync", "--from-file", published["asset"])
+
+    assert (code, out) == (1, "")
+    assert "sample" in err
+    assert _query(db, "SELECT COUNT(*) FROM jobs") == before
+
+
+def test_sync_needs_a_file(run):
+    code, _out, err = run("sync")
+
+    assert code == 2
+    assert "--from-file" in err
