@@ -69,6 +69,18 @@ python main.py           # Full configured roster
 python main.py --stats   # Check results
 ```
 
+**Search from the terminal.** `backend/cli.py` searches every stored posting, not only the ones the dashboard shows. From the repository root:
+
+```bash
+python backend/cli.py --db /tmp/demo.db demo                    # made-up postings to try it on
+python backend/cli.py --db /tmp/demo.db search "data engineer"
+python backend/cli.py scrape --company Figma                    # your own database
+python backend/cli.py search "data engineer" --remote --posted-within 14
+python backend/cli.py feedback hide <id>                        # --undo takes it back
+```
+
+`--db` goes before the command; without it the database is `DB_PATH`, else `backend/jobscout.db`. `--json` on `search` and `scrape` prints output another program can read. `corpus export --out DIR` writes a snapshot without descriptions or personal data, `sync --from-file FILE` merges one, and `corpus check` warns when a board type suddenly lists far fewer jobs. `--help` after any command lists its options.
+
 The `render.yaml` file defines the Render deployment. The dashboard deploys to GitHub Pages from the Actions workflow. Point it at your Render URL from the dashboard settings panel (stored in localStorage, no rebuild).
 
 **Postings that rule out sponsorship.** The Jobs tab has a switch, "Hide no-sponsorship jobs", which also applies to the Rare list. It is off by default and remembered in the browser only. It hides a posting only when its own text says visa sponsorship is not provided, and says how many it hid. Silent, hedged, conditional and partial wording stays visible, citizenship and clearance requirements are not part of it, and a source that gives only a title has nothing to check. The "H1B" badge and filter mean the posting says sponsorship is offered.
