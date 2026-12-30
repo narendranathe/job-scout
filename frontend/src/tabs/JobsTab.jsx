@@ -32,9 +32,8 @@ export function JobsTab({ state }) {
     vdMapByJob, expandedByJob, pdfStateByJob,
     toggleCardOpen, saveApp, removeApp, markApplied,
     fetchBestMatch, toggleVersionRow, downloadResumePdf,
-    roster, priorityCompanies, onCompaniesChange,
+    knownCompanies, priorityCompanies, onCompaniesChange, onAddCompany,
     priorityMode, onModeChange, scoreWeights, onWeightsChange,
-    onOpenProfile,
   } = state;
 
   return (
@@ -44,16 +43,12 @@ export function JobsTab({ state }) {
         <CompanyAutocomplete
           value={q}
           onChange={sQ}
-          roster={roster || []}
+          known={knownCompanies}
+          listed={priorityCompanies}
           style={{ flex: '1 1 200px', maxWidth: 340 }}
           inputStyle={iS}
           t={t}
-          onAddToPriority={(name) => {
-            if (priorityCompanies && !priorityCompanies.find(c => c.name === name)) {
-              const inRoster = (roster || []).some(r => r.name.toLowerCase() === name.toLowerCase())
-              onCompaniesChange([...priorityCompanies, { name, status: inRoster ? 'active' : 'pending' }])
-            }
-          }}
+          onAddToPriority={onAddCompany}
         />
         {newCount>0 && (
           <button onClick={()=>setNewOnly(r=>!r)} aria-pressed={newOn}
@@ -111,14 +106,15 @@ export function JobsTab({ state }) {
       {showFilters && (
         <div style={{background:t.cd,borderRadius:14,padding:22,border:`1px solid ${t.bd}`,marginBottom:18,display:"flex",flexDirection:"column",gap:18,boxShadow:t.shS}}>
           <CompanyPriorityPanel
-            companies={priorityCompanies || []}
+            companies={priorityCompanies}
             onCompaniesChange={onCompaniesChange}
-            mode={priorityMode || 'score_boost'}
+            onAddCompany={onAddCompany}
+            mode={priorityMode}
             onModeChange={onModeChange}
-            weights={scoreWeights || { skills: 53, role_fit: 25, logistics: 22, company_tier: 8 }}
+            weights={scoreWeights}
             onWeightsChange={onWeightsChange}
-            roster={roster || []}
-            onOpenAddSearch={onOpenProfile}
+            known={knownCompanies}
+            t={t}
           />
           <Chips label="Role Category"   options={opts.roles}  selected={selRoles}  onChange={setSelRoles}  t={t}/>
           <Chips label="Experience Level" options={opts.exp}    selected={selExp}    onChange={setSelExp}    t={t}/>

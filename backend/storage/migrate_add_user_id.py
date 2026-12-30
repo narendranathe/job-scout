@@ -10,8 +10,7 @@ def _table_exists(conn, name):
     ).fetchone() is not None
 
 def migrate(db_path: str) -> None:
-    # Closed explicitly: `with conn` only commits, and a connection left open
-    # keeps the write-ahead log from being folded into the database file.
+    # A bare `with conn` commits but does not close.
     with closing(sqlite3.connect(db_path)) as conn, conn:
         cur = conn.cursor()
 

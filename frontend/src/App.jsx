@@ -22,6 +22,10 @@ import { TH, FONT_DISPLAY, FONT_BODY } from "./lib/theme.js";
 import { isWithinWindow } from "./lib/recency.js";
 // "New since last visit": a visit is a stretch of activity with gaps under 30 minutes.
 import { startVisit, touchVisit, isNewSince, countNew } from "./lib/visits.js";
+// The priority list, its mode and the sliders, kept in this browser.
+import {
+  addCompany, copyServerPriority, defaultPriority, knownCompanies, priorityIndex, readPriority, writePriority,
+} from "./lib/priority.js";
 // Preferences kept between visits: theme, sort order, and the tab in the URL hash.
 import { readTheme, saveTheme, readSort, saveSort, readTabFromLocation, writeTabHash, BASE_TABS, DEFAULT_TAB } from "./lib/prefs.js";
 // Display formatting helpers extracted to lib/format.js.
@@ -474,19 +478,15 @@ function useApplications(notify, ready = true) {
    MAIN DASHBOARD
    ═══════════════════════════════════════════════════════════════════ */
 function getCompanyMultiplier(companyName, priorityCompanies, mode) {
-  if (mode !== 'score_boost' || !companyName) return 1.0
-  const idx = priorityCompanies.findIndex(
-    c => c.status === 'active' && c.name.toLowerCase() === companyName.toLowerCase()
-  )
+  if (mode !== 'score_boost') return 1.0
+  const idx = priorityIndex(companyName, priorityCompanies)
   if (idx === -1) return 1.0
   return ([1.5, 1.4, 1.3, 1.2, 1.1, 1.05][idx] ?? 1.05)
 }
 
 function getPriorityGroup(companyName, priorityCompanies, mode) {
-  if (mode !== 'hard_sort' || !companyName) return 999
-  const idx = priorityCompanies.findIndex(
-    c => c.status === 'active' && c.name.toLowerCase() === companyName.toLowerCase()
-  )
+  if (mode !== 'hard_sort') return 999
+  const idx = priorityIndex(companyName, priorityCompanies)
   return idx === -1 ? 999 : idx
 }
 
@@ -527,9 +527,10 @@ export default function App() {
     writeTabHash(tab);
   }, [tab]);
   const [xJ,setXJ] = useState(null);
-  const [priorityCompanies, setPriorityCompanies] = useState([])
-  const [priorityMode, setPriorityMode] = useState('score_boost')
-  const [scoreWeights, setScoreWeights] = useState({ skills: 53, role_fit: 25, logistics: 22, company_tier: 8 })
+  const [savedPriority] = useState(() => readPriority() || defaultPriority())
+  const [priorityCompanies, setPriorityCompanies] = useState(savedPriority.companies)
+  const [priorityMode, setPriorityMode] = useState(savedPriority.mode)
+  const [scoreWeights, setScoreWeights] = useState(savedPriority.weights)
   const [companiesRoster, setCompaniesRoster] = useState([])
   // Server settings panel: closed by default, opened from the header
   // settings button.
@@ -627,7 +628,6 @@ export default function App() {
   // fetchJobFit()'s finally block can immediately try to fill the
   // freshly-vacated slot. Mutating a ref doesn't trigger a re-render.
   const jobFitPumpRef = useRef(() => {});
-  const prioritySaveTimer = useRef(null)
   const [dreamRoleKeywords, setDreamRoleKeywords] = useState([])
   const [preferredLocations, setPreferredLocations] = useState([])
   const rolesTimer = useRef(null)
@@ -651,18 +651,6 @@ export default function App() {
         if (cancelled) return;
         setDefaultResumeVersion(d.default_resume_version || null);
         setProfile(d);
-        // Parse priority fields — backend may return arrays/objects (already parsed) or strings
-        const pc = d.priority_companies
-        if (pc) {
-          setPriorityCompanies(Array.isArray(pc) ? pc : (typeof pc === 'string' ? (() => { try { return JSON.parse(pc) } catch { return [] } })() : []))
-        }
-        if (d.priority_mode) setPriorityMode(d.priority_mode)
-        const sw = d.score_weights
-        if (sw && typeof sw === 'object' && !Array.isArray(sw)) {
-          setScoreWeights(sw)
-        } else if (typeof sw === 'string') {
-          try { setScoreWeights(JSON.parse(sw)) } catch {}
-        }
         const drk = d.dream_role_keywords
         if (drk) {
           setDreamRoleKeywords(Array.isArray(drk) ? drk : (typeof drk === 'string' ? (() => { try { return JSON.parse(drk) } catch { return [] } })() : []))
@@ -693,33 +681,42 @@ export default function App() {
     jobFitPendingRef.current = new Set();
   }, [defaultResumeVersion]);
 
-  const savePriorityToProfile = (companies, mode, weights) => {
-    clearTimeout(prioritySaveTimer.current)
-    prioritySaveTimer.current = setTimeout(async () => {
-      if (!apiAvailable()) return
-      await fetch(apiUrl("/api/profile"), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...authHeaders() },
-        body: JSON.stringify({
-          priority_companies: JSON.stringify(companies),
-          priority_mode: mode,
-          score_weights: JSON.stringify(weights),
-        }),
-      }).catch(() => {})
-    }, 300)
-  }
+  // Companies with tracked jobs: those in the feed, plus the roster.
+  const knownList = useMemo(() => knownCompanies(data?.jobs, companiesRoster), [data, companiesRoster])
 
+  // Copy an older server list once, into a browser that has nothing saved.
+  // A change made on this page wins over a slow answer from the server.
+  const priorityChanged = useRef(false)
+  useEffect(() => {
+    if (priorityChanged.current) return
+    const copy = copyServerPriority(profile)
+    if (!copy) return
+    setPriorityCompanies(copy.companies)
+    setPriorityMode(copy.mode)
+    setScoreWeights(copy.weights)
+  }, [profile])
+
+  const savePriority = (companies, mode, weights) => {
+    priorityChanged.current = true
+    writePriority({ companies, mode, weights })
+  }
   const handleCompaniesChange = (next) => {
     setPriorityCompanies(next)
-    savePriorityToProfile(next, priorityMode, scoreWeights)
+    savePriority(next, priorityMode, scoreWeights)
   }
   const handleModeChange = (next) => {
     setPriorityMode(next)
-    savePriorityToProfile(priorityCompanies, next, scoreWeights)
+    savePriority(priorityCompanies, next, scoreWeights)
   }
   const handleWeightsChange = (next) => {
     setScoreWeights(next)
-    savePriorityToProfile(priorityCompanies, priorityMode, next)
+    savePriority(priorityCompanies, priorityMode, next)
+  }
+  // The one way to add, for the panel and the search box.
+  const handleAddCompany = (name) => {
+    const result = addCompany(priorityCompanies, name, knownList)
+    if (result.added) handleCompaniesChange(result.companies)
+    return result
   }
 
   const handleLogout = async () => {
@@ -755,7 +752,6 @@ export default function App() {
 
   useEffect(() => {
     return () => {
-      clearTimeout(prioritySaveTimer.current)
       clearTimeout(rolesTimer.current)
       clearTimeout(locationsTimer.current)
     }
@@ -2296,14 +2292,14 @@ export default function App() {
             vdMapByJob, expandedByJob, pdfStateByJob,
             toggleCardOpen, saveApp, removeApp, markApplied,
             fetchBestMatch, toggleVersionRow, downloadResumePdf,
-            roster: companiesRoster,
+            knownCompanies: knownList,
             priorityCompanies,
             onCompaniesChange: handleCompaniesChange,
+            onAddCompany: handleAddCompany,
             priorityMode,
             onModeChange: handleModeChange,
             scoreWeights,
             onWeightsChange: handleWeightsChange,
-            onOpenProfile: () => setTab('profile'),
           }} />
         )}
 
@@ -2311,8 +2307,9 @@ export default function App() {
         {tab==='profile' && (
           <ProfileTab state={{
             t, user, onLogout: handleLogout,
-            companiesRoster,
+            knownCompanies: knownList,
             priorityCompanies, onCompaniesChange: handleCompaniesChange,
+            onAddCompany: handleAddCompany,
             priorityMode, onModeChange: handleModeChange,
             scoreWeights, onWeightsChange: handleWeightsChange,
             dreamRoleKeywords, onRolesChange: handleRolesChange,

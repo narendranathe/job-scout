@@ -1,4 +1,21 @@
+/**
+ * A text box that suggests company names.
+ *
+ * On its own it is the job search box: picking a suggestion searches for it,
+ * and a known company typed in full that is not in the priority list can be
+ * added. With ``addMode`` it is the field that adds to the priority list:
+ * picking or pressing Enter adds, a name nobody knows is allowed, and Escape
+ * closes it.
+ *
+ * Props:
+ *   - value, onChange: the text
+ *   - known: [{name, job_count, tier}] the companies to suggest
+ *   - listed: names already in the priority list (search box only)
+ *   - onAddToPriority(name): add a company
+ *   - onCancel: close the field (add mode only)
+ */
 import { useState, useEffect, useRef, useMemo } from 'react'
+import { findCompany, priorityIndex } from '../lib/priority.js'
 
 const TIER_LABELS = { 0: 'Platinum', 1: 'T1', 2: 'T2', 3: 'T3' }
 
@@ -24,14 +41,20 @@ function Bold({ text, query }) {
   return <>{text.slice(0, i)}<strong>{text.slice(i, i + query.length)}</strong>{text.slice(i + query.length)}</>
 }
 
-export default function CompanyAutocomplete({ value, onChange, roster = [], style, inputStyle, onAddToPriority, t }) {
+export default function CompanyAutocomplete({ value, onChange, known = [], listed = [], style, inputStyle, onAddToPriority, onCancel, addMode = false, t }) {
   const [open, setOpen] = useState(false)
   const [hi, setHi] = useState(-1)
   const ref = useRef(null)
 
-  const suggestions = useMemo(() => ranked(value, roster), [value, roster])
-  const hasExact = roster.some(c => c.name.toLowerCase() === value.toLowerCase())
-  const showAdd = value.length > 0 && !hasExact && onAddToPriority
+  const typed = value.trim()
+  const suggestions = useMemo(() => ranked(typed, known), [typed, known])
+  const exact = findCompany(typed, known)
+  // The name the "+ Add" row offers. The add field offers new names as typed;
+  // the search box only a whole known name, never a part of one.
+  const offer = addMode
+    ? (exact ? '' : typed)
+    : (exact && priorityIndex(exact.name, listed) === -1 ? exact.name : '')
+  const showAdd = Boolean(offer && onAddToPriority)
 
   // Total items count (for keyboard nav bounds)
   const itemCount = suggestions.length + (showAdd ? 1 : 0)
@@ -42,9 +65,26 @@ export default function CompanyAutocomplete({ value, onChange, roster = [], styl
     return () => document.removeEventListener('mousedown', handler)
   }, [])
 
-  const pick = (name) => { onChange(name); setOpen(false); setHi(-1) }
+  const close = () => { setOpen(false); setHi(-1) }
+  const add = (name) => { onAddToPriority(name); close() }
+  const pick = (name) => {
+    if (addMode) add(name)
+    else { onChange(name); close() }
+  }
+  // A click on a row must not take the focus out of the add field.
+  const press = (e, choose) => {
+    if (addMode) e.preventDefault()
+    choose()
+  }
 
   const keyDown = (e) => {
+    if (addMode && e.key === 'Escape') { e.preventDefault(); onCancel?.(); return }
+    // Enter with no suggestion highlighted adds what is typed.
+    if (addMode && e.key === 'Enter' && !(open && hi >= 0)) {
+      e.preventDefault()
+      if (typed) add(typed)
+      return
+    }
     if (!open) return
     if (e.key === 'ArrowDown') { e.preventDefault(); setHi(h => Math.min(h + 1, itemCount - 1)) }
     else if (e.key === 'ArrowUp') { e.preventDefault(); setHi(h => Math.max(h - 1, 0)) }
@@ -52,7 +92,7 @@ export default function CompanyAutocomplete({ value, onChange, roster = [], styl
     else if (e.key === 'Enter' && hi >= 0) {
       e.preventDefault()
       if (hi < suggestions.length) pick(suggestions[hi].name)
-      else if (showAdd) { onAddToPriority(value, false); setOpen(false) }
+      else if (showAdd) add(offer)
     }
   }
 
@@ -78,7 +118,9 @@ export default function CompanyAutocomplete({ value, onChange, roster = [], styl
   return (
     <div ref={ref} style={{ position: 'relative', ...style }}>
       <input
-        placeholder="Search jobs, skills, companies..."
+        placeholder={addMode ? 'Company name' : 'Search jobs, skills, companies...'}
+        aria-label={addMode ? 'Company name' : undefined}
+        autoFocus={addMode}
         value={value}
         onChange={e => { onChange(e.target.value); setOpen(true); setHi(-1) }}
         onFocus={() => { if (value) setOpen(true) }}
@@ -90,7 +132,7 @@ export default function CompanyAutocomplete({ value, onChange, roster = [], styl
           {suggestions.map((co, i) => (
             <li key={co.name}
               style={rowStyle(hi === i)}
-              onMouseDown={() => pick(co.name)}
+              onMouseDown={e => press(e, () => pick(co.name))}
               onMouseEnter={() => setHi(i)}
             >
               <span style={{
@@ -101,7 +143,7 @@ export default function CompanyAutocomplete({ value, onChange, roster = [], styl
               }}>
                 {co.name[0].toUpperCase()}
               </span>
-              <span style={{ flex: 1, fontSize: 13, color: tx }}><Bold text={co.name} query={value} /></span>
+              <span style={{ flex: 1, fontSize: 13, color: tx }}><Bold text={co.name} query={typed} /></span>
               {co.job_count > 0 && <span style={{ fontSize: 11, color: txS }}>{co.job_count} jobs</span>}
               {co.tier !== undefined && (
                 <span style={{ fontSize: 10, color: txS, border: `1px solid ${border}`, borderRadius: 3, padding: '1px 4px' }}>
@@ -112,11 +154,12 @@ export default function CompanyAutocomplete({ value, onChange, roster = [], styl
           ))}
           {showAdd && (
             <li
-              style={{ ...rowStyle(hi === suggestions.length), borderTop: suggestions.length > 0 ? '1px solid #f0f0f0' : 'none', color: '#555', fontSize: 13 }}
-              onMouseDown={() => { onAddToPriority(value, false); setOpen(false) }}
+              style={{ ...rowStyle(hi === suggestions.length), borderTop: suggestions.length > 0 ? `1px solid ${border}` : 'none', color: txS, fontSize: 13 }}
+              onMouseDown={e => press(e, () => add(offer))}
               onMouseEnter={() => setHi(suggestions.length)}
             >
-              + Add "<strong>{value}</strong>" to my priority list →
+              {/* one child, so the row's flex gap does not split the sentence */}
+              <span>+ Add <strong>{offer}</strong>{addMode ? '' : ' to my priority list'}</span>
             </li>
           )}
         </ul>
