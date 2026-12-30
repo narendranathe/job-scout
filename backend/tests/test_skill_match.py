@@ -131,3 +131,11 @@ def test_the_scorer_gives_no_points_for_words_that_contain_a_skill(set_profile):
     assert matched == ["python"]
     assert detail["core_n"] == 1
     assert detail["p"]["secondary"] == 0
+
+
+def test_the_rare_skill_list_is_matched_the_same_way():
+    from export_data import _find_rare_hits
+
+    job = {"title": "AI Engineer", "description": "Llama Index, LLM finetuning and MCPlayer."}
+
+    assert _find_rare_hits(job) == ["llamaindex", "fine-tuning"]
