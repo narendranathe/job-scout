@@ -78,3 +78,26 @@ def test_migration_adds_priority_columns():
             os.unlink(db_path)
         except:
             pass
+
+def test_migration_closes_its_connection(tmp_path, monkeypatch):
+    """A connection left open holds back SQLite's checkpoint until the garbage
+    collector gets to it, which makes later file sizes depend on timing."""
+    db_path = str(tmp_path / "close.db")
+    _fresh_db(db_path)
+    from storage.migrate_add_user_id import migrate
+
+    opened = []
+    real_connect = sqlite3.connect
+
+    def recording_connect(*args, **kwargs):
+        conn = real_connect(*args, **kwargs)
+        opened.append(conn)  # held here, so only close() can close it
+        return conn
+
+    monkeypatch.setattr(sqlite3, "connect", recording_connect)
+    migrate(db_path)
+
+    assert opened
+    for conn in opened:
+        with pytest.raises(sqlite3.ProgrammingError, match="closed database"):
+            conn.execute("SELECT 1")
