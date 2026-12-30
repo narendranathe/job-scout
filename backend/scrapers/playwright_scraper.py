@@ -42,15 +42,6 @@ PLAYWRIGHT_TARGETS = [
         "title_selector": ".job-title, .position-title, h3",
         "link_selector": "a[href]",
     },
-    {
-        "name": "D.E. Shaw",
-        "ats": "custom",
-        "tier": "platinum",
-        "url": "https://www.deshaw.com/careers/choose-your-path",
-        "job_container": ".position-item, .job-card, .opening",
-        "title_selector": ".position-title, .job-name, h4",
-        "link_selector": "a[href]",
-    },
     # ── Expanded quant/HFT/market-maker coverage ──
     {
         "name": "Citadel Securities",
@@ -89,15 +80,6 @@ PLAYWRIGHT_TARGETS = [
         "link_selector": "a[href]",
     },
     # ── Non-Workday finance firms ──
-    {
-        "name": "Optiver",
-        "ats": "custom",
-        "tier": "platinum",
-        "url": "https://optiver.com/working-at-optiver/career-opportunities/",
-        "job_container": ".job-listing, .vacancy-item, [class*='job'], article[class*='position']",
-        "title_selector": ".job-title, h3, .vacancy-title, .position-title",
-        "link_selector": "a[href]",
-    },
     {
         "name": "BlackRock",
         "ats": "custom",

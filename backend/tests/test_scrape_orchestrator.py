@@ -375,7 +375,8 @@ def test_mode_all_selects_every_enabled_company(sweep):
 
 def test_smartrecruiters_disabled_by_default(monkeypatch, db_conn):
     assert "smartrecruiters" not in config.ENABLED_ATS
-    assert set(config.ENABLED_ATS) == {"greenhouse", "lever", "ashby", "workday", "bamboohr", "eightfold"}
+    assert set(config.ENABLED_ATS) == {"greenhouse", "lever", "ashby", "workday", "bamboohr", "eightfold",
+                                        "deshaw", "sitemap"}
     module = _FakeModule()
     monkeypatch.setattr(scrape_orchestrator, "COMPANIES",
                         [{"name": "SR", "ats": "smartrecruiters", "slug": "sr", "tier": 1}])

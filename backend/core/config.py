@@ -12,7 +12,8 @@ Environment variables consumed:
   API_SECRET     — Bearer-token gate for write endpoints (optional;
                    when unset, auth is bypassed = dev mode)
   ENABLED_ATS    - comma list of ATS types to scrape (default:
-                   greenhouse,lever,ashby,workday,bamboohr,eightfold)
+                   greenhouse,lever,ashby,workday,bamboohr,eightfold,
+                   deshaw,sitemap)
   SCRAPE_BROWSER - "1" also scrapes the browser-only career pages
   SCRAPE_ONLY    - comma list of company names to scrape (empty: all)
   SCRAPE_DELAY   - seconds to wait between companies (default: 1.0)
@@ -43,7 +44,7 @@ def _comma_list(value: str) -> list[str]:
 ENABLED_ATS = tuple(
     name.lower()
     for name in _comma_list(
-        os.environ.get("ENABLED_ATS") or "greenhouse,lever,ashby,workday,bamboohr,eightfold"
+        os.environ.get("ENABLED_ATS") or "greenhouse,lever,ashby,workday,bamboohr,eightfold,deshaw,sitemap"
     )
 )
 

@@ -307,3 +307,15 @@ and findings: "Coverage breadth and rot-proofing" in `docs/direct-sourcing.md`.
   2026-12-30 Microsoft reported 1860 postings and Morgan Stanley 965. A request
   for the last Microsoft page, seconds after two others, was answered 429 "Please try again later"; such a
   refusal is recorded as a failed read and nothing closes.
+* **D.E. Shaw** is collected by the main scraper (`backend/scrapers/deshaw.py`)
+  from the `__NEXT_DATA__` of `www.deshaw.com/careers/choose-your-path`, one
+  request per run. robots.txt disallows `/careers/open-roles` and `/recruit/`;
+  neither is requested and redirects are not followed.
+* **Optiver** and **State Street** are collected by the main scraper
+  (`backend/scrapers/sitemap.py`): robots.txt, the sitemap, then the pages of
+  postings not yet stored, at most one request per second and 150 new pages per
+  run. `www.optiver.com/robots.txt` disallows only `/externalContentView/`;
+  `careers.statestreet.com/robots.txt` disallows apply and widget paths. No
+  website terms with an automated-access clause were found for Optiver; State
+  Street's careers-specific terms were not found. The owner should review both.
+* The Direct Sourcing targets for these three are unchanged.

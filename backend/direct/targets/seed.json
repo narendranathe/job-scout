@@ -57,7 +57,7 @@
     },
     {
       "company": "D.E. Shaw",
-      "ats": "playwright",
+      "ats": "deshaw",
       "tier": 0,
       "params": {
         "slug": "deshaw"
@@ -442,7 +442,7 @@
     },
     {
       "company": "Optiver",
-      "ats": "playwright",
+      "ats": "sitemap",
       "tier": 1,
       "params": {
         "slug": "optiver"
@@ -1940,15 +1940,11 @@
     },
     {
       "company": "State Street",
-      "ats": "workday",
+      "ats": "sitemap",
       "tier": 3,
       "params": {
-        "slug": "statestreet",
-        "wd_instance": "wd5",
-        "wd_board": "Global",
-        "host": "statestreet.wd5.myworkdayjobs.com"
+        "slug": "statestreet"
       },
-      "careers_url": "https://statestreet.wd5.myworkdayjobs.com/Global",
       "access": {
         "robots": "unknown",
         "tos": "unreviewed",

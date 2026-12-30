@@ -19,6 +19,8 @@ export const ATS_META = {
   bamboohr:        {l:"BambooHR",      c:"#73B761"},
   workday:         {l:"Workday",       c:"#E86339"},
   eightfold:       {l:"Eightfold",     c:"#4C8FBD"},
+  deshaw:          {l:"D.E. Shaw",     c:"#2F5D8C"},
+  sitemap:         {l:"Career site",   c:"#8C7B4B"},
   unknown:         {l:"Other",         c:"#7A7A7A"},
 };
 

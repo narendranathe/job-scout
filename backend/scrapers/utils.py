@@ -43,6 +43,8 @@ class FetchResult:
     # False when the scraper knows it did not read the whole board.
     complete: bool = True
     total_reported: int | None = None
+    # Stored ids the board still lists whose postings were not fetched again.
+    listed: set[str] = field(default_factory=set)
 
 
 def _build_user_agent() -> str:

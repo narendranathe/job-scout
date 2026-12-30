@@ -43,7 +43,8 @@ MAX_WRITE_SECONDS = 0.5
 # (SQLite's busy handler), so a shorter pause could keep missing it.
 WRITER_PAUSE_SECONDS = 0.12
 # Board types the scrapers can read; the browser pages are handled apart.
-_API_ATS = ("greenhouse", "lever", "ashby", "smartrecruiters", "bamboohr", "workday", "eightfold")
+_API_ATS = ("greenhouse", "lever", "ashby", "smartrecruiters", "bamboohr", "workday", "eightfold",
+            "deshaw", "sitemap")
 
 
 # --- Scraper registry ------------------------------------------------------
@@ -54,7 +55,7 @@ def _load_scrapers() -> None:
     global SCRAPERS
     if SCRAPERS:
         return
-    from scrapers import greenhouse, lever, ashby, smartrecruiters, bamboohr, eightfold
+    from scrapers import greenhouse, lever, ashby, smartrecruiters, bamboohr, eightfold, deshaw, sitemap
     SCRAPERS = {
         "greenhouse":      greenhouse,
         "lever":           lever,
@@ -62,6 +63,8 @@ def _load_scrapers() -> None:
         "smartrecruiters": smartrecruiters,
         "bamboohr":        bamboohr,
         "eightfold":       eightfold,
+        "deshaw":          deshaw,
+        "sitemap":         sitemap,
     }
     try:
         from scrapers import workday
@@ -159,6 +162,13 @@ class _Run:
             time.sleep(config.scrape_delay())
         self.started += 1
 
+    def with_known(self, scraper, company: dict) -> dict:
+        """The entry to fetch: with the stored ids for a scraper that skips them."""
+        if not getattr(scraper, "READS_KNOWN", False):
+            return company
+        names = [company["name"], *company.get("former_names", ())]
+        return {**company, "known_ids": ingest.active_ids(self.conn, names, company["ats"])}
+
     def company(self, company: dict, fetch) -> None:
         """Fetch one board, store it and record the outcome. `fetch` may raise."""
         name, ats = company["name"], company["ats"]
@@ -189,8 +199,11 @@ class _Run:
         # Built before any ingest: a posting that fails to ingest was still listed.
         seen_ids = {ingest.external_id_for(raw, company) for raw in result.jobs}
 
+        seen_ids |= result.listed
         self.seen.setdefault(name, set()).update(seen_ids)
         self._store(company, result.jobs)
+        ingest.mark_listed(conn, result.listed)
+        listed = found + len(result.listed)
 
         closed = 0
         if not result.complete:
@@ -201,17 +214,17 @@ class _Run:
                 # Rows stored under an earlier name close by the same rule.
                 for stored in (name, *company.get("former_names", ())):
                     closed += ingest.close_missing(conn, stored, self.seen[name])
-        ingest.record_company_day(conn, name, ats, status, found,
+        ingest.record_company_day(conn, name, ats, status, listed,
                                   self.committed["new"], closed)
         conn.commit()
         stats["closed"] += closed
         if result.complete:
-            log.info("OK %s - %d postings, %d closed", name, found, closed)
+            log.info("OK %s - %d postings, %d closed", name, listed, closed)
         else:
             self.unread_sources.add(name)
             stats["partial_companies"].append(name)
             log.warning("PARTIAL %s - read %d of %s postings; none are closed",
-                        name, found, result.total_reported or "?")
+                        name, listed, result.total_reported or "?")
         if self.broker is not None:
             self.broker.tick(name, found_delta=found, new_delta=self.committed["shown_new"],
                              error_delta=0)
@@ -356,7 +369,7 @@ def run_scrape(conn, *, mode: str = "fast", status_broker=None) -> dict:
                     status_broker.tick(company["name"], error_delta=1)
                 continue
             run.pause()
-            run.company(company, lambda: scraper.fetch(company))
+            run.company(company, lambda: scraper.fetch(run.with_known(scraper, company)))
 
         if targets:
             _run_browser(run, targets)

@@ -31,7 +31,7 @@ def test_playwright_targets_known_companies():
 
     names = {t["name"] for t in PLAYWRIGHT_TARGETS}
     # Core firms that have no public job-board API to read instead
-    core_firms = {"Two Sigma", "HRT", "D.E. Shaw"}
+    core_firms = {"Two Sigma", "HRT"}
     assert core_firms.issubset(names), f"Missing core firms: {core_firms - names}"
 
 

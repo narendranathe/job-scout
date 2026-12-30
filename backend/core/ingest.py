@@ -78,6 +78,24 @@ def ingest_posting(conn: sqlite3.Connection, raw: dict, company: dict) -> str:
     return upsert_job(conn, job)
 
 
+def active_ids(conn: sqlite3.Connection, companies: list[str], ats: str) -> set[str]:
+    """Ids of the active postings stored for any of `companies` under `ats`."""
+    marks = ",".join("?" * len(companies))
+    return {row[0] for row in conn.execute(
+        f"SELECT external_id FROM jobs WHERE is_active = 1 AND ats = ? AND company IN ({marks})",
+        (ats, *companies),
+    )}
+
+
+def mark_listed(conn: sqlite3.Connection, external_ids: set[str]) -> None:
+    """Record a sighting of stored postings that were listed but not fetched."""
+    now = datetime.now(timezone.utc).isoformat()
+    conn.executemany(
+        "UPDATE jobs SET last_seen_at = ?, cycles_missing = 0 WHERE external_id = ?",
+        [(now, external_id) for external_id in external_ids],
+    )
+
+
 def close_missing(conn: sqlite3.Connection, company: str, seen_ids: set[str],
                   miss_threshold: int = 2) -> int:
     """Count a miss for each active posting of `company` not in `seen_ids`.

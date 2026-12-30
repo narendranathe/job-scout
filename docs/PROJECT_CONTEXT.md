@@ -6,7 +6,7 @@ Last updated: 2026-12-29. Read this first in any new working session. It is the 
 
 A free, one-owner job hunt tool for a data or machine learning engineer. Goals, in order:
 
-1. **Discover**: scrape about 150 company career pages (Greenhouse, Lever, Ashby, SmartRecruiters, BambooHR, Workday, Eightfold, plus browser targets) and keep postings fresh.
+1. **Discover**: scrape about 150 company career pages (Greenhouse, Lever, Ashby, SmartRecruiters, BambooHR, Workday, Eightfold, career-site sitemaps, plus browser targets) and keep postings fresh.
 2. **Score**: rate each job against the owner's profile and resume. The dashboard has four sliders (Skills, Role Fit, Logistics, Company Tier) that re-weight the stored score.
 3. **Match**: pick the best of about 95 tailored resume PDFs for a job (the resume vault, TF-IDF plus skill match).
 4. **Alert**: Discord or Telegram message when a dream company posts a matching role.

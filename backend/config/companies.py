@@ -33,7 +33,7 @@ COMPANIES = [
     {"name": "Two Sigma",            "ats": "playwright", "slug": "twosigma",      "tier": 0},
     {"name": "Hudson River Trading", "ats": "playwright", "slug": "hrt",           "tier": 0},
     {"name": "AQR Capital",          "ats": "greenhouse", "slug": "aqr",           "tier": 0, "former_names": ["AQR"]},
-    {"name": "D.E. Shaw",            "ats": "playwright", "slug": "deshaw",        "tier": 0},
+    {"name": "D.E. Shaw",            "ats": "deshaw",     "slug": "deshaw",        "tier": 0},
     {"name": "Jump Trading",         "ats": "greenhouse", "slug": "jumptrading",   "tier": 0},
     # Expanded quant/HFT/market-maker coverage
     {"name": "Citadel Securities",   "ats": "playwright", "slug": "citadelsec",    "tier": 0},
@@ -79,7 +79,9 @@ COMPANIES = [
     {"name": "Confluent",          "ats": "playwright", "slug": "confluent",             "tier": 1},
     {"name": "Discord",            "ats": "greenhouse", "slug": "discord",               "tier": 1},
     # Niche quant/finance firms
-    {"name": "Optiver",            "ats": "playwright", "slug": "optiver",               "tier": 1},
+    {"name": "Optiver",            "ats": "sitemap", "slug": "optiver",               "tier": 1,
+     "sitemap": "https://www.optiver.com/sitemap.xml",
+     "posting_path": r"^/join-us/jobs/([^/]+/[^/]+/[^/]+)/?$", "page": "optiver"},
     {"name": "Virtu Financial",    "ats": "greenhouse", "slug": "virtu",                 "tier": 1},
     {"name": "PIMCO",              "ats": "workday",    "slug": "pimco",     "wd_instance": "wd1", "wd_board": "pimco-careers",  "tier": 1},
 
@@ -249,7 +251,9 @@ COMPANIES = [
     {"name": "Mastercard",      "ats": "workday", "slug": "mastercard",    "wd_instance": "wd1", "wd_board": "CorporateCareers",           "tier": 2},
     # disabled 2026-12-16 (Workday CXS answers HTTP 422): {"name": "Charles Schwab",  "ats": "workday", "slug": "schwab",        "wd_instance": "wd1", "wd_board": "myschwabcareerportal",       "tier": 2},
     {"name": "BNY Mellon",      "ats": "workday", "slug": "bnymellon",     "wd_instance": "wd1", "wd_board": "BNYM_Careers",               "tier": 3},
-    {"name": "State Street",    "ats": "workday", "slug": "statestreet",   "wd_instance": "wd5", "wd_board": "Global",                     "tier": 3},
+    {"name": "State Street",    "ats": "sitemap", "slug": "statestreet",                                                    "tier": 3,
+     "sitemap": "https://careers.statestreet.com/global/en/sitemap_index.xml",
+     "posting_path": r"^/global/en/job/([^/]+)/[^/]+/?$", "page": "jsonld"},
 
     # ── Quant firms not read through an API (listed for reference) ──
     # HRT:  https://www.hudsonrivertrading.com/careers/ — API read switched off pending a terms review
