@@ -104,3 +104,20 @@ def db_conn(tmp_db):
         yield conn
     finally:
         conn.close()
+
+
+@pytest.fixture
+def set_profile(monkeypatch):
+    """Set PROFILE values for one test; they are restored afterwards.
+
+    The shipped defaults are a neutral template, so tests that depend on a
+    location or the sponsorship flag set what they need here. Call it before
+    constructing a RelevanceEngine, which reads PROFILE once.
+    """
+    from config.profile import PROFILE
+
+    def _set(**values):
+        for key, value in values.items():
+            monkeypatch.setitem(PROFILE, key, value)
+
+    return _set

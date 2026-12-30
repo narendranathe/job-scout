@@ -28,6 +28,36 @@ SALARY_WEIGHT = 0.04
 
 PLATINUM_BOOST = 0.08
 
+# Points for the title, first rule that matches wins. Each rule lists the words
+# it looks for in the lower-cased title; the word found is reported with the
+# score.
+TITLE_RULES = (
+    (TITLE_WEIGHT, ("data engineer", "data platform", "data infrastructure")),
+    (0.14, ("ml engineer", "machine learning", "mlops", "ai engineer")),
+    (0.12, ("analytics engineer", "data scientist")),
+    (0.13, (  # quant research/engineering — highly relevant
+        "quantitative researcher", "quant researcher", "quant developer",
+        "quant analyst", "quant engineer", "quant strat", "trading engineer",
+        "systematic researcher", "research engineer", "financial engineer",
+    )),
+    (0.08, ("platform engineer", "backend engineer")),
+    (0.07, ("quantitative", "quant", "algorithmic", "systematic")),  # broad quant signal
+    (0.05, ("data", "engineer")),
+)
+
+# The rules a score is made of, in the order they are shown:
+# (key, label, most points it can add, slider group).
+RULES = (
+    ("core", "Core skills", CORE_WEIGHT, "skills"),
+    ("secondary", "Secondary skills", SECONDARY_WEIGHT, "skills"),
+    ("title", "Title relevance", TITLE_WEIGHT, "role_fit"),
+    ("location", "Location", LOCATION_WEIGHT, "logistics"),
+    ("experience", "Experience level", EXPERIENCE_WEIGHT, "role_fit"),
+    ("sponsorship", "Sponsorship", SPONSORSHIP_WEIGHT, "logistics"),
+    ("salary", "Salary tier", SALARY_WEIGHT, "logistics"),
+    ("platinum", "Platinum boost", PLATINUM_BOOST, "company_tier"),
+)
+
 # Salary tier rubric (USD/yr). Reads salary_max if present, else salary_min.
 # Aligned with the dashboard's $220K+ filter (commit 9198112).
 SALARY_TIERS = (
@@ -125,6 +155,20 @@ class RelevanceEngine:
         technical = has_eng_ctx or has_infra_ctx
         return (has_data_ctx or has_ml_ai) and technical
 
+    def rubric(self) -> list[dict]:
+        """The rules that are switched on for this engine, as the feed lists them."""
+        off = set()
+        if not self.core:
+            off.add("core")
+        if not self.secondary:
+            off.add("secondary")
+        if not self.exp_kw:
+            off.add("experience")
+        if not self.needs_sponsor:
+            off.add("sponsorship")
+        return [{"key": key, "label": label, "max": points, "group": group}
+                for key, label, points, group in RULES if key not in off]
+
     def score(self, job: dict) -> tuple[float, list[str]]:
         """
         Score a job 0.0 → 1.0 and return matched skills.
@@ -144,6 +188,18 @@ class RelevanceEngine:
         [0.85, 1.0] (issue #7) — a contextual quality check on top of
         the keyword-only core match.
         """
+        score, matched_skills, _ = self.score_detailed(job)
+        return score, matched_skills
+
+    def score_detailed(self, job: dict) -> tuple[float, list[str], dict]:
+        """score(), plus what each rule added to it.
+
+        The detail holds:
+          p       points per switched-on rule (see rubric()), negative for a penalty
+          cap     what the 0 to 1 limit changed, only when it changed the total
+          core_n  how many of the matched skills are core skills; they come first
+          why     the words that matched: title, location (or "remote"), experience
+        """
         title = (job.get("title") or "").lower()
         desc = (job.get("description") or "").lower()
         location = (job.get("location") or "").lower()
@@ -151,6 +207,8 @@ class RelevanceEngine:
 
         matched_skills = []
         score = 0.0
+        points = {rule["key"]: 0.0 for rule in self.rubric()}
+        why = {}
 
         # ── Core skills (36%) ──
         core_weight = CORE_WEIGHT / max(len(self.core), 1)
@@ -167,66 +225,95 @@ class RelevanceEngine:
             core_component *= _tfidf_factor(self._resume_tokens, text)
 
         score += core_component
+        core_n = len(set(matched_skills))
+        if "core" in points:
+            points["core"] = core_component
 
         # ── Secondary skills (17%) ──
         sec_weight = SECONDARY_WEIGHT / max(len(self.secondary), 1)
         for skill in self.secondary:
             if _skill_match(skill, text):
                 score += sec_weight
+                points["secondary"] += sec_weight
                 matched_skills.append(skill)
 
         # ── Title relevance (15%) ──
-        title_score = 0.0
-        if any(kw in title for kw in ["data engineer", "data platform", "data infrastructure"]):
-            title_score = 0.15
-        elif any(kw in title for kw in ["ml engineer", "machine learning", "mlops", "ai engineer"]):
-            title_score = 0.14
-        elif any(kw in title for kw in ["analytics engineer", "data scientist"]):
-            title_score = 0.12
-        elif any(kw in title for kw in [
-            "quantitative researcher", "quant researcher", "quant developer",
-            "quant analyst", "quant engineer", "quant strat", "trading engineer",
-            "systematic researcher", "research engineer", "financial engineer",
-        ]):
-            title_score = 0.13  # quant research/engineering — highly relevant
-        elif any(kw in title for kw in ["platform engineer", "backend engineer"]):
-            title_score = 0.08
-        elif any(kw in title for kw in ["quantitative", "quant", "algorithmic", "systematic"]):
-            title_score = 0.07  # broad quant signal
-        elif "data" in title or "engineer" in title:
-            title_score = 0.05
+        title_score, word = next(
+            ((value, kw) for value, words in TITLE_RULES for kw in words if kw in title),
+            (0.0, None),
+        )
         score += title_score
+        points["title"] = title_score
+        if word:
+            why["title"] = word
 
         # ── Location (10%) ──
-        if any(loc in location for loc in self.locations):
+        place = next((loc for loc in self.locations if loc in location), None)
+        if place is None and job.get("is_remote"):
+            place = "remote"  # Remote is always a match
+        if place is not None:
             score += LOCATION_WEIGHT
-        elif job.get("is_remote"):
-            score += LOCATION_WEIGHT  # Remote is always a match
+            points["location"] = LOCATION_WEIGHT
+            why["location"] = place
 
         # ── Experience level (10%) ──
-        if any(kw in text for kw in self.exp_kw):
+        word = next((kw for kw in self.exp_kw if kw in text), None)
+        if word is not None:
             score += EXPERIENCE_WEIGHT
+            points["experience"] = EXPERIENCE_WEIGHT
+            why["experience"] = word
 
         # ── Sponsorship (8%) — symmetric reward / penalty per issue #11 ──
         if self.needs_sponsor:
             if _detects_sponsorship(text):
                 score += SPONSORSHIP_WEIGHT
+                points["sponsorship"] = SPONSORSHIP_WEIGHT
             elif _detects_no_sponsorship(text):
                 score -= SPONSORSHIP_WEIGHT
+                points["sponsorship"] = -SPONSORSHIP_WEIGHT
 
         # ── Salary tier (4%) — issue #10 ──
-        score += salary_score(job) * SALARY_WEIGHT
+        salary_points = salary_score(job) * SALARY_WEIGHT
+        score += salary_points
+        points["salary"] = salary_points
 
         # Clamp to [0.0, 1.0]
+        unclamped = score
         score = max(0.0, min(1.0, score))
 
         # ── Platinum company boost (+8% additive) ──
         if job.get("tier") == "platinum":
+            unclamped += PLATINUM_BOOST
             score = min(1.0, score + PLATINUM_BOOST)
+            points["platinum"] = PLATINUM_BOOST
+
+        # Five places keep the parts within 0.0001 of the four-place score.
+        detail = {"p": {key: round(value, 5) or 0 for key, value in points.items()}}
+        cap = round(score - unclamped, 5)
+        if cap:
+            detail["cap"] = cap
+        detail["core_n"] = core_n
+        detail["why"] = why
 
         # Deduplicate while preserving insertion order (a skill could appear in both
         # core and secondary lists if profile.py was misconfigured)
-        return round(score, 4), list(dict.fromkeys(matched_skills))
+        return round(score, 4), list(dict.fromkeys(matched_skills)), detail
+
+
+def engine_for(conn) -> RelevanceEngine:
+    """The engine a scrape scores with.
+
+    The profile, plus the text of the newest resume stored in `conn` when there
+    is one. The export uses the same, so its numbers match the saved scores.
+    """
+    try:
+        from storage.db import list_resume_versions
+        versions = list_resume_versions(conn)
+        resume_text = (versions[0].get("resume_text") or None) if versions else None
+    except Exception as e:
+        log.debug("Resume load skipped: %s", e)
+        resume_text = None
+    return RelevanceEngine(resume_text=resume_text)
 
 
 def _tfidf_factor(resume_tokens: list[str], job_text: str) -> float:

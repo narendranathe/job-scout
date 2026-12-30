@@ -1,25 +1,6 @@
 import sys, os
 
-import pytest
-
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-
-
-@pytest.fixture
-def set_profile(monkeypatch):
-    """Set PROFILE values for one test; they are restored afterwards.
-
-    The shipped defaults are a neutral template, so tests that depend on a
-    location or the sponsorship flag set what they need here. Call it before
-    constructing a RelevanceEngine, which reads PROFILE once.
-    """
-    from config.profile import PROFILE
-
-    def _set(**values):
-        for key, value in values.items():
-            monkeypatch.setitem(PROFILE, key, value)
-
-    return _set
 
 
 def test_platinum_boost_applied():
