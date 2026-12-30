@@ -25,14 +25,7 @@ TERMS = {
 }
 HOSTS = {'jobs.ashbyhq.com','www.google.com','boards.greenhouse.io','job-boards.greenhouse.io',
          'jobs.lever.co','careers.smartrecruiters.com','jobs.smartrecruiters.com','jobs.jobvite.com',
-         'apply.workable.com','walmart.wd504.myworkdayjobs.com','nvidia.wd5.myworkdayjobs.com','careers.microsoft.com','www.amazon.jobs',
-         'job-boards.eu.greenhouse.io',
-         # The other Workday sites JobScout is configured to read.
-         'adobe.wd5.myworkdayjobs.com','aexp.wd5.myworkdayjobs.com','bankofamerica.wd5.myworkdayjobs.com',
-         'bnymellon.wd1.myworkdayjobs.com','capitalone.wd12.myworkdayjobs.com','cisco.wd1.myworkdayjobs.com',
-         'crowdstrike.wd5.myworkdayjobs.com','deloitte.wd5.myworkdayjobs.com','disney.wd5.myworkdayjobs.com',
-         'mastercard.wd1.myworkdayjobs.com','pimco.wd1.myworkdayjobs.com','snapchat.wd1.myworkdayjobs.com',
-         'statestreet.wd5.myworkdayjobs.com','target.wd1.myworkdayjobs.com'}
+         'apply.workable.com','walmart.wd504.myworkdayjobs.com','nvidia.wd5.myworkdayjobs.com','careers.microsoft.com','www.amazon.jobs'}
 PATTERNS = {t: re.compile(r'(?<!\w)' + re.escape(t).replace(r'\ ',r'[\s-]+') +
                           (r's?' if t.lower() in ('llm','gpu','evaluation','data warehouse') else '') +
                           r'(?!\w)', re.I) for tags in TERMS.values() for t in tags}
@@ -74,6 +67,23 @@ def prepare(job):
     identity=url if not board else url+'\n'+title+'\n'+clean(job.get('location'))
     return dict(id=digest(identity)[:24], board=board, title=title, company=company, url=url, seen=seen,
                 location=clean(job.get('location'))[:105], skills=skills), doc
+
+
+def on_approved_boards(feed):
+    """The feed without postings whose https link is on a host this index does not
+    publish. JobScout reads more boards than Role Radar approves, and those
+    postings are left out. Any other bad link stays in, so batch() still refuses
+    the whole release."""
+    keep, skipped = [], {}
+    for job in feed['jobs']:
+        parsed = urlsplit(str(job.get('url') or ''))
+        if parsed.scheme == 'https' and parsed.netloc and parsed.netloc not in HOSTS:
+            skipped[parsed.netloc] = skipped.get(parsed.netloc, 0) + 1
+        else:
+            keep.append(job)
+    if skipped:
+        print('SKIPPED outside approved boards', skipped, flush=True)
+    return dict(feed, jobs=keep)
 
 
 def batch(feed):

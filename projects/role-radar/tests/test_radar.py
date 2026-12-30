@@ -51,6 +51,23 @@ class Case(unittest.TestCase):
             d['jobs'][0][field]=value
             with self.assertRaises(ValueError):r.batch(d)
 
+    def test_postings_outside_approved_boards_are_left_out_not_fatal(self):
+        d=data()
+        d['jobs'].append(dict(d['jobs'][0],url='https://careers.example.org/job/9'))
+        kept=r.on_approved_boards(d)
+        self.assertEqual(len(kept['jobs']),2)
+        self.assertEqual(len(d['jobs']),3)
+        self.assertEqual(len(r.batch(kept)),2)
+        with self.assertRaises(ValueError):r.batch(d)
+
+    def test_unsafe_links_are_never_filtered_away(self):
+        for url in ('javascript:alert(1)','http://jobs.ashbyhq.com/demo/9',''):
+            d=data()
+            d['jobs'][0]['url']=url
+            kept=r.on_approved_boards(d)
+            self.assertEqual(len(kept['jobs']),2)
+            with self.assertRaises(ValueError):r.batch(kept)
+
     def test_columns_are_limited(self):
         d=data()
         d['jobs'][0]['private_note']='test note'
