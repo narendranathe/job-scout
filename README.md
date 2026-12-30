@@ -69,7 +69,9 @@ python main.py           # Full configured roster
 python main.py --stats   # Check results
 ```
 
-The `render.yaml` file defines the Render deployment. The dashboard deploys to GitHub Pages from the Actions workflow. Point it at your Render URL from the dashboard settings panel (stored in localStorage, no rebuild). Alerts fire when company is in `DREAM_COMPANIES`, the title matches `DREAM_ROLE_KEYWORDS`, and `relevance_score >= DREAM_ALERT_SCORE` (default 0.70), via Discord webhook or Telegram bot, both free.
+The `render.yaml` file defines the Render deployment. The dashboard deploys to GitHub Pages from the Actions workflow. Point it at your Render URL from the dashboard settings panel (stored in localStorage, no rebuild).
+
+**Dream-job alerts.** After each run on main, the scheduled scrape can post one Discord message that lists newly seen matching jobs: at most 10, highest match first, then a count of the rest. A job matches when its title contains one of `DREAM_ROLE_KEYWORDS` (a built-in list of data and ML titles when unset), its match score reaches the bar for the company's tier (40% platinum, 55% tier 1, 70% tier 2, 80% tier 3) and, only when `DREAM_COMPANIES` is set, the company is on that list. The first message only says that alerts are on. A new company's existing jobs and re-posts are not sent. To turn alerts on, create a webhook in Discord (Server Settings, Integrations) and save its address as the repository secret `DISCORD_WEBHOOK_URL` (Settings, Secrets and variables, Actions); Render does not need it. `DREAM_COMPANIES` and `DREAM_ROLE_KEYWORDS` are optional repository variables, each a comma-separated list. The optional repository secret `ALERT_SKIP_NO_SPONSORSHIP`, set to any value such as `yes`, leaves out postings that say visa sponsorship is not provided.
 
 Set three variables for the API in the Render dashboard (Environment tab). `render.yaml` lists them without values, so a Blueprint sync never overwrites what you typed: `API_SECRET` (the Bearer token that guards the write endpoints), `OWNER_EMAIL` (the owner's email address) and `ALLOWED_ORIGINS` (a comma-separated list of the dashboard origins allowed to call the API, for example `https://example.github.io`). The GitHub Pages build reads the repository variable `VITE_API_URL` (Settings, Secrets and variables, Actions, Variables tab) as the API address; if it is empty the dashboard calls its own origin, so set it to your Render URL. The free Render instance keeps its database only until the next restart or deploy. To avoid needless deploys, `render.yaml` has a build filter (only `backend/`, the `Dockerfile` and `render.yaml` redeploy the service) and the bot's data commits carry `[skip render]`.
 
@@ -96,7 +98,7 @@ backend/
 ├── core/            relevance.py, scrape_orchestrator.py, scrape_status.py (broker)
 ├── routes/          vault_routes.py, admin_routes.py, profile_routes.py
 ├── storage/         db.py (SQLite WAL), profile_manager.py, resume_vault.py (TF-IDF)
-├── alerts/          notifier.py (Discord + Telegram)
+├── alerts/          scheduled.py (the Discord alert), notifier.py (matching rules, other channels)
 ├── server.py        Flask API + background scraper + night skip
 └── main.py          CLI used by Actions and local runs
 frontend/src/        React dashboard on GitHub Pages
