@@ -78,3 +78,19 @@ def test_migration_adds_priority_columns():
             os.unlink(db_path)
         except:
             pass
+
+
+def test_setup_leaves_nothing_in_the_write_ahead_log(tmp_path):
+    """The scheduled workflow saves the database file alone, so a connection left
+    open by the setup would keep later writes out of the saved copy."""
+    from storage.db import init_db
+
+    db_path = str(tmp_path / "setup.db")
+    gc.collect()
+    gc.disable()  # an unclosed connection must not be tidied up behind the test
+    try:
+        init_db(db_path)
+        wal = db_path + "-wal"
+        assert not os.path.exists(wal) or os.path.getsize(wal) == 0
+    finally:
+        gc.enable()

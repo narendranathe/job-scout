@@ -1,4 +1,5 @@
 import sqlite3, sys
+from contextlib import closing
 
 def _col_names(conn, table):
     return [r[1] for r in conn.execute(f"PRAGMA table_info({table})").fetchall()]
@@ -9,7 +10,9 @@ def _table_exists(conn, name):
     ).fetchone() is not None
 
 def migrate(db_path: str) -> None:
-    with sqlite3.connect(db_path) as conn:
+    # Closed explicitly: `with conn` only commits, and a connection left open
+    # keeps the write-ahead log from being folded into the database file.
+    with closing(sqlite3.connect(db_path)) as conn, conn:
         cur = conn.cursor()
 
         # user_profile — add user_id + priority columns.
