@@ -57,7 +57,7 @@ def fetch(company: dict) -> FetchResult:
                 "company": name,
                 "location": location,
                 "department": department,
-                "description": full_text[:8000],
+                "description": full_text,
                 "url": f"https://{slug}.bamboohr.com/careers/{job_id}",
                 "ats": "bamboohr",
                 "is_remote": is_remote(location, title, full_text),

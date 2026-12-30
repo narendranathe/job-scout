@@ -94,7 +94,7 @@ def _parse_job(job: dict, slug: str, name: str) -> dict | None:
             "company": name,
             "location": location,
             "department": department,
-            "description": full_text[:8000],
+            "description": full_text,
             "url": apply_url,
             "ats": "smartrecruiters",
             "is_remote": bool(loc.get("remote")) or is_remote(location, title, full_text),

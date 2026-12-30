@@ -590,3 +590,26 @@ def test_retry_after_flows_from_the_response_through_a_scraper(http, monkeypatch
     result = fetch_with_retry(lambda: greenhouse.fetch(_company("greenhouse")), "Acme")
     assert result.jobs == [] and result.complete is True
     assert sleeps == [5.0]
+
+
+# ------------------------------------------------------------ long descriptions
+
+_LONG = "We build data pipelines. " * 600 + "We are unable to sponsor visas."
+
+
+@pytest.mark.parametrize("name, payload", [
+    ("greenhouse", {"jobs": [{"id": 1, "title": "Data Engineer", "content": _LONG}]}),
+    ("lever", [{"id": "1", "text": "Data Engineer", "descriptionPlain": _LONG}]),
+    ("ashby", {"jobs": [{"id": "1", "title": "Data Engineer", "descriptionPlain": _LONG}]}),
+    ("bamboohr", {"result": [{"id": 1, "jobOpeningName": "Data Engineer",
+                              "description": _LONG}]}),
+    ("smartrecruiters", {"totalFound": 1, "content": [
+        {"id": "1", "name": "Data Engineer", "customField": [{"valueLabel": _LONG}]}]}),
+])
+def test_scrapers_hand_the_whole_description_to_ingest(name, payload, http):
+    """Ingest reads all of it and shortens what it stores (core/ingest.py)."""
+    http(_const(payload))
+    (job,) = _mod(name).fetch(_company(name)).jobs
+    assert len(job["description"]) > 8000
+    assert job["description"].endswith("We are unable to sponsor visas.")
+

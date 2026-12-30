@@ -63,7 +63,7 @@ def fetch(company: dict) -> FetchResult:
                 "company": name,
                 "location": location,
                 "department": department,
-                "description": full_text[:8000],
+                "description": full_text,
                 "url": apply_url,
                 "ats": "ashby",
                 "is_remote": remote,
