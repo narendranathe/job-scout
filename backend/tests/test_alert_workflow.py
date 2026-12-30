@@ -14,7 +14,7 @@ import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = REPO_ROOT / ".github" / "workflows" / "scrape-and-deploy.yml"
-ALERT_SECRETS = ("DISCORD_WEBHOOK_URL", "ALERT_SKIP_NO_SPONSORSHIP")
+ALERT_SECRETS = ("DISCORD_WEBHOOK_URL", "ALERT_OPTIONS")
 
 
 @pytest.fixture(scope="module")

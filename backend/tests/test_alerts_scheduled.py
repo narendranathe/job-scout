@@ -31,7 +31,7 @@ HOOK_PATH = "/api/webhooks/112233445566/" + TOKEN
 WEBHOOK = "https://discord.example.test" + HOOK_PATH
 DASHBOARD = "https://example.test/job-scout/"
 ALERT_ENV = ("DREAM_COMPANIES", "DREAM_ROLE_KEYWORDS", "DREAM_ALERT_SCORE",
-             "ALERT_SKIP_NO_SPONSORSHIP", "DASHBOARD_URL", "DISCORD_WEBHOOK_URL")
+             "ALERT_OPTIONS", "DASHBOARD_URL", "DISCORD_WEBHOOK_URL")
 
 
 def _load_notifier(monkeypatch):
@@ -748,11 +748,11 @@ def test_a_keyword_setting_replaces_the_default_list(running, discord, monkeypat
 
 # --- the optional sponsorship preference ------------------------------------
 
-@pytest.mark.parametrize("value", [None, ""])
-def test_every_posting_is_sent_when_the_sponsorship_setting_is_unset(
+@pytest.mark.parametrize("value", [None, "", "yes", "something-else"])
+def test_every_posting_is_sent_unless_the_sponsorship_option_is_named(
         running, discord, monkeypatch, value):
     if value is not None:
-        monkeypatch.setenv("ALERT_SKIP_NO_SPONSORSHIP", value)
+        monkeypatch.setenv("ALERT_OPTIONS", value)
     _store(running, "says-no", sponsorship=-1)
 
     _send(running)
@@ -762,7 +762,7 @@ def test_every_posting_is_sent_when_the_sponsorship_setting_is_unset(
 
 def test_the_sponsorship_setting_leaves_out_postings_that_say_not_provided(
         running, discord, monkeypatch, caplog):
-    monkeypatch.setenv("ALERT_SKIP_NO_SPONSORSHIP", "yes")
+    monkeypatch.setenv("ALERT_OPTIONS", " other, skip-no-sponsorship ")
     _store(running, "says-no", sponsorship=-1)
     _store(running, "silent", sponsorship=0)
     _store(running, "says-yes", sponsorship=1)
@@ -782,7 +782,7 @@ def test_the_sponsorship_setting_leaves_out_postings_that_say_not_provided(
 
 
 def test_the_first_count_follows_the_sponsorship_setting(tmp_db, discord, monkeypatch):
-    monkeypatch.setenv("ALERT_SKIP_NO_SPONSORSHIP", "yes")
+    monkeypatch.setenv("ALERT_OPTIONS", " other, skip-no-sponsorship ")
     _store(tmp_db, "says-no", sponsorship=-1)
     _store(tmp_db, "silent")
 

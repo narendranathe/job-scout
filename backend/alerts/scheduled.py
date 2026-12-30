@@ -9,8 +9,10 @@ next run.
 Settings (environment):
   DISCORD_WEBHOOK_URL         where to post; unset or empty turns alerts off
   DASHBOARD_URL               linked after "+K more"
-  ALERT_SKIP_NO_SPONSORSHIP   any value leaves out postings stored as "says
-                              sponsorship is not provided"
+  ALERT_OPTIONS               comma separated switches. "skip-no-sponsorship"
+                              leaves out postings stored as "says sponsorship is
+                              not provided". The name is neutral because a public
+                              run log lists every variable that is set.
   DREAM_COMPANIES, DREAM_ROLE_KEYWORDS, DREAM_ALERT_SCORE
                               which postings match, see alerts/notifier.py
 
@@ -99,7 +101,8 @@ def _matches(conn: sqlite3.Connection, *, since: str,
     """Open dream jobs first seen after `since`, best score first, one per content."""
     from alerts.notifier import is_dream_job  # reads its settings on import
 
-    skip_not_provided = bool(os.environ.get("ALERT_SKIP_NO_SPONSORSHIP", "").strip())
+    options = {o.strip() for o in os.environ.get("ALERT_OPTIONS", "").split(",")}
+    skip_not_provided = "skip-no-sponsorship" in options
     rows = conn.execute(
         "SELECT * FROM jobs WHERE is_active = 1 AND first_seen_at > ? "
         "AND user_visible(title, relevance_score) "

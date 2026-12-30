@@ -132,7 +132,7 @@ jobs:
           DB_PATH: jobscout.db
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
           # Optional; any value leaves out postings that say sponsorship is not provided.
-          ALERT_SKIP_NO_SPONSORSHIP: ${{ secrets.ALERT_SKIP_NO_SPONSORSHIP }}
+          ALERT_OPTIONS: ${{ secrets.ALERT_OPTIONS }}
           # Optional repository variables; empty means every company and the default titles.
           DREAM_COMPANIES: ${{ vars.DREAM_COMPANIES }}
           DREAM_ROLE_KEYWORDS: ${{ vars.DREAM_ROLE_KEYWORDS }}
