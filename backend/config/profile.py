@@ -27,6 +27,9 @@ RARE_SKILLS_WATCH = [
 ]
 
 PROFILE = {
+    # Skills are matched as whole words. Other spellings of a skill are listed in
+    # core/skill_match.py.
+
     # ── Core skills (40% of score) ─────────────────────────────────────
     # Your strongest, most used skills — weight these the highest
     "core_skills": [

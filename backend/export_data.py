@@ -14,6 +14,7 @@ from statistics import quantiles
 
 from core import visibility
 from core.relevance import engine_for
+from core.skill_match import find_skills
 from core.sponsorship import OFFERED
 
 try:
@@ -23,23 +24,11 @@ except ImportError:
 
 log = logging.getLogger(__name__)
 
-# Pre-compiled word-boundary regex per rare-skill term. Word boundaries keep
-# short terms like "mcp" from matching inside unrelated words.
-_RARE_PATTERNS = [
-    (term, re.compile(r"\b" + re.escape(term) + r"\b", re.IGNORECASE))
-    for term in RARE_SKILLS_WATCH
-]
-
 
 def _find_rare_hits(job: dict) -> list[str]:
     haystack = f"{job.get('title') or ''} {job.get('description') or ''}"
-    if not haystack.strip():
-        return []
-    hits = []
-    for term, pat in _RARE_PATTERNS:
-        if pat.search(haystack):
-            hits.append(term)
-    return hits
+    return find_skills(RARE_SKILLS_WATCH, haystack)
+
 
 # Matches a naive ISO-8601 timestamp emitted by greenhouse.py / ashby.py /
 # bamboohr.py (they slice the source ATS string with `[:19]`, dropping any
