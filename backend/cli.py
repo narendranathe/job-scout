@@ -21,8 +21,10 @@ import argparse  # noqa: E402
 import json  # noqa: E402
 import logging  # noqa: E402
 from contextlib import closing, contextmanager  # noqa: E402
+from datetime import datetime, timezone  # noqa: E402
 
 DEFAULT_DB = os.path.join(BACKEND_DIR, "jobscout.db")
+MAX_TARGET_CHARS = 300
 
 
 class _Refused(Exception):
@@ -66,6 +68,14 @@ def _whole_number(minimum: int):
         return value
 
     return parse
+
+
+def _target(text: str) -> str:
+    """An argparse type: the job id or company name that feedback is about."""
+    text = text.strip()
+    if not 0 < len(text) <= MAX_TARGET_CHARS:
+        raise argparse.ArgumentTypeError(f"must be 1 to {MAX_TARGET_CHARS} characters")
+    return text
 
 
 def _derive(conn, *, refresh: bool = False) -> None:
@@ -236,6 +246,35 @@ def _scrape(args, db: str) -> None:
         _print_stats(stats)
 
 
+_DONE = {"hide": ("Hidden", "Unhidden", "hidden"), "pin": ("Pinned", "Unpinned", "pinned")}
+
+
+def _feedback(args, db: str) -> None:
+    from storage.db import get_conn
+
+    # A pin is always on a company.
+    kind = "company" if args.company or args.action == "pin" else "job"
+    row = (args.action, kind, args.target)
+    with closing(get_conn(db)) as conn, conn:
+        if args.undo:
+            found = conn.execute(
+                "DELETE FROM user_feedback WHERE user_id = 'legacy' AND action = ? "
+                "AND target_kind = ? AND target = ?", row).rowcount
+        else:
+            conn.execute(
+                "INSERT OR IGNORE INTO user_feedback "
+                "(user_id, action, target_kind, target, created_at) "
+                "VALUES ('legacy', ?, ?, ?, ?)",
+                (*row, datetime.now(timezone.utc).isoformat()))
+    done, undone, state = _DONE[args.action]
+    if not args.undo:
+        print(f"{done} {kind} {args.target}")
+    elif found:
+        print(f"{undone} {kind} {args.target}")
+    else:
+        print(f"{kind.capitalize()} {args.target} was not {state}")
+
+
 # --- the program ------------------------------------------------------------
 
 def _parser() -> argparse.ArgumentParser:
@@ -274,6 +313,17 @@ def _parser() -> argparse.ArgumentParser:
     scrape.add_argument("--company", nargs="+", action="extend", metavar="NAME",
                         help="only these companies, named as in config/companies.py")
     scrape.add_argument("--json", action="store_true", help="print the run stats as JSON")
+
+    feedback = command("feedback", _feedback,
+                       "hide a job or company from search, or pin a company")
+    feedback.add_argument("action", choices=("hide", "pin"),
+                          help="pin is stored but search does not use it yet")
+    feedback.add_argument("target", metavar="TARGET", type=_target,
+                          help="a job id as search shows it; a company name for pin "
+                               "or --company, spelled as search shows it")
+    feedback.add_argument("--company", action="store_true",
+                          help="TARGET is a company name")
+    feedback.add_argument("--undo", action="store_true", help="take it back")
     return parser
 
 

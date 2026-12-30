@@ -498,3 +498,66 @@ def test_scrape_refuses_a_sample_database(run, db, boards):
 
 def test_scrape_rejects_an_unknown_mode(run):
     assert run("scrape", "--mode", "slow")[0] == 2
+
+
+# --- feedback ---------------------------------------------------------------
+
+def _feedback_rows(path):
+    return _query(path, "SELECT user_id, action, target_kind, target FROM user_feedback")
+
+
+def test_feedback_hide_removes_a_job_from_search_and_undo_restores_it(run, db):
+    run("--db", db, "demo")
+    job = _ids(_search_json(run, db, "data engineer"))[0]
+
+    assert run("--db", db, "feedback", "hide", job)[:2] == (0, f"Hidden job {job}\n")
+    assert job not in _ids(_search_json(run, db, "data engineer"))
+
+    undone = run("--db", db, "feedback", "hide", "--undo", job)
+    assert undone[:2] == (0, f"Unhidden job {job}\n")
+    assert job in _ids(_search_json(run, db, "data engineer"))
+
+
+def test_feedback_hide_company_hides_all_its_postings(run, db):
+    _store(db, "gh-1")
+    _store(db, "gh-2", company="Globex")
+
+    code, out, _err = run("--db", db, "feedback", "hide", "--company", "Acme")
+
+    assert (code, out) == (0, "Hidden company Acme\n")
+    assert _ids(_search_json(run, db, "data engineer")) == ["gh-2"]
+
+
+@pytest.mark.parametrize("flags", [[], ["--company"]])
+def test_feedback_pin_writes_and_undo_deletes_the_row(run, db, flags):
+    code, out, _err = run("--db", db, "feedback", "pin", *flags, "Acme Labs")
+
+    assert (code, out) == (0, "Pinned company Acme Labs\n")
+    assert run("--db", db, "feedback", "pin", "Acme Labs")[0] == 0
+    assert _feedback_rows(db) == [("legacy", "pin", "company", "Acme Labs")]
+
+    code, out, _err = run("--db", db, "feedback", "pin", "--undo", "Acme Labs")
+
+    assert (code, out) == (0, "Unpinned company Acme Labs\n")
+    assert _feedback_rows(db) == []
+
+
+def test_feedback_undo_of_nothing_says_so(run, db):
+    code, out, _err = run("--db", db, "feedback", "hide", "--undo", "gh-404")
+
+    assert (code, out) == (0, "Job gh-404 was not hidden\n")
+
+
+@pytest.mark.parametrize("argv", [
+    ["hide", ""], ["pin", "   "], ["hide", "x" * 301], ["block", "gh-1"], ["hide"]])
+def test_feedback_usage_errors_exit_2_and_store_nothing(run, tmp_path, argv):
+    code, out, err = run("feedback", *argv)
+
+    assert (code, out) == (2, "")
+    assert "usage:" in err
+    assert not (tmp_path / "env.db").exists()
+
+
+def test_feedback_accepts_a_target_of_300_characters(run, db):
+    assert run("--db", db, "feedback", "hide", "x" * 300)[0] == 0
+    assert len(_feedback_rows(db)) == 1
