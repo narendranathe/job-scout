@@ -174,3 +174,30 @@ def test_a_429_on_a_later_page_keeps_the_pages_read_and_ends_the_requests(serve)
 
     assert (len(result.jobs), result.total_reported, result.complete) == (10, 30, False)
     assert [c[2]["start"] for c in calls] == [0, 10]
+
+
+def _grown(refuse_at=None):
+    """A board of 20 postings that reports 25 after its first page."""
+    rows = [_position(i) for i in range(25)]
+
+    def handler(start):
+        if start == refuse_at:
+            return Response({}, status=429)
+        return _page(rows[start:start + 10], 20 if start == 0 else 25)
+
+    return handler
+
+
+@pytest.mark.parametrize("refuse_at, extra, expired", [
+    (20, {}, False), (None, {"max_postings": 20}, False), (None, {}, True),
+])
+def test_a_read_cut_short_on_a_grown_board_is_partial(serve, monkeypatch, refuse_at,
+                                                      extra, expired):
+    serve(_grown(refuse_at))
+    if expired:
+        times = iter([False, True])
+        monkeypatch.setattr(eightfold, "out_of_time", lambda company: next(times))
+
+    result = eightfold.fetch({**COMPANY, **extra})
+
+    assert (len(result.jobs), result.complete) == (20, False)

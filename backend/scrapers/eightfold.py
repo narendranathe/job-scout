@@ -60,6 +60,7 @@ def fetch(company: dict) -> FetchResult:
     reported = 0
     start = 0
     refused = False
+    cut = False  # the read stopped before the end of the board
 
     while True:
         # Newest first, so postings added during the read move rows down
@@ -74,7 +75,7 @@ def fetch(company: dict) -> FetchResult:
             if err.status != 429 or not jobs:
                 raise
             log.warning("Eightfold [%s] stopped at posting %d: %s", name, start, err)
-            refused = True
+            refused = cut = True
             break
         data = response_json(resp, company=name, ats="eightfold")
         positions, total = page_rows(data, "pcsx")
@@ -84,6 +85,7 @@ def fetch(company: dict) -> FetchResult:
         if start == 0:
             reported = max(total, len(positions))
         if not positions:
+            cut = start < total
             break
 
         for pos in positions[:max(max_postings - read, 0)]:
@@ -95,7 +97,11 @@ def fetch(company: dict) -> FetchResult:
 
         start += len(positions)
         # The latest total: the board may have grown since the first page.
-        if start >= total or read >= max_postings or out_of_time(company):
+        if start >= total:
+            cut = read < start
+            break
+        if read >= max_postings or out_of_time(company):
+            cut = True
             break
         time.sleep(PAGE_PAUSE_SECONDS)
 
@@ -113,7 +119,8 @@ def fetch(company: dict) -> FetchResult:
 
     # Count distinct parsed postings, not rows: when pages shift between
     # requests one posting repeats and another is skipped.
-    complete = len(jobs) >= reported
+    # A board that grew during the read can pass that count and still be cut.
+    complete = not cut and len(jobs) >= reported
     log.info("Eightfold [%s] read %d of %d postings (%d unique, complete=%s)",
              name, read, reported, len(jobs), complete)
     return FetchResult(jobs, complete=complete, total_reported=reported, unread=unread)
