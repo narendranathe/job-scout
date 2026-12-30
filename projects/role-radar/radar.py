@@ -25,7 +25,14 @@ TERMS = {
 }
 HOSTS = {'jobs.ashbyhq.com','www.google.com','boards.greenhouse.io','job-boards.greenhouse.io',
          'jobs.lever.co','careers.smartrecruiters.com','jobs.smartrecruiters.com','jobs.jobvite.com',
-         'apply.workable.com','walmart.wd504.myworkdayjobs.com','nvidia.wd5.myworkdayjobs.com','careers.microsoft.com','www.amazon.jobs'}
+         'apply.workable.com','walmart.wd504.myworkdayjobs.com','nvidia.wd5.myworkdayjobs.com','careers.microsoft.com','www.amazon.jobs',
+         'job-boards.eu.greenhouse.io',
+         # The other Workday sites JobScout is configured to read.
+         'adobe.wd5.myworkdayjobs.com','aexp.wd5.myworkdayjobs.com','bankofamerica.wd5.myworkdayjobs.com',
+         'bnymellon.wd1.myworkdayjobs.com','capitalone.wd12.myworkdayjobs.com','cisco.wd1.myworkdayjobs.com',
+         'crowdstrike.wd5.myworkdayjobs.com','deloitte.wd5.myworkdayjobs.com','disney.wd5.myworkdayjobs.com',
+         'mastercard.wd1.myworkdayjobs.com','pimco.wd1.myworkdayjobs.com','snapchat.wd1.myworkdayjobs.com',
+         'statestreet.wd5.myworkdayjobs.com','target.wd1.myworkdayjobs.com'}
 PATTERNS = {t: re.compile(r'(?<!\w)' + re.escape(t).replace(r'\ ',r'[\s-]+') +
                           (r's?' if t.lower() in ('llm','gpu','evaluation','data warehouse') else '') +
                           r'(?!\w)', re.I) for tags in TERMS.values() for t in tags}
