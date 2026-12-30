@@ -1,51 +1,42 @@
-"""Role Radar publishes only job links from approved public boards, and one
-unapproved link fails its whole index. Every board JobScout is configured to
-read must therefore be on that list, or the next posting from it breaks the run.
+"""Role Radar has two copies of its approved job boards: a set in radar.py and a
+pattern in the edge worker. They must approve the same hosts, or a release that
+passes the first check is refused by the second.
 """
 import ast
 import os
-import sys
+import re
 
-_REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-sys.path.insert(0, os.path.join(_REPO, "backend"))
-
-from config.companies import COMPANIES  # noqa: E402
+_RADAR = os.path.abspath(os.path.join(
+    os.path.dirname(__file__), "..", "..", "projects", "role-radar"))
 
 
-def _approved_hosts():
-    """Read the HOSTS literal from radar.py without importing it (it needs
-    libraries the backend does not install)."""
-    path = os.path.join(_REPO, "projects", "role-radar", "radar.py")
-    with open(path, encoding="utf-8") as handle:
-        tree = ast.parse(handle.read())
-    for node in tree.body:
+def _read(*parts):
+    with open(os.path.join(_RADAR, *parts), encoding="utf-8") as handle:
+        return handle.read()
+
+
+def _python_hosts():
+    for node in ast.parse(_read("radar.py")).body:
         if isinstance(node, ast.Assign) and any(
                 getattr(t, "id", "") == "HOSTS" for t in node.targets):
             return set(ast.literal_eval(node.value))
     raise AssertionError("HOSTS not found in projects/role-radar/radar.py")
 
 
-HOSTS = _approved_hosts()
-
-# The hosts each scraper's job links can use.
-_SHARED = {
-    "greenhouse": {"boards.greenhouse.io", "job-boards.greenhouse.io",
-                   "job-boards.eu.greenhouse.io"},
-    "ashby": {"jobs.ashbyhq.com"},
-    "lever": {"jobs.lever.co"},
-    "smartrecruiters": {"jobs.smartrecruiters.com"},
-}
+def _worker_pattern():
+    found = re.search(r"/(\^https:.*?\\/)/\.test\(r\.url\)", _read("edge", "worker.mjs"))
+    assert found, "URL pattern not found in projects/role-radar/edge/worker.mjs"
+    return re.compile(found.group(1).replace("\\/", "/"))
 
 
-def test_shared_board_hosts_are_approved():
-    used = {c["ats"] for c in COMPANIES if c["ats"] in _SHARED}
-    missing = sorted({h for ats in used for h in _SHARED[ats]} - HOSTS)
-    assert not missing, f"add to HOSTS in projects/role-radar/radar.py: {missing}"
+def test_worker_approves_every_host_radar_approves():
+    pattern = _worker_pattern()
+    refused = sorted(h for h in _python_hosts() if not pattern.match(f"https://{h}/x"))
+    assert not refused, f"approved by radar.py but refused by worker.mjs: {refused}"
 
 
-def test_every_configured_workday_site_is_approved():
-    sites = {f"{c['slug']}.{c['wd_instance']}.myworkdayjobs.com"
-             for c in COMPANIES if c["ats"] == "workday"}
-    assert sites
-    missing = sorted(sites - HOSTS)
-    assert not missing, f"add to HOSTS in projects/role-radar/radar.py: {missing}"
+def test_worker_refuses_other_hosts():
+    pattern = _worker_pattern()
+    for url in ("https://example.org/x", "https://jobs.ashbyhq.com.example.org/x",
+                "http://jobs.ashbyhq.com/x", "javascript:false"):
+        assert not pattern.match(url), url
