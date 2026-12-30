@@ -224,6 +224,16 @@ not retried by another route.
 3. Not collectable: `ats = "portal_unsupported"`, `params.status` `restricted`
    or `unsupported`, a reason and the careers search URL.
 
+### 4.1 Boards the main scraper reads (`backend/config/companies.py`)
+
+Checked 2026-12-30 with a plain `job-board-check/1.0` user agent.
+
+| Company | Feed | robots.txt | Terms and notes |
+|---------|------|------------|-----------------|
+| Salesforce | Workday, `salesforce.wd12.myworkdayjobs.com`, site `External_Career_Site` | 200: allows `/External_Career_Site/`, disallows only `/refreshFacet/`; the search path under `/wday/cxs/` is not mentioned | https://www.salesforce.com/company/legal/sfdc-website-terms-of-service/ (updated 2025-04-08): no clause on robots or scraping; site content may not be reused without permission. The list holds titles only, so the feed shows titles and links |
+| Snowflake | Ashby public posting API, `api.ashbyhq.com`, board `snowflake` (documented at https://developers.ashbyhq.com/docs/public-job-posting-api) | 401, no file, treated as absent (RFC 9309, as the direct client does) | Residual risk: `www.snowflake.com/en/legal/` answered 403 with a challenge page, so the current website terms were not read and it was not got around. A search summary reports that a 2019 version bars automated tools on pages of the snowflake.com site; the feed is not on that site. To stop, set the entry back to `playwright` and list it in `NOT_COLLECTED` |
+| dbt Labs (joined Fivetran), Dagster (joined Prefect) | the Greenhouse board `fivetran` and the Ashby board `prefect`, both read before | `boards-api.greenhouse.io` disallows only `/embed/`; `api.ashbyhq.com/robots.txt` answers 401, no file, treated as absent (RFC 9309) | no new host; the `dagsterlabs` Greenhouse board answered 404 |
+
 ## 5. ATS vendors, second pass (2026-12-17)
 
 Decision first, code second: each vendor below got a dated robots.txt and terms check

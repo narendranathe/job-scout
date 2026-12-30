@@ -9,6 +9,7 @@ import inspect
 import sqlite3
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -728,6 +729,10 @@ _MOVED = [
     ("OpenAI", "OpenAI"),
     ("Jane Street", "Jane Street"),
     ("AQR Capital", "AQR"),  # the browser target stored a shorter name
+    ("Fivetran", "dbt Labs"),  # joined: one board, read once
+    ("Prefect", "Dagster"),
+    ("Salesforce", "Salesforce"),
+    ("Snowflake", "Snowflake"),
 ]
 
 
@@ -763,9 +768,9 @@ def _run_configured_company(monkeypatch, conn, name, outcome):
     scraper = _FakeModule()
     scraper.outcomes = {name: outcome}
     monkeypatch.setattr(scrape_orchestrator, "SCRAPERS",
-                        {"greenhouse": scraper, "ashby": scraper})
+                        {"greenhouse": scraper, "ashby": scraper, "workday": scraper})
     monkeypatch.setattr(scrape_orchestrator, "_load_scrapers", lambda: None)
-    return run_scrape(conn, mode="fast")
+    return run_scrape(conn, mode="all")
 
 
 def _is_active(conn, ext_id):
@@ -827,3 +832,123 @@ def test_old_browser_rows_stay_while_the_api_board_cannot_be_read(
         _run_configured_company(monkeypatch, conn, name, outcome)
 
     assert _is_active(conn, old) == 1
+
+
+# ---------------------------------------------------------------------------
+# Salesforce's Workday board, read by the real scraper
+# ---------------------------------------------------------------------------
+
+SALESFORCE_SEARCH = ("https://salesforce.wd12.myworkdayjobs.com"
+                     "/wday/cxs/salesforce/External_Career_Site/jobs")
+
+
+def _read_salesforce(monkeypatch, conn, answer):
+    """One cycle over the configured Salesforce entry with the real Workday
+    scraper. `answer` maps an offset to (status, body). Returns the requests."""
+    from config.companies import COMPANIES
+    from scrapers import workday
+
+    company = next(c for c in COMPANIES if c["name"] == "Salesforce")
+    asked = []
+
+    def request(method, url, **kwargs):
+        asked.append((method, url))
+        status, body = answer(kwargs["json"]["offset"])
+        return SimpleNamespace(status_code=status, headers={}, json=lambda: body)
+
+    monkeypatch.setattr(scraper_utils.requests, "request", request)
+    monkeypatch.setattr(scrape_orchestrator, "COMPANIES", [company])
+    monkeypatch.setattr(scrape_orchestrator, "SCRAPERS", {"workday": workday})
+    run_scrape(conn, mode="all")
+    return asked
+
+
+def _workday_page(numbers, total):
+    return {"total": total, "jobPostings": [
+        {"title": f"Senior Data Engineer {n}", "locationsText": "Remote",
+         "externalPath": f"/job/Remote/Data-Engineer_R{n}", "postedOn": "Posted Today"}
+        for n in numbers]}
+
+
+@pytest.mark.parametrize("status, attempts", [(401, 1), (403, 1), (429, 3)])
+def test_a_refused_salesforce_read_is_recorded_and_closes_nothing(
+        monkeypatch, db_conn, status, attempts):
+    """A refusal is asked again only as the retry rule allows (429), always at
+    the same address, and the company counts as not read."""
+    old = _seed_browser_row(db_conn, "Salesforce", hours_old=200)
+
+    for _ in range(2):
+        asked = _read_salesforce(monkeypatch, db_conn, lambda offset: (status, {}))
+        assert asked == [("POST", SALESFORCE_SEARCH)] * attempts
+
+    assert _is_active(db_conn, old) == 1
+    assert _day(db_conn, "Salesforce")["fetch_status"] == "error"
+
+
+def test_a_salesforce_read_that_stops_short_closes_nothing(monkeypatch, db_conn):
+    old = _seed_browser_row(db_conn, "Salesforce", hours_old=200)
+    pages = {0: _workday_page(range(20), 40), 20: _workday_page([], 0)}
+
+    for _ in range(3):
+        _read_salesforce(monkeypatch, db_conn, lambda offset: (200, pages[offset]))
+
+    assert _is_active(db_conn, old) == 1
+    assert _day(db_conn, "Salesforce")["fetch_status"] == "partial"
+
+
+def test_salesforce_postings_are_stored_under_the_public_board_address(monkeypatch, db_conn):
+    pages = {0: _workday_page(range(20), 21), 20: _workday_page([20], 0)}
+
+    _read_salesforce(monkeypatch, db_conn, lambda offset: (200, pages[offset]))
+
+    rows = db_conn.execute("SELECT url FROM jobs WHERE company = 'Salesforce'").fetchall()
+    assert len(rows) == 21
+    assert all(row["url"].startswith(
+        "https://salesforce.wd12.myworkdayjobs.com/External_Career_Site/job/")
+        for row in rows)
+    assert _day(db_conn, "Salesforce")["fetch_status"] == "ok"
+
+
+@pytest.mark.parametrize("named, read", [
+    ("dbt Labs", ["Fivetran"]),
+    ("Dagster", ["Prefect"]),
+    ("Fivetran,dbt Labs", ["Fivetran"]),
+])
+def test_a_former_name_asks_for_the_company_that_has_the_postings_now(
+        monkeypatch, db_conn, named, read):
+    from config.companies import COMPANIES
+
+    module = _FakeModule()
+    module.outcomes = {c["name"]: FetchResult([]) for c in COMPANIES}
+    monkeypatch.setattr(scrape_orchestrator, "COMPANIES", COMPANIES)
+    monkeypatch.setattr(scrape_orchestrator, "SCRAPERS",
+                        {ats: module for ats in config.ENABLED_ATS})
+    monkeypatch.setenv("SCRAPE_ONLY", named)
+
+    run_scrape(db_conn, mode="all")
+
+    assert module.calls == read
+
+
+@pytest.mark.parametrize("status", [401, 403])
+def test_a_refused_snowflake_read_asks_once_and_closes_nothing(monkeypatch, db_conn, status):
+    from config.companies import COMPANIES
+    from scrapers import ashby
+
+    company = next(c for c in COMPANIES if c["name"] == "Snowflake")
+    old = _seed_browser_row(db_conn, "Snowflake", hours_old=200)
+    asked = []
+
+    def request(method, url, **kwargs):
+        asked.append((method, url))
+        return SimpleNamespace(status_code=status, headers={})
+
+    monkeypatch.setattr(scraper_utils.requests, "request", request)
+    monkeypatch.setattr(scrape_orchestrator, "COMPANIES", [company])
+    monkeypatch.setattr(scrape_orchestrator, "SCRAPERS", {"ashby": ashby})
+
+    run_scrape(db_conn, mode="all")
+
+    assert asked == [("GET", "https://api.ashbyhq.com/posting-api/job-board/snowflake")]
+    assert _is_active(db_conn, old) == 1
+    assert _day(db_conn, "Snowflake")["fetch_status"] == "error"

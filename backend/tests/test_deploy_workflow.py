@@ -286,3 +286,8 @@ def test_step_fails_loudly_when_the_rebase_cannot_finish(repos, scrape_steps, gi
 
     assert res.returncode != 0
     assert _origin_log(repos["origin"], git_env) == before, "nothing may be pushed after a failed rebase"
+
+
+def test_the_scrape_job_is_allowed_thirty_minutes(doc):
+    """Long enough for every board in one run; a runaway run is still stopped."""
+    assert doc["jobs"]["scrape"]["timeout-minutes"] == 30

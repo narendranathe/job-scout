@@ -1619,10 +1619,10 @@
       "access": {
         "robots": "allowed: robots.txt disallows only /embed/",
         "tos": "allowed",
-        "enabled": true,
-        "note": "moved BambooHR -> Greenhouse (token dagsterlabs); board answers but has 0 postings; Dagster and Prefect merged in 2026; verified 2026-12-16 (0 postings)"
+        "enabled": false,
+        "note": "Greenhouse board dagsterlabs answers 404 (2026-12-30); Dagster joined Prefect, which is collected"
       },
-      "_status": "verified"
+      "_status": "dead"
     },
     {
       "company": "Great Expectations",
@@ -2040,6 +2040,22 @@
         "tos": "allowed",
         "enabled": true,
         "note": "triage 2026-12-17: was a playwright target with no collector; candidate slug; openai.com/careers is the employer site, board token unconfirmed. Not live-verified by the triage step itself; verify-targets 2026-12-17: HTTP 200, 895 postings (verify-targets); terms read 2026-12-21; no automation clause found; not a legal review"
+      },
+      "_status": "verified"
+    },
+    {
+      "company": "Snowflake",
+      "ats": "ashby",
+      "tier": 1,
+      "params": {
+        "slug": "snowflake"
+      },
+      "careers_url": "https://jobs.ashbyhq.com/snowflake",
+      "access": {
+        "robots": "api.ashbyhq.com serves no robots.txt (401, 2026-12-30): treated as absent",
+        "tos": "unreviewed",
+        "enabled": true,
+        "note": "carried over from config/companies.py; website terms page answered with a challenge and was not read, see docs/portals.md section 4.1"
       },
       "_status": "verified"
     },
