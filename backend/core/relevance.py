@@ -5,7 +5,6 @@ TF-IDF refinement when a resume is loaded (uses helpers from
 storage.resume_vault).
 """
 
-import re
 import logging
 from config.profile import PROFILE
 from config.companies import RELEVANT_TITLE_KEYWORDS, EXCLUDE_TITLE_KEYWORDS
@@ -343,13 +342,9 @@ def _tfidf_factor(resume_tokens: list[str], job_text: str) -> float:
 
 
 def _skill_match(skill: str, text: str) -> bool:
-    """Match skill accounting for word boundaries and common variants."""
-    # Direct match
-    if skill in text:
-        return True
-    # Handle multi-word skills
-    if " " in skill:
-        return skill in text
-    # Word boundary match to avoid false positives (e.g. 'r' matching 'programmer')
-    pattern = rf'\b{re.escape(skill)}\b'
-    return bool(re.search(pattern, text))
+    """True when `skill` appears anywhere in `text`, also inside a longer word.
+
+    A whole-word search after this test could never add a match, and it was the
+    largest cost of a scrape cycle.
+    """
+    return skill in text
