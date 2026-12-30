@@ -12,6 +12,7 @@ Usage:
     python main.py --fast                 # Tier 1 only (~30s)
     python main.py --stats                # Print DB stats
     python main.py --export-only          # Re-export JSON
+    python main.py --send-alerts          # One Discord message for new dream jobs
     python main.py --notify-render URL    # Ping Render after scrape
     python main.py --stats-out FILE       # Also write the run stats as JSON
 """
@@ -74,6 +75,8 @@ def main():
     parser.add_argument("--fast", action="store_true", help="Tier 1 only")
     parser.add_argument("--stats", action="store_true", help="Print stats")
     parser.add_argument("--export-only", action="store_true", help="Re-export JSON")
+    parser.add_argument("--send-alerts", action="store_true",
+                        help="Send new dream jobs to Discord (needs DISCORD_WEBHOOK_URL)")
     parser.add_argument("--db", default="", help="Database path")
     # Backwards-compat alias: orchestrator reads SCRAPE_DELAY from env. Only
     # override when --delay is explicitly passed so a user-set env var still
@@ -94,6 +97,11 @@ def main():
 
     if args.export_only:
         export_json(db)
+        return
+
+    if args.send_alerts:
+        from alerts.scheduled import send_alerts
+        send_alerts(db)  # reports its own failures and never raises
         return
 
     if args.delay is not None:

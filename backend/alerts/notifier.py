@@ -1,34 +1,37 @@
 """
-JobScout Alert Notifier — fires when a new dream job is found.
+JobScout alert rules and channel senders.
 
-Supports 4 channels (set whichever env vars you have — all are optional):
+The scheduled scrape sends dream-job alerts with alerts/scheduled.py
+(`python main.py --send-alerts`): one Discord message per run, using
+is_dream_job() from here. No scrape sends an alert per posting. notify_dream_job()
+below sends one posting to every configured channel, for a fork that wants to
+call it; nothing in this repository does.
 
-  ┌─────────────────────────────────────────────────────────────────────┐
-  │  FREE (no limits, no expiry)                                        │
-  │  ─────────────────────────────────────────────────────────────────  │
-  │  Discord  → DISCORD_WEBHOOK_URL                                     │
-  │  Telegram → TELEGRAM_BOT_TOKEN + TELEGRAM_CHAT_ID                  │
-  │                                                                     │
-  │  PAID / TRIAL (great for forks that have these accounts)            │
-  │  ─────────────────────────────────────────────────────────────────  │
-  │  Slack    → SLACK_WEBHOOK_URL          (30-day free trial)          │
-  │  WhatsApp → TWILIO_ACCOUNT_SID         ($15 free credit then paid)  │
-  │             TWILIO_AUTH_TOKEN                                        │
-  │             TWILIO_WHATSAPP_FROM                                     │
-  │             TWILIO_WHATSAPP_TO                                       │
-  └─────────────────────────────────────────────────────────────────────┘
+A posting is a dream job when all of these hold:
+  1. Its score reaches the bar for the company's tier (platinum 0.40, tier1 0.55,
+     tier2 0.70, tier3 0.80; see config/alert_thresholds.py). DREAM_ALERT_SCORE,
+     if set, replaces every tier's bar.
+  2. Its title contains one of DREAM_ROLE_KEYWORDS. Unset or empty means the
+     default list below.
+  3. Its company is in DREAM_COMPANIES, when that is set. Unset or empty means
+     every company.
 
-Alert criteria (both must be true):
-  1. job relevance_score >= ALERT_MIN_SCORE  (default 0.65)
-  2. company is in DREAM_COMPANIES
-  3. job title contains a DREAM_ROLE_KEYWORD
+Channels (set whichever env vars you have; all are optional):
+  Discord   DISCORD_WEBHOOK_URL   (also scrape-error and admin notes)
+  Telegram  TELEGRAM_BOT_TOKEN + TELEGRAM_CHAT_ID
+  Slack     SLACK_WEBHOOK_URL
+  WhatsApp  TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_WHATSAPP_FROM,
+            TWILIO_WHATSAPP_TO
 
 Setup guides:
-  Discord:  Server Settings → Integrations → Webhooks → New Webhook → Copy URL
-  Telegram: @BotFather → /newbot → get token; then message your bot → get chat_id
-            from https://api.telegram.org/bot<TOKEN>/getUpdates
-  Slack:    api.slack.com/apps → Incoming Webhooks → Add to Workspace
-  WhatsApp: twilio.com → Messaging → Try WhatsApp → Sandbox
+  Discord:  Server Settings, Integrations, Webhooks, New Webhook, Copy URL
+  Telegram: @BotFather, /newbot, get the token; then message your bot and read
+            chat_id from https://api.telegram.org/bot<TOKEN>/getUpdates
+  Slack:    api.slack.com/apps, Incoming Webhooks, Add to Workspace
+  WhatsApp: twilio.com, Messaging, Try WhatsApp, Sandbox
+
+Every address above holds a secret, and exception text and replies can quote it.
+Logs here carry a status code or an exception class only.
 """
 
 import os
@@ -80,16 +83,20 @@ DREAM_COMPANIES = {
     for s in os.environ.get("DREAM_COMPANIES", "").split(",")
     if s.strip()
 }
-DREAM_ROLE_KEYWORDS = [
-    s.strip().lower()
-    for s in os.environ.get(
-        "DREAM_ROLE_KEYWORDS",
-        "data engineer,senior data engineer,sr data engineer,ml engineer,"
-        "ai engineer,analytics engineer,analytical engineer,data platform engineer,"
-        "staff data engineer,principal data engineer,lead data engineer"
-    ).split(",")
-    if s.strip()
-]
+_DEFAULT_ROLE_KEYWORDS = (
+    "data engineer,senior data engineer,sr data engineer,ml engineer,"
+    "ai engineer,analytics engineer,analytical engineer,data platform engineer,"
+    "staff data engineer,principal data engineer,lead data engineer"
+)
+
+
+def _keywords(text: str) -> list[str]:
+    return [s.strip().lower() for s in text.split(",") if s.strip()]
+
+
+# An empty setting counts as unset: a workflow passes "" for a variable nobody made.
+DREAM_ROLE_KEYWORDS = (_keywords(os.environ.get("DREAM_ROLE_KEYWORDS", ""))
+                       or _keywords(_DEFAULT_ROLE_KEYWORDS))
 
 
 # ── Tailor-resume helper ────────────────────────────────────────────────────
@@ -118,7 +125,8 @@ def _tailor_resume_for_job(job: dict):
             with open(TAILOR_RESUME_PROFILE_PATH, "r", encoding="utf-8") as fh:
                 artifact = fh.read().strip() or artifact
         except Exception as e:
-            log.warning("Could not read TAILOR_RESUME_PROFILE_PATH (%s): %s", TAILOR_RESUME_PROFILE_PATH, e)
+            log.warning("Could not read TAILOR_RESUME_PROFILE_PATH (%s): %s",
+                        TAILOR_RESUME_PROFILE_PATH, type(e).__name__)
 
     try:
         resp = requests.post(
@@ -134,12 +142,13 @@ def _tailor_resume_for_job(job: dict):
                 return tex_b64
             log.warning("Tailor-resume: API returned OK but no tex_b64 in response")
         else:
-            log.warning("Tailor-resume: API returned %d — %s", resp.status_code, resp.text[:200])
+            log.warning("Tailor-resume: API returned %d", resp.status_code)
     except requests.exceptions.Timeout:
         log.warning("Tailor-resume: API timed out after 5 s — skipping for %s @ %s",
                     job.get("title"), job.get("company"))
     except Exception as e:
-        log.warning("Tailor-resume: API call failed (%s) — alert will fire without tailored resume", e)
+        log.warning("Tailor-resume: API call failed (%s) - alert will fire without tailored resume",
+                    type(e).__name__)
 
     return None
 
@@ -290,7 +299,7 @@ def _send_discord_message(message: str):
     try:
         requests.post(DISCORD_WEBHOOK, json={"content": message}, timeout=10)
     except Exception as e:
-        log.warning("Discord alert failed: %s", e)
+        log.warning("Discord alert failed: %s", type(e).__name__)
 
 
 # ── Unscraped-tracking maintainer ping (onboarding observability) ─────────
@@ -355,7 +364,7 @@ def notify_unscraped_tracking(names) -> bool:
         _unscraped_state["pending_names"].clear()
         return True
     except Exception as e:
-        log.warning("Unscraped-tracking Discord ping failed: %s", e)
+        log.warning("Unscraped-tracking Discord ping failed: %s", type(e).__name__)
         return False
 
 
@@ -405,10 +414,10 @@ def _send_discord(company, title, location, url, score_pct, sal_text, skills_tex
         }
         resp = requests.post(DISCORD_WEBHOOK, json=payload, timeout=8)
         if resp.status_code not in (200, 204):
-            log.warning("Discord webhook returned %d: %s", resp.status_code, resp.text[:200])
+            log.warning("Discord webhook returned %d", resp.status_code)
         return resp.status_code in (200, 204)
     except Exception as e:
-        log.error("Discord notification failed: %s", e)
+        log.error("Discord notification failed: %s", type(e).__name__)
         return False
 
 
@@ -437,10 +446,10 @@ def _send_telegram(message: str) -> bool:
         }
         resp = requests.post(url, json=payload, timeout=8)
         if not resp.ok:
-            log.warning("Telegram returned %d: %s", resp.status_code, resp.text[:200])
+            log.warning("Telegram returned %d", resp.status_code)
         return resp.ok
     except Exception as e:
-        log.error("Telegram notification failed: %s", e)
+        log.error("Telegram notification failed: %s", type(e).__name__)
         return False
 
 
@@ -482,10 +491,10 @@ def _send_slack(company, title, location, url, score_pct, sal_text, skills_text)
         }
         resp = requests.post(SLACK_WEBHOOK, json=payload, timeout=8)
         if resp.status_code != 200:
-            log.warning("Slack webhook returned %d: %s", resp.status_code, resp.text[:200])
+            log.warning("Slack webhook returned %d", resp.status_code)
         return resp.status_code == 200
     except Exception as e:
-        log.error("Slack notification failed: %s", e)
+        log.error("Slack notification failed: %s", type(e).__name__)
         return False
 
 
@@ -514,8 +523,8 @@ def _send_whatsapp(message: str) -> bool:
             timeout=10,
         )
         if resp.status_code not in (200, 201):
-            log.warning("Twilio returned %d: %s", resp.status_code, resp.text[:200])
+            log.warning("Twilio returned %d", resp.status_code)
         return resp.status_code in (200, 201)
     except Exception as e:
-        log.error("WhatsApp/Twilio notification failed: %s", e)
+        log.error("WhatsApp/Twilio notification failed: %s", type(e).__name__)
         return False
