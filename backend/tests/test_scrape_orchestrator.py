@@ -559,15 +559,11 @@ def test_db_error_after_a_committed_batch_keeps_its_counts(monkeypatch, sweep):
         return real(c, raw, company)
 
     monkeypatch.setattr(scrape_orchestrator.ingest, "ingest_posting", locked)
-    alerts = []
-    monkeypatch.setattr(scrape_orchestrator, "_alert",
-                        lambda job: alerts.append(job["external_id"]))
 
     stats = run({"Acme": FetchResult([_raw_job("Acme", 3), _raw_job("Acme", 4)])},
                 status_broker=_Broker())
 
     assert _state(conn, "Acme") == {"fake-Acme-1": (1, 1), "fake-Acme-3": (1, 0)}
-    assert alerts == ["fake-Acme-3"]
     assert (stats["new"], stats["visible_new"], stats["closed"]) == (1, 1, 0)
     day = _day(conn, "Acme")
     assert (day["fetch_status"], day["new_count"]) == ("error", 1)

@@ -111,15 +111,6 @@ def _as_shown(stats: dict) -> dict:
             "skipped": stats["found"] - stats["visible"]}
 
 
-def _alert(job: dict) -> None:
-    """Send the dream-job alert; a failure must not stop the scrape."""
-    try:
-        from alerts.notifier import notify_dream_job
-        notify_dream_job(job)
-    except Exception as e:
-        log.debug("Alert check failed: %s", e)
-
-
 class _NoBrowser(Exception):
     """The browser stage cannot run here; this says nothing about any board."""
 
@@ -215,21 +206,19 @@ class _Run:
         conn = self.conn
         name = company["name"]
         outcomes, shown = Counter(), Counter()
-        alerts = []
         began = time.monotonic()
         for i, raw in enumerate(jobs, 1):
             try:
                 ext_id = ingest.external_id_for(raw, company)
                 was_visible = visibility.visible_posting(conn, ext_id) is not None
                 outcome = ingest.ingest_posting(conn, raw, company)
-                matched = visibility.score_posting(conn, self.engine, ext_id)
+                visibility.score_posting(conn, self.engine, ext_id)
                 outcomes[outcome] += 1
                 job = visibility.visible_posting(conn, ext_id)
                 if job is not None:
                     shown["all"] += 1
                     if not was_visible:
                         shown["new"] += 1
-                        alerts.append({**job, "matched_skills": matched})
                     elif outcome == "updated":
                         shown["updated"] += 1
             except (KeyError, ValueError, TypeError) as err:
@@ -241,11 +230,7 @@ class _Run:
                 continue
             conn.commit()
             self._count(outcomes, shown)
-            # Alerts come from the server's runs only, after the postings are saved.
-            if self.broker is not None:
-                for job in alerts:
-                    _alert(job)
-            outcomes, shown, alerts = Counter(), Counter(), []
+            outcomes, shown = Counter(), Counter()
             if i < len(jobs):
                 time.sleep(WRITER_PAUSE_SECONDS)
                 began = time.monotonic()

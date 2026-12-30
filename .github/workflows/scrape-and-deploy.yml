@@ -120,6 +120,24 @@ jobs:
           git show HEAD:frontend/public/api-data.json > "$PREV_FEED" 2>/dev/null || rm -f "$PREV_FEED"
           .github/scripts/check_feed_health.sh
 
+      # One Discord message for newly seen dream jobs (backend/alerts/scheduled.py).
+      # It runs before the state is saved, so the note of what was sent is saved
+      # with the database. Without the webhook secret it does nothing. The only
+      # step that is given the webhook.
+      - name: Send alerts
+        if: github.ref == 'refs/heads/main'
+        working-directory: backend
+        run: timeout 90 python main.py --send-alerts || echo "::warning::Alert step failed"
+        env:
+          DB_PATH: jobscout.db
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          # Optional; any value leaves out postings that say sponsorship is not provided.
+          ALERT_OPTIONS: ${{ secrets.ALERT_OPTIONS }}
+          # Optional repository variables; empty means every company and the default titles.
+          DREAM_COMPANIES: ${{ vars.DREAM_COMPANIES }}
+          DREAM_ROLE_KEYWORDS: ${{ vars.DREAM_ROLE_KEYWORDS }}
+          DASHBOARD_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
+
       # Persist state for next run. The database holds every posting and a copy is
       # uploaded on each run, so old copies are kept for a short time only.
       - name: Save state
