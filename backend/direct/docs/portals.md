@@ -306,7 +306,8 @@ and findings: "Coverage breadth and rot-proofing" in `docs/direct-sourcing.md`.
   empty query, one page per second and without description requests. On
   2026-12-30 Microsoft reported 1860 postings and Morgan Stanley 965. A request
   for the last Microsoft page, seconds after two others, was answered 429 "Please try again later"; such a
-  refusal is recorded as a failed read and nothing closes.
+  refusal on the first page is recorded as a failed read. A 429 after the first
+  page keeps the pages already read as a partial read. Nothing closes.
 * **D.E. Shaw** is collected by the main scraper (`backend/scrapers/deshaw.py`)
   from the `__NEXT_DATA__` of `www.deshaw.com/careers/choose-your-path`, one
   request per run. robots.txt disallows `/careers/open-roles` and `/recruit/`;

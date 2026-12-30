@@ -14,7 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added - Microsoft and Morgan Stanley are read from their Eightfold career sites
 
-- Both are read through the pcsx search API, which their robots.txt allows. A read is complete only when every reported posting was read; a refusal is recorded as failed.
+- Both are read through the pcsx search API, which their robots.txt allows. A read is complete only when every reported posting was read; a refusal is recorded as failed. A 429 after the first page keeps the pages already read, as a partial read, and sends nothing more.
 - The search list has no descriptions or pay, so these postings are scored on the title.
 - The Morgan Stanley browser target is removed.
 

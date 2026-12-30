@@ -164,3 +164,13 @@ def test_the_orchestrator_reads_eightfold():
     scrape_orchestrator._load_scrapers()
     assert scrape_orchestrator.SCRAPERS["eightfold"] is eightfold
     assert "eightfold" in scrape_orchestrator._API_ATS
+
+
+def test_a_429_on_a_later_page_keeps_the_pages_read_and_ends_the_requests(serve):
+    first = _board(30)
+    calls = serve(lambda start: first(start) if start == 0 else Response({}, 429))
+
+    result = fetch_with_retry(lambda: eightfold.fetch(COMPANY), "Acme")
+
+    assert (len(result.jobs), result.total_reported, result.complete) == (10, 30, False)
+    assert [c[2]["start"] for c in calls] == [0, 10]

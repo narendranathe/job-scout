@@ -12,7 +12,9 @@ Company dict must include:
 Optional:
   max_postings: 3000                       # stop reading after this many postings
 
-A refusal (401, 403, 429) is a failed fetch; no other API is tried.
+A refusal (401, 403, 429) is a failed fetch; no other API is tried. A 429
+after the first page ends the requests and keeps what was read, as a partial
+read.
 """
 
 import logging
@@ -34,8 +36,8 @@ DEFAULT_MAX_POSTINGS = 3000
 def fetch(company: dict) -> FetchResult:
     """Read an Eightfold board page by page.
 
-    Raises ScrapeError when any request fails or a page cannot be read.
-    complete is True only when every posting the board reports was read and
+    Raises ScrapeError when a request fails or a page cannot be read, except
+    for a 429 after the first page. complete is True only when every posting the board reports was read and
     parsed.
     """
     name = company["name"]
@@ -55,11 +57,17 @@ def fetch(company: dict) -> FetchResult:
     while True:
         # Newest first, so postings added during the read move rows down
         # (read twice) and not up (skipped).
-        resp = http_request("GET", url,
-                            params={"domain": domain, "query": "", "start": start,
-                                    "sort_by": "timestamp"},
-                            headers={"Accept": "application/json"},
-                            timeout=TIMEOUT, company=name, ats="eightfold")
+        try:
+            resp = http_request("GET", url,
+                                params={"domain": domain, "query": "", "start": start,
+                                        "sort_by": "timestamp"},
+                                headers={"Accept": "application/json"},
+                                timeout=TIMEOUT, company=name, ats="eightfold")
+        except ScrapeError as err:
+            if err.status != 429 or not jobs:
+                raise
+            log.warning("Eightfold [%s] stopped at posting %d: %s", name, start, err)
+            break
         data = response_json(resp, company=name, ats="eightfold")
         positions, total = page_rows(data, "pcsx")
         if positions is None or total is None:
