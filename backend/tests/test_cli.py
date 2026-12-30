@@ -11,6 +11,10 @@ import sqlite3
 import pytest
 
 import cli
+import export_data
+from core import scrape_orchestrator
+from scrapers.utils import FetchResult
+from search import service
 from search.sample import load_sample_corpus
 from storage.db import get_conn, meta_get, upsert_job
 from storage.migrations import MIGRATIONS, migrate
@@ -47,6 +51,15 @@ def _query(path, sql, params=()):
     conn = sqlite3.connect(path)
     try:
         return conn.execute(sql, params).fetchall()
+    finally:
+        conn.close()
+
+
+def _query_write(path, sql, params=()):
+    conn = sqlite3.connect(path)
+    try:
+        with conn:
+            conn.execute(sql, params)
     finally:
         conn.close()
 
@@ -362,3 +375,126 @@ def test_search_text_has_no_description_note_when_all_have_one(run, db):
     _code, out, _err = run("--db", db, "search", "data engineer")
 
     assert "no description text" not in out
+
+
+# --- scrape -----------------------------------------------------------------
+
+@pytest.fixture
+def boards(monkeypatch):
+    """Two made-up companies behind a fake scraper. Returns the names fetched."""
+    companies = [{"name": name, "slug": name.split()[0].lower(), "ats": "greenhouse",
+                  "tier": 1} for name in ("Northwind Test", "Contoso Test")]
+    fetched = []
+
+    class _Board:
+        @staticmethod
+        def fetch(company):
+            fetched.append(company["name"])
+            return FetchResult(jobs=[{
+                "external_id": f"fake-{company['slug']}",
+                "title": "Senior Data Engineer", "location": "Remote",
+                "description": "Python SQL Spark Kafka Airflow ETL. 5+ years.",
+                "url": f"https://jobs.test/{company['slug']}"}])
+
+    monkeypatch.setattr(scrape_orchestrator, "COMPANIES", companies)
+    monkeypatch.setattr(scrape_orchestrator, "get_batch", lambda cycle: companies)
+    monkeypatch.setattr(scrape_orchestrator, "SCRAPERS", {"greenhouse": _Board})
+    monkeypatch.setattr(scrape_orchestrator, "_load_scrapers", lambda: None)
+    monkeypatch.setenv("SCRAPE_DELAY", "0")
+    monkeypatch.delenv("SCRAPE_BROWSER", raising=False)
+    monkeypatch.delenv("SCRAPE_ONLY", raising=False)
+    return fetched
+
+
+def test_scrape_reads_only_the_named_company_and_derives(run, db, boards):
+    code, out, err = run("--db", db, "scrape", "--company", "Northwind Test")
+
+    assert code == 0
+    assert boards == ["Northwind Test"]
+    assert "companies: 1\n" in out
+    assert "new: 1\n" in out
+    assert "failed_companies: none\n" in out
+    assert re.search(r"^elapsed_by_ats: greenhouse \d", out, re.MULTILINE)
+    assert "OK Northwind Test" in err
+    assert _query(db, "SELECT family FROM job_family") == [("data_engineering",)]
+    assert _query(db, "SELECT COUNT(*) FROM jobs WHERE derived_version IS NULL") == [(0,)]
+    assert run("--db", db, "scrape")[2].count("OK Northwind Test") == 1
+
+
+def test_scrape_json_output_includes_elapsed_by_ats(run, db, boards):
+    code, out, _err = run("--db", db, "scrape", "--json")
+
+    assert code == 0
+    stats = json.loads(out)
+    assert stats["companies"] == 2
+    assert stats["new"] == 2
+    assert list(stats["elapsed_by_ats"]) == ["greenhouse"]
+
+
+def test_scrape_does_not_rescore_or_write_the_feed(run, db, boards, monkeypatch):
+    _store(db, "gh-elsewhere", company="Initech")
+    _query_write(db, "UPDATE jobs SET relevance_score = NULL")
+    monkeypatch.setattr(service, "rescore", lambda *a, **kw: pytest.fail("rescored"))
+    monkeypatch.setattr(export_data, "export", lambda *a, **kw: pytest.fail("exported"))
+
+    assert run("--db", db, "scrape")[0] == 0
+
+    scores = dict(_query(db, "SELECT external_id, relevance_score FROM jobs"))
+    assert scores.pop("gh-elsewhere") is None
+    assert len(scores) == 2 and all(score > 0 for score in scores.values())
+
+
+@pytest.mark.parametrize("before", [None, "kept"])
+def test_scrape_sets_its_variables_only_for_the_call(run, db, monkeypatch, before):
+    for name in ("SCRAPE_BROWSER", "SCRAPE_ONLY"):
+        if before is None:
+            monkeypatch.delenv(name, raising=False)
+        else:
+            monkeypatch.setenv(name, before)
+    seen = []
+
+    def fake(conn, mode):
+        seen.append((mode, os.environ.get("SCRAPE_BROWSER"), os.environ.get("SCRAPE_ONLY"),
+                     os.environ["DB_PATH"]))
+        return {"companies": 0}
+
+    monkeypatch.setattr(scrape_orchestrator, "run_scrape", fake)
+
+    run("--db", db, "scrape", "--browser", "--company", "Acme", "Globex",
+        "--company", "Initech", "--mode", "fast")
+    run("--db", db, "scrape")
+
+    assert seen == [("fast", "1", "Acme,Globex,Initech", db), ("full", before, before, db)]
+    assert os.environ.get("SCRAPE_BROWSER") == before
+    assert os.environ.get("SCRAPE_ONLY") == before
+
+
+def test_scrape_restores_its_variables_when_it_fails(run, db, monkeypatch):
+    monkeypatch.delenv("SCRAPE_BROWSER", raising=False)
+    monkeypatch.delenv("SCRAPE_ONLY", raising=False)
+
+    def broken(conn, mode):
+        raise RuntimeError("the board\nfell over")
+
+    monkeypatch.setattr(scrape_orchestrator, "run_scrape", broken)
+
+    code, out, err = run("--db", db, "scrape", "--browser", "--company", "Acme")
+
+    assert (code, out) == (1, "")
+    assert "error: the board fell over" in err
+    assert "SCRAPE_BROWSER" not in os.environ
+    assert "SCRAPE_ONLY" not in os.environ
+
+
+def test_scrape_refuses_a_sample_database(run, db, boards):
+    run("--db", db, "demo")
+
+    code, out, err = run("--db", db, "scrape")
+
+    assert (code, out) == (1, "")
+    assert "sample" in err
+    assert boards == []
+
+
+def test_scrape_rejects_an_unknown_mode(run):
+    assert run("scrape", "--mode", "slow")[0] == 2

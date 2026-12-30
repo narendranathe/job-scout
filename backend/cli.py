@@ -19,6 +19,7 @@ sys.path.insert(0, BACKEND_DIR)
 
 import argparse  # noqa: E402
 import json  # noqa: E402
+import logging  # noqa: E402
 from contextlib import closing, contextmanager  # noqa: E402
 
 DEFAULT_DB = os.path.join(BACKEND_DIR, "jobscout.db")
@@ -67,10 +68,12 @@ def _whole_number(minimum: int):
     return parse
 
 
-def _derive(conn) -> None:
+def _derive(conn, *, refresh: bool = False) -> None:
     """Give new and changed postings their career field and skills.
 
-    Progress goes to stderr, so stdout holds only the command's own output.
+    With `refresh` the skill counts are redone even when no posting is pending,
+    because postings may have closed. Progress goes to stderr, so stdout holds
+    only the command's own output.
     """
     from search.derive import DERIVE_VERSION, derive_pending
 
@@ -79,7 +82,32 @@ def _derive(conn) -> None:
         (DERIVE_VERSION,)).fetchone()[0]
     if pending:
         print(f"Preparing {_count(pending, 'posting')} for search...", file=sys.stderr)
+    if pending or refresh:
         derive_pending(conn)
+
+
+def _refuse_sample(conn, db: str) -> None:
+    """Keep real postings out of a database that holds the made-up ones."""
+    from storage.db import meta_get
+
+    if meta_get(conn, "corpus_source") == "sample":
+        raise _Refused(f"{db} holds the made-up sample postings; name another "
+                       "database with --db for real ones")
+
+
+@contextmanager
+def _progress_on_stderr():
+    """Show the scraper's progress lines on stderr for the duration of a call."""
+    handler = logging.StreamHandler(sys.stderr)
+    root = logging.getLogger()
+    level = root.level
+    root.addHandler(handler)
+    root.setLevel(logging.INFO)
+    try:
+        yield
+    finally:
+        root.removeHandler(handler)
+        root.setLevel(level)
 
 
 # --- commands ---------------------------------------------------------------
@@ -182,6 +210,32 @@ def _search(args, db: str) -> None:
         _print_results(response)
 
 
+def _print_stats(stats: dict) -> None:
+    for key, value in stats.items():
+        if isinstance(value, dict):
+            value = ", ".join(f"{name} {took}s" for name, took in value.items()) or "none"
+        elif isinstance(value, list):
+            value = ", ".join(value) or "none"
+        print(f"{key}: {value}")
+
+
+def _scrape(args, db: str) -> None:
+    from core.scrape_orchestrator import run_scrape
+    from storage.db import get_conn
+
+    only = ",".join(args.company) if args.company else None
+    with closing(get_conn(db)) as conn:
+        _refuse_sample(conn, db)
+        with _environment(SCRAPE_BROWSER="1" if args.browser else None, SCRAPE_ONLY=only):
+            with _progress_on_stderr():
+                stats = run_scrape(conn, mode=args.mode)
+        _derive(conn, refresh=True)
+    if args.json:
+        print(json.dumps(stats, indent=2))
+    else:
+        _print_stats(stats)
+
+
 # --- the program ------------------------------------------------------------
 
 def _parser() -> argparse.ArgumentParser:
@@ -210,6 +264,16 @@ def _parser() -> argparse.ArgumentParser:
     search.add_argument("--limit", type=_whole_number(1), metavar="N",
                         help="how many to show (default 20, at most 100)")
     search.add_argument("--json", action="store_true", help="print the full response as JSON")
+
+    scrape = command("scrape", _scrape, "read the company career pages and store the postings")
+    scrape.add_argument("--mode", choices=("fast", "full", "all"), default="full",
+                        help="which companies: the priority tiers, those due this "
+                             "cycle (default) or every one")
+    scrape.add_argument("--browser", action="store_true",
+                        help="also read the pages that need a browser (Playwright)")
+    scrape.add_argument("--company", nargs="+", action="extend", metavar="NAME",
+                        help="only these companies, named as in config/companies.py")
+    scrape.add_argument("--json", action="store_true", help="print the run stats as JSON")
     return parser
 
 
