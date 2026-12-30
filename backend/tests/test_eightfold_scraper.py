@@ -8,9 +8,11 @@ import importlib
 import pytest
 import requests
 
+from config.companies import COMPANIES
 from core import config, scrape_orchestrator
-from scrapers import utils
+from scrapers import playwright_scraper, utils
 from scrapers.utils import FetchResult, ScrapeError, fetch_with_retry
+from storage.db import upsert_job
 
 HOST = "acme.eightfold.ai"
 CO = {"name": "Acme", "ats": "eightfold", "slug": "acme", "host": HOST,
@@ -326,6 +328,26 @@ def test_a_first_page_failure_is_left_to_the_usual_retry(serve, status):
 
 # ----------------------------------------------------------------- the config
 
+SITES = {
+    "Microsoft": ("apply.careers.microsoft.com", "microsoft.com"),
+    "Morgan Stanley": ("morganstanley.eightfold.ai", "morganstanley.com"),
+}
+
+
+def test_microsoft_and_morgan_stanley_are_read_from_their_eightfold_sites():
+    by_name = {c["name"]: c for c in COMPANIES}
+    for name, (host, domain) in SITES.items():
+        entry = by_name[name]
+        assert (entry["ats"], entry["host"], entry["domain"], entry["tier"]) == (
+            "eightfold", host, domain, 0)
+
+
+def test_neither_is_left_to_the_browser_stage():
+    targets = {t["name"] for t in playwright_scraper.PLAYWRIGHT_TARGETS}
+    assert not set(SITES) & targets
+    assert not set(SITES) & set(playwright_scraper.NOT_COLLECTED)
+
+
 def test_eightfold_is_a_board_type_the_run_reads():
     from routes.admin_routes import SCRAPER_MODULES
 
@@ -396,3 +418,20 @@ def test_a_failed_or_partial_read_never_closes_postings(serve, run, db_conn, fai
         stats = run()
     assert stats["closed"] == 0 and _active(db_conn, LAST) == 1
     assert _fetch_status(db_conn) == status
+
+
+def test_old_morgan_stanley_browser_rows_close_after_two_complete_reads(serve, run, db_conn):
+    """The browser target stored rows under ids the search never returns."""
+    company = next(c for c in COMPANIES if c["name"] == "Morgan Stanley")
+    old = "pw-morgan-stanley-0000"
+    upsert_job(db_conn, {"external_id": old, "title": "Data Engineer",
+                         "company": "Morgan Stanley", "ats": "playwright"})
+    db_conn.commit()
+    board = serve(Board(3, fail={0: [FakeResponse({}, 403)]}))
+    active = []
+    for _ in range(3):
+        run(company)
+        active.append(_active(db_conn, old))
+    assert active == [1, 1, 0]  # the refused run counts for nothing
+    assert {url for _, url, _ in board.calls} == {
+        "https://morganstanley.eightfold.ai/api/pcsx/search"}
