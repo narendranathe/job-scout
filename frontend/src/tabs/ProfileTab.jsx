@@ -64,7 +64,7 @@ function providerBadge(user) {
 export function ProfileTab({ state }) {
   const {
     t, user, onLogout,
-    companiesRoster, priorityCompanies, onCompaniesChange,
+    knownCompanies, priorityCompanies, onCompaniesChange, onAddCompany,
     priorityMode, onModeChange, scoreWeights, onWeightsChange,
     dreamRoleKeywords, onRolesChange,
     preferredLocations, onLocationsChange,
@@ -128,12 +128,13 @@ export function ProfileTab({ state }) {
         <CompanyPriorityPanel
           companies={priorityCompanies}
           onCompaniesChange={onCompaniesChange}
+          onAddCompany={onAddCompany}
           mode={priorityMode}
           onModeChange={onModeChange}
           weights={scoreWeights}
           onWeightsChange={onWeightsChange}
-          roster={companiesRoster || []}
-          onOpenAddSearch={() => {}}
+          known={knownCompanies}
+          t={t}
         />
       </div>
 

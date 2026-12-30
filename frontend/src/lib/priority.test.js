@@ -24,7 +24,7 @@ const full = (seed) => ({ ...memory(seed), setItem: () => { throw new Error('ful
 
 const saved = (value) => memory({ [PRIORITY_KEY]: typeof value === 'string' ? value : JSON.stringify(value) })
 
-const weights = { skills: 80, role_fit: 10, logistics: 5, company_tier: 0 }
+const weights = { ...DEFAULT_SCORE_WEIGHTS, skills: 80, role_fit: 10, logistics: 5, company_tier: 0 }
 
 describe('lib/priority: read and write', () => {
   it('uses the key jobscout_priority', () => {
