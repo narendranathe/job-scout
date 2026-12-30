@@ -12,6 +12,8 @@ Company dict must include:
   wd_board:    "GS"                        # board name from their careers URL
 Optional:
   max_postings: 3000                       # stop reading after this many postings
+  max_details:  40                         # descriptions requested per run, from
+                                           # GET .../wday/cxs/{slug}/{board}{path}
 
 The whole board is read with an empty search text. Workday reports the board
 size as `total` on the first page; later pages may report 0.
@@ -20,6 +22,7 @@ size as `total` on the first page; later pages may report 0.
 import logging
 from typing import Generator
 
+from .details import add_descriptions
 from .utils import (
     FetchResult, ScrapeError, http_request, parse_posted_date, parse_salary,
     response_json,
@@ -28,6 +31,8 @@ from .utils import (
 log = logging.getLogger(__name__)
 
 TIMEOUT = 20
+# The orchestrator passes stored descriptions to scrapers that set this.
+READS_DESCRIPTIONS = True
 PAGE_SIZE = 20
 DEFAULT_MAX_POSTINGS = 3000
 HEADERS = {
@@ -97,12 +102,22 @@ def fetch(company: dict) -> FetchResult:
         if offset >= min(total, max_postings):
             break
 
+    def read_description(job: dict) -> str:
+        path = job["url"].removeprefix(f"{base_url}/{board}")
+        resp = http_request("GET", f"{base_url}/wday/cxs/{slug}/{board}{path}",
+                            headers=dict(HEADERS), timeout=TIMEOUT, company=name, ats="workday")
+        data = response_json(resp, company=name, ats="workday")
+        info = data.get("jobPostingInfo") if isinstance(data, dict) else None
+        return info.get("jobDescription") if isinstance(info, dict) else None
+
+    unread = add_descriptions(jobs, company, read_description)
+
     # Count distinct parsed postings, not rows: when pages shift between
     # requests one posting repeats and another is skipped.
     complete = len(jobs) >= total
     log.info("Workday [%s] read %d of %d postings (%d unique, complete=%s)",
              name, read, total, len(jobs), complete)
-    return FetchResult(jobs, complete=complete, total_reported=total)
+    return FetchResult(jobs, complete=complete, total_reported=total, unread=unread)
 
 
 def _parse_posting(p: dict, slug: str, name: str, base_url: str, board: str) -> dict | None:
@@ -117,7 +132,8 @@ def _parse_posting(p: dict, slug: str, name: str, base_url: str, board: str) -> 
                         for w in ["remote", "work from home", "anywhere"])
         job_url = f"{base_url}/{board}{job_path}" if job_path else f"{base_url}/{board}"
 
-        # The list payload has no description or comp; the title stands in.
+        # The list payload has no description or comp; the title stands in until
+        # the description is read.
         sal_min, sal_max = parse_salary(raw_title) if raw_title else (0, 0)
 
         return {

@@ -303,7 +303,10 @@ and findings: "Coverage breadth and rot-proofing" in `docs/direct-sourcing.md`.
   Greenhouse target is removed.
 * **Microsoft** and **Morgan Stanley** are also collected by the main scraper
   (`backend/scrapers/eightfold.py`) from the pcsx search, the whole board with an
-  empty query, one page per second and without description requests. On
+  empty query, one page per second. Descriptions of relevant titles come from
+  `position_details` (and for Salesforce from the Workday CXS posting document),
+  at most 40 new ones per company and run; robots.txt of all three hosts allows
+  these paths. On
   2026-12-30 Microsoft reported 1860 postings and Morgan Stanley 965. A request
   for the last Microsoft page, seconds after two others, was answered 429 "Please try again later"; such a
   refusal on the first page is recorded as a failed read. A 429 after the first

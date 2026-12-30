@@ -3,6 +3,7 @@ Eightfold ATS scraper (the pcsx search API of an Eightfold careers site).
 Endpoint: GET https://{host}/api/pcsx/search?domain={domain}&query=&start={n}
 Returns {"data": {"positions": [...], "count": N}}, 10 positions per page.
 The sites' robots.txt allows /api/pcsx. No authentication required.
+Descriptions come from GET /api/pcsx/position_details (see details.py).
 
 Company dict must include:
   ats:    "eightfold"
@@ -11,6 +12,7 @@ Company dict must include:
   domain: "morganstanley.com"
 Optional:
   max_postings: 3000                       # stop reading after this many postings
+  max_details:  40                         # descriptions requested per run
 
 A refusal (401, 403, 429) is a failed fetch; no other API is tried. A 429
 after the first page ends the requests and keeps what was read, as a partial
@@ -24,11 +26,14 @@ from typing import Generator
 from direct.collectors.portal_eightfold import normalize_position, page_rows
 from direct.models import Target
 
+from .details import add_descriptions
 from .utils import FetchResult, ScrapeError, http_request, is_remote, response_json
 
 log = logging.getLogger(__name__)
 
 TIMEOUT = 20
+# The orchestrator passes stored descriptions to scrapers that set this.
+READS_DESCRIPTIONS = True
 PAGE_PAUSE_SECONDS = 1.0
 DEFAULT_MAX_POSTINGS = 3000
 
@@ -53,6 +58,7 @@ def fetch(company: dict) -> FetchResult:
     read = 0
     reported = 0
     start = 0
+    refused = False
 
     while True:
         # Newest first, so postings added during the read move rows down
@@ -67,6 +73,7 @@ def fetch(company: dict) -> FetchResult:
             if err.status != 429 or not jobs:
                 raise
             log.warning("Eightfold [%s] stopped at posting %d: %s", name, start, err)
+            refused = True
             break
         data = response_json(resp, company=name, ats="eightfold")
         positions, total = page_rows(data, "pcsx")
@@ -91,12 +98,24 @@ def fetch(company: dict) -> FetchResult:
             break
         time.sleep(PAGE_PAUSE_SECONDS)
 
+    def read_description(job: dict) -> str:
+        resp = http_request("GET", f"https://{host}/api/pcsx/position_details",
+                            params={"position_id": job["external_id"].removeprefix(f"eightfold-{slug}-"),
+                                    "domain": domain, "hl": "en"},
+                            headers={"Accept": "application/json"},
+                            timeout=TIMEOUT, company=name, ats="eightfold")
+        data = response_json(resp, company=name, ats="eightfold")
+        body = data.get("data") if isinstance(data, dict) else None
+        return body.get("jobDescription") if isinstance(body, dict) else None
+
+    unread = add_descriptions(jobs, company, read_description, refused=refused)
+
     # Count distinct parsed postings, not rows: when pages shift between
     # requests one posting repeats and another is skipped.
     complete = len(jobs) >= reported
     log.info("Eightfold [%s] read %d of %d postings (%d unique, complete=%s)",
              name, read, reported, len(jobs), complete)
-    return FetchResult(jobs, complete=complete, total_reported=reported)
+    return FetchResult(jobs, complete=complete, total_reported=reported, unread=unread)
 
 
 def _parse_position(pos, target: Target, slug: str, host: str, domain: str) -> dict | None:
@@ -114,7 +133,8 @@ def _parse_position(pos, target: Target, slug: str, host: str, domain: str) -> d
             "company": target.company,
             "location": role.location,
             "department": role.extra.get("department", ""),
-            # The search payload has no description or comp; the title stands in.
+            # The search payload has no description or comp; the title stands in
+            # until the description is read.
             "description": role.title,
             "url": role.url,
             "ats": "eightfold",

@@ -168,13 +168,16 @@ class _Run:
         self.started += 1
 
     def with_known(self, scraper, company: dict) -> dict:
-        """The entry to fetch: with the stored ids for a scraper that skips them
-        and the ids it could not read before."""
-        if not getattr(scraper, "READS_KNOWN", False):
+        """The entry to fetch, with what is stored for a scraper that skips it:
+        the ids or descriptions, and the ids it could not read before."""
+        known = getattr(scraper, "READS_KNOWN", False)
+        described = getattr(scraper, "READS_DESCRIPTIONS", False) and company.get("max_details")
+        if not known and not described:
             return company
         names = [company["name"], *company.get("former_names", ())]
-        return {**company,
-                "known_ids": ingest.active_ids(self.conn, names, company["ats"]),
+        stored = ({"known_ids": ingest.active_ids(self.conn, names, company["ats"])} if known else
+                  {"descriptions": ingest.stored_descriptions(self.conn, names, company["ats"])})
+        return {**company, **stored,
                 "unread_ids": json.loads(meta_get(self.conn, _unread_key(company), "[]"))}
 
     def company(self, company: dict, fetch) -> None:

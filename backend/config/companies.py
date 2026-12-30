@@ -95,7 +95,7 @@ COMPANIES = [
     {"name": "Supabase",           "ats": "ashby",      "slug": "supabase",              "tier": 1},
 
     # Uber / Grubhub are not read through an API; DoorDash's board is on Greenhouse
-    {"name": "Salesforce",         "ats": "workday",    "slug": "salesforce", "wd_instance": "wd12", "wd_board": "External_Career_Site", "tier": 1},
+    {"name": "Salesforce",         "ats": "workday",    "slug": "salesforce", "wd_instance": "wd12", "wd_board": "External_Career_Site", "tier": 1, "max_details": 40},
     {"name": "Uber",               "ats": "playwright", "slug": "uber",                  "tier": 1},
     {"name": "DoorDash",           "ats": "greenhouse", "slug": "doordashusa",           "tier": 1},
     {"name": "Grubhub",            "ats": "playwright", "slug": "grubhub",               "tier": 2},
@@ -213,7 +213,7 @@ COMPANIES = [
     # ── Finance on Workday (confirmed working) ──
     # Goldman/JPMorgan/Fidelity/Citadel/Bloomberg return HTTP 422 — Workday API locked, use Playwright
     {"name": "Goldman Sachs",   "ats": "playwright", "slug": "goldmansachs",                                                    "tier": 0},
-    {"name": "Morgan Stanley",  "ats": "eightfold",  "slug": "morganstanley", "host": "morganstanley.eightfold.ai", "domain": "morganstanley.com", "tier": 0},
+    {"name": "Morgan Stanley",  "ats": "eightfold",  "slug": "morganstanley", "host": "morganstanley.eightfold.ai", "domain": "morganstanley.com", "tier": 0, "max_details": 40},
     {"name": "JP Morgan Chase", "ats": "playwright", "slug": "jpmc",                                                            "tier": 1},
     {"name": "Fidelity",        "ats": "playwright", "slug": "fidelity",                                                        "tier": 1},
     {"name": "Citadel",         "ats": "playwright", "slug": "citadel",                                                         "tier": 0},
@@ -225,7 +225,7 @@ COMPANIES = [
     {"name": "Walmart",         "ats": "workday", "slug": "walmart",       "wd_instance": "wd504", "wd_board": "WalmartExternal", "tier": 1},
     # Apple/Microsoft/Amazon/Meta/Google use proprietary portals, block API access — Playwright
     {"name": "Apple",           "ats": "playwright", "slug": "apple",                                                           "tier": 0},
-    {"name": "Microsoft",       "ats": "eightfold",  "slug": "microsoft", "host": "apply.careers.microsoft.com", "domain": "microsoft.com", "tier": 0},
+    {"name": "Microsoft",       "ats": "eightfold",  "slug": "microsoft", "host": "apply.careers.microsoft.com", "domain": "microsoft.com", "tier": 0, "max_details": 40},
     {"name": "Amazon",          "ats": "playwright", "slug": "amazon",                                                          "tier": 0},
     {"name": "Meta",            "ats": "playwright", "slug": "meta",                                                            "tier": 0},
     {"name": "Google",          "ats": "playwright", "slug": "google",                                                          "tier": 0},

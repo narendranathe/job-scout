@@ -87,6 +87,20 @@ def active_ids(conn: sqlite3.Connection, companies: list[str], ats: str) -> set[
     )}
 
 
+def stored_descriptions(conn: sqlite3.Connection, companies: list[str],
+                        ats: str) -> dict[str, str]:
+    """{external_id: description} of the active postings whose description is
+    more than the title."""
+    marks = ",".join("?" * len(companies))
+    rows = conn.execute(
+        "SELECT external_id, title, description FROM jobs "
+        f"WHERE is_active = 1 AND ats = ? AND company IN ({marks})",
+        (ats, *companies),
+    )
+    return {external_id: description for external_id, title, description in rows
+            if description and description != html_to_text(title)}
+
+
 def mark_listed(conn: sqlite3.Connection, external_ids: set[str]) -> None:
     """Record a sighting of stored postings that were listed but not fetched."""
     now = datetime.now(timezone.utc).isoformat()
