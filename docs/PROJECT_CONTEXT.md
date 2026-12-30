@@ -1,6 +1,6 @@
 # JobScout project context
 
-Last updated: 2026-12-29. Read this first in any new working session. It is the saved memory of the project: what it is, how it runs, what changed, what is still open, and the rules for changing it. Facts here were checked against the code and the live services on the date above; check the code before relying on a detail that may have moved.
+Last updated: 2026-12-30. Read this first in any new working session. It is the saved memory of the project: what it is, how it runs, what changed, what is still open, and the rules for changing it. Facts here were checked against the code and the live services on the date above; check the code before relying on a detail that may have moved.
 
 ## What JobScout is
 
@@ -53,6 +53,7 @@ The dashboard sends the saved API token (browser storage key `vault_token`, set 
 
 ## What was done (newest first)
 
+- 2026-12-30, PRs #205 to #217: score panel now shows the scorer's own parts (schema version 4); scheduled Discord alerts (secret `DISCORD_WEBHOOK_URL`, optional `ALERT_OPTIONS`, optional variables `DREAM_COMPANIES` and `DREAM_ROLE_KEYWORDS`); "Hide no-sponsorship jobs" switch with one detector in `backend/core/sponsorship.py`; add-company button and priority list kept in the browser; corpus export and import library (`backend/storage/corpus.py`) and a command line (`backend/cli.py`); Clear DB Cache reports real sizes; Role Radar skips unapproved boards (both its host lists must agree); scrape job limit 25 minutes.
 - 2026-12-29, PR #196: ten companies moved from browser pages to public job-board APIs (OpenAI, Ramp, DoorDash, Wiz, Jane Street, AQR, Jump, IMC, Bridgewater, Flow Traders); the feed cap went from 500 to 1000 (`FEED_LIMIT` in `backend/export_data.py`) by the owner's choice. First scheduled run: 682 to 876 active jobs, all listed, 70 companies, feed 6.6 MB. Jane Street and Bridgewater are read but nothing reaches the score threshold. Role Radar reads at most 15 MB of the feed.
 - 2026-12-29, PR #195: the public feed (API and static file) carries no application data; the dashboard derives job status from the owner's own tracker rows, matching by id then content hash. Confirmed on the live API and site.
 - 2026-12-29, PR #194 (another session): v4 groundwork for #139 to #141 (shared contracts, versioned migrations, taxonomy, safe search queries).
@@ -67,15 +68,17 @@ The dashboard sends the saved API token (browser storage key `vault_token`, set 
 
 ## Open work, in rough order
 
-Also open: `POST /api/login` has no limit on wrong PIN tries (matters only if a PIN is set). Questions for the owner: whether the scorer should again assume visa sponsorship and preferred cities (both were turned off by PR #176), and whether to take the smaller search path instead of the full v4 stack.
+Not pursued on purpose: a limit on PIN tries (research found it not worth it alone). Do not set a PIN on the live server: the PIN screen would block the published dashboard.
 
 0. Direct Sourcing, owner side (nothing in the repo blocks these): run a sweep, then `python -m direct calibrate --target-pass-count N` and `--write` once the report has no warnings, then re-sweep and look at a dry-run digest. Read the Terms pages of the 11 enabled targets that are still `unreviewed` (the record says which; unreadable pages were not stamped). The `direct-sweep.yml` workflow is disabled on purpose; turn it on only after the first-run steps in `docs/direct-sourcing.md`.
-1. Wire dream-job alerts into the scheduled scrape (needs a Discord webhook or Telegram bot as a GitHub secret; none is set anywhere today).
+1. Whole-word and alias skill matching: "laws" currently counts as AWS, on about 330 postings. It changes scores and which jobs are listed, so show a before and after list first.
 2. The feed lists up to 1000 jobs. If active jobs pass that, or the file nears 15 MB, split descriptions out of the list. Companies still not collected are listed in `backend/scrapers/playwright_scraper.py` (`NOT_COLLECTED`), for example Uber, Snowflake, Microsoft and Salesforce.
 3. Per-company coverage on the Companies tab and a "check manually" row for sites that cannot be scraped (most quant firm career pages return nothing).
 4. One-click "apply with top resume" that records the resume used; merge the Tracker and Pipeline tabs.
 5. A durable home for the vault PDFs: the Supabase `resumes` bucket has backup code and the project is restored, but nothing calls the backup on a schedule. Free Supabase projects pause after about a week idle.
-6. The v4 search work (#139 onward) in small slices. #149, #152, #153 and #154 are too large as written and should be split first.
+6. Speed: since every posting is stored, the scrape step takes up to 12 minutes and one cycle on the Render server about 9.5 minutes, against a 5 minute interval.
+7. Rest of #143 (publishing, lite file, sponsorship value in the snapshot) and #148 (`serve`, profile commands), then the other v4 issues (#142, #146, #149 to #155). #149, #152, #153 and #154 should be split first.
+8. Open question for the owner: should the sponsorship switch also hide postings that require citizenship or a clearance (about 41 today)?
 
 Known noise: the scrape step warns that many companies "could not be read in full" on most runs. About 20 of 24 browser targets find no postings, and Workday returns 429 from GitHub's shared addresses. It is only a warning.
 

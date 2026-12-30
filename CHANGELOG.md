@@ -6,6 +6,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added - Alerts, a sponsorship switch, a command line and more (2026-12-30)
+
+- The scheduled scrape can post one Discord message listing newly seen dream jobs (the top 10, then a count of the rest) once the `DISCORD_WEBHOOK_URL` repository secret is set. The server no longer sends a message per posting.
+- The Jobs tab has a "Hide no-sponsorship jobs" switch (off by default, remembered in the browser, also applied to the Rare list). One detector reads the whole description, so the H1B badge and filter now count only postings that say sponsorship is offered.
+- `python backend/cli.py` can set up a local database, search and scrape, hide or pin, and export, check or import a corpus snapshot.
+- Corpus export and import: a shareable snapshot of public postings with no personal data and no description text.
+- "+ Add company" works, and the priority list, mode and sliders are kept in the browser.
+
+### Changed - The score panel shows the scorer's own numbers
+
+- The open job card shows the breakdown from the run that scored the job, with the words that matched, instead of a second estimate made in the browser. Scores are unchanged.
+- The scrape job may run for 25 minutes (was 15), because storing every posting made it slower.
+
+### Fixed - Clear DB Cache and Role Radar
+
+- "Run VACUUM" reports what it really freed, even while another database connection is open.
+- Role Radar skips postings outside its approved boards instead of failing its whole index.
+
 ### Added - Ten more employers, and up to 1000 jobs listed
 
 - OpenAI, DoorDash, IMC Trading, Jump Trading and six others are now read through their public job-board APIs instead of a browser read that failed or did not exist. Companies that are still not collected are listed in code with a reason.
