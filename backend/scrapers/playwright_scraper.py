@@ -195,7 +195,6 @@ NOT_COLLECTED = {
     "Salesforce": "Workday board that often refuses GitHub's addresses",
     "Snowflake": "Phenom careers site; no scraper for it",
     "Uber": "own careers site; its robots.txt disallows the search API",
-    "dbt Labs": "its Greenhouse job-board API answers 404",
 }
 
 # ---------------------------------------------------------------------------

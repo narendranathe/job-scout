@@ -399,19 +399,6 @@
       }
     },
     {
-      "company": "dbt Labs",
-      "ats": "playwright",
-      "tier": 1,
-      "params": {
-        "slug": "dbtlabs"
-      },
-      "access": {
-        "robots": "unknown",
-        "tos": "unreviewed",
-        "enabled": true
-      }
-    },
-    {
       "company": "Fivetran",
       "ats": "greenhouse",
       "tier": 1,
@@ -1571,20 +1558,6 @@
         "slug": "prefect"
       },
       "careers_url": "https://jobs.ashbyhq.com/prefect",
-      "access": {
-        "robots": "unknown",
-        "tos": "unreviewed",
-        "enabled": true
-      }
-    },
-    {
-      "company": "Dagster",
-      "ats": "greenhouse",
-      "tier": 2,
-      "params": {
-        "slug": "dagsterlabs"
-      },
-      "careers_url": "https://boards.greenhouse.io/dagsterlabs",
       "access": {
         "robots": "unknown",
         "tos": "unreviewed",

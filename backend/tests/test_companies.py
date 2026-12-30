@@ -1,4 +1,8 @@
 import sys, os
+from collections import Counter
+
+import pytest
+
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 
@@ -150,3 +154,31 @@ def test_no_company_is_both_api_scraped_and_a_browser_target():
     assert api_names & target_names == set()
     browser = {c["name"] for c in COMPANIES if c["ats"] == "playwright"}
     assert _browser_target_companies() - browser == set()
+
+
+# ─── Companies that joined another one ───
+# Their postings are on the other company's board, which is read once.
+
+JOINED = {"dbt Labs": "Fivetran", "Dagster": "Prefect"}
+
+
+@pytest.mark.parametrize("old, new", JOINED.items())
+def test_a_company_that_joined_another_is_a_former_name_of_it(old, new):
+    from config.companies import COMPANIES
+    assert [c for c in COMPANIES if c["name"] == old] == []
+    assert [c["name"] for c in COMPANIES if old in c.get("former_names", [])] == [new]
+
+
+def test_no_board_is_read_twice():
+    from config.companies import COMPANIES
+    boards = Counter((c["ats"], c["slug"]) for c in COMPANIES if c["ats"] != "playwright")
+    assert {board: n for board, n in boards.items() if n > 1} == {}
+
+
+def test_a_former_name_belongs_to_one_company_and_to_no_current_one():
+    """A full read closes the rows stored under a former name, so a former name
+    that is also in use would close another company's postings."""
+    from config.companies import COMPANIES
+    former = [n for c in COMPANIES for n in c.get("former_names", [])]
+    assert len(former) == len(set(former))
+    assert set(former) & {c["name"] for c in COMPANIES} == set()

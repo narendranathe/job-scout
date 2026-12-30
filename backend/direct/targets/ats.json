@@ -1619,10 +1619,10 @@
       "access": {
         "robots": "allowed: robots.txt disallows only /embed/",
         "tos": "allowed",
-        "enabled": true,
-        "note": "moved BambooHR -> Greenhouse (token dagsterlabs); board answers but has 0 postings; Dagster and Prefect merged in 2026; verified 2026-12-16 (0 postings)"
+        "enabled": false,
+        "note": "Greenhouse board dagsterlabs answers 404 (2026-12-30); Dagster joined Prefect, which is collected"
       },
-      "_status": "verified"
+      "_status": "dead"
     },
     {
       "company": "Great Expectations",

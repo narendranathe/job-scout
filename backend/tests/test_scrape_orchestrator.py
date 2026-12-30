@@ -728,6 +728,8 @@ _MOVED = [
     ("OpenAI", "OpenAI"),
     ("Jane Street", "Jane Street"),
     ("AQR Capital", "AQR"),  # the browser target stored a shorter name
+    ("Fivetran", "dbt Labs"),  # joined: one board, read once
+    ("Prefect", "Dagster"),
 ]
 
 
@@ -765,7 +767,7 @@ def _run_configured_company(monkeypatch, conn, name, outcome):
     monkeypatch.setattr(scrape_orchestrator, "SCRAPERS",
                         {"greenhouse": scraper, "ashby": scraper})
     monkeypatch.setattr(scrape_orchestrator, "_load_scrapers", lambda: None)
-    return run_scrape(conn, mode="fast")
+    return run_scrape(conn, mode="all")
 
 
 def _is_active(conn, ext_id):

@@ -26,8 +26,9 @@ COMPANIES = [
     # ── Quant/HFT ──
     # Firms with a public job-board API are read through it. The rest are marked
     # playwright, which the API loop skips (see scrapers/playwright_scraper.py).
-    # former_names: company names that the browser scraper stored on old rows.
-    # A full read of the board lets those rows close as well.
+    # former_names: names that rows were stored under before, by the browser
+    # scraper or by a company that has since joined this one. A full read of the
+    # board lets those rows close as well.
     {"name": "Jane Street",          "ats": "greenhouse", "slug": "janestreet",    "tier": 0},
     {"name": "Two Sigma",            "ats": "playwright", "slug": "twosigma",      "tier": 0},
     {"name": "Hudson River Trading", "ats": "playwright", "slug": "hrt",           "tier": 0},
@@ -73,9 +74,8 @@ COMPANIES = [
     {"name": "Wiz",                "ats": "greenhouse", "slug": "wizinc",                "tier": 1},
     # Rippling moved to proprietary portal
     {"name": "Rippling",           "ats": "playwright", "slug": "rippling",              "tier": 1},
-    # dbt Labs moved to proprietary portal
-    {"name": "dbt Labs",           "ats": "playwright", "slug": "dbtlabs",               "tier": 1},
-    {"name": "Fivetran",           "ats": "greenhouse", "slug": "fivetran",              "tier": 1},
+    # dbt Labs joined Fivetran; its postings are on Fivetran's board
+    {"name": "Fivetran",           "ats": "greenhouse", "slug": "fivetran",              "tier": 1, "former_names": ["dbt Labs"]},
     # Confluent moved to proprietary portal
     {"name": "Confluent",          "ats": "playwright", "slug": "confluent",             "tier": 1},
     {"name": "Discord",            "ats": "greenhouse", "slug": "discord",               "tier": 1},
@@ -199,8 +199,8 @@ COMPANIES = [
     # disabled 2026-12-16 (no public board found): {"name": "Calm",               "ats": "lever",      "slug": "calm",                  "tier": 3},
 
     # ── BambooHR ──
-    {"name": "Prefect", "ats": "ashby", "slug": "prefect", "tier": 2},
-    {"name": "Dagster", "ats": "greenhouse", "slug": "dagsterlabs", "tier": 2},
+    # Dagster joined Prefect
+    {"name": "Prefect", "ats": "ashby", "slug": "prefect", "tier": 2, "former_names": ["Dagster"]},
     # disabled 2026-12-16 (BambooHR tenant retired, no public board found): {"name": "Great Expectations", "ats": "bamboohr",   "slug": "greatexpectations",     "tier": 3},
 
     # ═══════════════════════════════════════
