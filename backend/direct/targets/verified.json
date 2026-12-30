@@ -13,7 +13,7 @@
     },
     "api.ashbyhq.com": {
       "changed_on": null,
-      "checked_on": "2026-12-17",
+      "checked_on": "2026-12-30",
       "decided_on": "2026-12-17",
       "disallowed_paths": [],
       "drift": null,
@@ -2304,14 +2304,14 @@
     },
     {
       "_verified": {
-        "checked_on": "2026-12-17",
-        "count": null,
-        "detail": "ats 'portal_unsupported': no request by design (see portals.md / the target's reason)",
-        "http_status": null,
-        "probe": null,
-        "requests": 0,
-        "skip_reason": "no_probe",
-        "status": "skipped"
+        "checked_on": "2026-12-30",
+        "count": 390,
+        "detail": "",
+        "http_status": 200,
+        "probe": "ashby.board",
+        "requests": 2,
+        "skip_reason": null,
+        "status": "ok"
       },
       "company": "Snowflake"
     },

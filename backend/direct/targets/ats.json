@@ -2044,6 +2044,22 @@
       "_status": "verified"
     },
     {
+      "company": "Snowflake",
+      "ats": "ashby",
+      "tier": 1,
+      "params": {
+        "slug": "snowflake"
+      },
+      "careers_url": "https://jobs.ashbyhq.com/snowflake",
+      "access": {
+        "robots": "api.ashbyhq.com serves no robots.txt (401, 2026-12-30): treated as absent",
+        "tos": "unreviewed",
+        "enabled": true,
+        "note": "carried over from config/companies.py; website terms page answered with a challenge and was not read, see docs/portals.md section 4.1"
+      },
+      "_status": "verified"
+    },
+    {
       "company": "Ramp",
       "ats": "ashby",
       "tier": 1,

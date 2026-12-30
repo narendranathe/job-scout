@@ -732,6 +732,7 @@ _MOVED = [
     ("Fivetran", "dbt Labs"),  # joined: one board, read once
     ("Prefect", "Dagster"),
     ("Salesforce", "Salesforce"),
+    ("Snowflake", "Snowflake"),
 ]
 
 
@@ -927,3 +928,27 @@ def test_a_former_name_asks_for_the_company_that_has_the_postings_now(
     run_scrape(db_conn, mode="all")
 
     assert module.calls == read
+
+
+@pytest.mark.parametrize("status", [401, 403])
+def test_a_refused_snowflake_read_asks_once_and_closes_nothing(monkeypatch, db_conn, status):
+    from config.companies import COMPANIES
+    from scrapers import ashby
+
+    company = next(c for c in COMPANIES if c["name"] == "Snowflake")
+    old = _seed_browser_row(db_conn, "Snowflake", hours_old=200)
+    asked = []
+
+    def request(method, url, **kwargs):
+        asked.append((method, url))
+        return SimpleNamespace(status_code=status, headers={})
+
+    monkeypatch.setattr(scraper_utils.requests, "request", request)
+    monkeypatch.setattr(scrape_orchestrator, "COMPANIES", [company])
+    monkeypatch.setattr(scrape_orchestrator, "SCRAPERS", {"ashby": ashby})
+
+    run_scrape(db_conn, mode="all")
+
+    assert asked == [("GET", "https://api.ashbyhq.com/posting-api/job-board/snowflake")]
+    assert _is_active(db_conn, old) == 1
+    assert _day(db_conn, "Snowflake")["fetch_status"] == "error"

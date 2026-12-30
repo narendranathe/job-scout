@@ -442,25 +442,6 @@
       "_decision": "unsupported"
     },
     {
-      "company": "Snowflake",
-      "ats": "portal_unsupported",
-      "tier": 1,
-      "params": {
-        "status": "unsupported",
-        "reason": "Phenom-style tenant (careers.snowflake.com); Phenom vendor decision 2026-12-17 in portals.md section 5.4: no vendor collector; the generic sitemap route needs a human terms review first",
-        "search_url": "https://careers.snowflake.com/",
-        "decided": "2026-12-17"
-      },
-      "careers_url": "https://careers.snowflake.com/",
-      "access": {
-        "robots": "fetched 2026-12-17: allows job pages, disallows */apply and widget paths; Sitemap line present",
-        "tos": "unreviewed",
-        "enabled": true,
-        "note": "triage 2026-12-17: was a playwright target with no collector; reported as a gap with the careers URL, not collected"
-      },
-      "_decision": "unsupported"
-    },
-    {
       "company": "BlackRock",
       "ats": "portal_unsupported",
       "tier": 1,

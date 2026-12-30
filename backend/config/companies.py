@@ -57,8 +57,8 @@ COMPANIES = [
     {"name": "Stripe",             "ats": "greenhouse", "slug": "stripe",                "tier": 0},
     {"name": "Databricks",         "ats": "greenhouse", "slug": "databricks",            "tier": 0},
     {"name": "Point72",            "ats": "greenhouse", "slug": "point72",               "tier": 0},
-    # Snowflake has its own careers site and is not collected (see NOT_COLLECTED)
-    {"name": "Snowflake",          "ats": "playwright", "slug": "snowflake",             "tier": 1},
+    # Snowflake's public board is on Ashby
+    {"name": "Snowflake",          "ats": "ashby",      "slug": "snowflake",             "tier": 1},
     # Palantir moved from Greenhouse → Lever (confirmed 231 jobs)
     {"name": "Palantir",           "ats": "lever",      "slug": "palantir",              "tier": 1},
     {"name": "Scale AI",           "ats": "greenhouse", "slug": "scaleai",               "tier": 1},

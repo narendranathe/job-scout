@@ -91,6 +91,7 @@ READ_BY_API = {
     "Bridgewater Associates": ("greenhouse", "bridgewater89", 0),
     "Flow Traders": ("greenhouse", "flowtraders", 0),
     "Salesforce": ("workday", "salesforce", 1),
+    "Snowflake": ("ashby", "snowflake", 1),
 }
 
 

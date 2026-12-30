@@ -248,11 +248,12 @@
     },
     {
       "company": "Snowflake",
-      "ats": "playwright",
+      "ats": "ashby",
       "tier": 1,
       "params": {
         "slug": "snowflake"
       },
+      "careers_url": "https://jobs.ashbyhq.com/snowflake",
       "access": {
         "robots": "unknown",
         "tos": "unreviewed",
