@@ -11,6 +11,11 @@ Environment variables consumed:
   PORT           — HTTP port (default: 10000, matches Render)
   API_SECRET     — Bearer-token gate for write endpoints (optional;
                    when unset, auth is bypassed = dev mode)
+  ENABLED_ATS    - comma list of ATS types to scrape (default:
+                   greenhouse,lever,ashby,workday,bamboohr)
+  SCRAPE_BROWSER - "1" also scrapes the browser-only career pages
+  SCRAPE_ONLY    - comma list of company names to scrape (empty: all)
+  SCRAPE_DELAY   - seconds to wait between companies (default: 1.0)
 """
 import os
 import re
@@ -26,6 +31,37 @@ PORT = int(os.environ.get("PORT", "10000"))
 # .strip() so trailing whitespace from .env files / shell exports doesn't
 # silently invalidate every auth attempt with a mysterious 401.
 API_SECRET = os.environ.get("API_SECRET", "").strip()
+
+
+
+def _comma_list(value: str) -> list[str]:
+    return [item.strip() for item in value.split(",") if item.strip()]
+
+
+# SmartRecruiters is off by default: its API robots.txt disallows generic agents.
+# Stored postings of a board type left out here close once unseen for 96 hours.
+ENABLED_ATS = tuple(
+    name.lower()
+    for name in _comma_list(
+        os.environ.get("ENABLED_ATS") or "greenhouse,lever,ashby,workday,bamboohr"
+    )
+)
+
+
+# The scrape settings below are read on each call, so a value set after import
+# (main.py --delay) still applies.
+def scrape_browser_enabled() -> bool:
+    return os.environ.get("SCRAPE_BROWSER") == "1"
+
+
+def scrape_only() -> list[str]:
+    """Company names to limit a run to; empty means no filter."""
+    return _comma_list(os.environ.get("SCRAPE_ONLY", ""))
+
+
+def scrape_delay() -> float:
+    return float(os.environ.get("SCRAPE_DELAY", "1.0"))
+
 
 # CORS values shared by the app-level hook in server.py and by the vault and
 # admin blueprints, which set their own. PATCH is used by the application

@@ -98,6 +98,9 @@ jobs:
           fi
         env:
           DB_PATH: jobscout.db
+          # Chromium is installed above; without this the browser-only career
+          # pages are not read and their postings never refresh or close.
+          SCRAPE_BROWSER: '1'
 
       - name: "📊 Print stats"
         working-directory: backend
@@ -117,7 +120,8 @@ jobs:
           git show HEAD:frontend/public/api-data.json > "$PREV_FEED" 2>/dev/null || rm -f "$PREV_FEED"
           .github/scripts/check_feed_health.sh
 
-      # Persist state for next run (90-day retention)
+      # Persist state for next run. The database holds every posting and a copy is
+      # uploaded on each run, so old copies are kept for a short time only.
       - name: Save state
         uses: actions/upload-artifact@v4
         with:
@@ -125,7 +129,7 @@ jobs:
           path: |
             backend/jobscout.db
             backend/.cycle_counter
-          retention-days: 90
+          retention-days: 7
           overwrite: true
 
       # Commit updated api-data.json to repo. "[skip ci]" stops other workflows.

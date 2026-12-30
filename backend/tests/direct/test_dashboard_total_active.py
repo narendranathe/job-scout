@@ -21,12 +21,12 @@ def _make_db(path, n_active, n_inactive=0):
     )
     for i in range(n_active):
         conn.execute(
-            "INSERT INTO jobs (external_id, title, company, is_active, relevance_score) VALUES (?, 't', 'c', 1, 0.5)",
+            "INSERT INTO jobs (external_id, title, company, is_active, relevance_score) VALUES (?, 'Data Engineer', 'c', 1, 0.5)",
             (f"a{i}",),
         )
     for i in range(n_inactive):
         conn.execute(
-            "INSERT INTO jobs (external_id, title, company, is_active, relevance_score) VALUES (?, 't', 'c', 0, 0.5)",
+            "INSERT INTO jobs (external_id, title, company, is_active, relevance_score) VALUES (?, 'Data Engineer', 'c', 0, 0.5)",
             (f"i{i}",),
         )
     conn.commit()

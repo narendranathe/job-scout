@@ -38,11 +38,11 @@ def fetch(company: dict) -> FetchResult:
     resp = http_request("GET", BASE_URL.format(slug=slug), params={"content": "true"},
                         timeout=TIMEOUT, company=name, ats="greenhouse")
     data = response_json(resp, company=name, ats="greenhouse")
-    if not isinstance(data, dict) or not isinstance(data.get("jobs") or [], list):
+    if not isinstance(data, dict) or not isinstance(data.get("jobs"), list):
         raise ScrapeError(f"Greenhouse [{name}] unexpected response shape",
                           company=name, ats="greenhouse", status=resp.status_code)
 
-    raw_jobs = data.get("jobs") or []
+    raw_jobs = data["jobs"]
     log.info("Greenhouse [%s] -> %d jobs", name, len(raw_jobs))
 
     jobs: list[dict] = []
@@ -82,7 +82,9 @@ def fetch(company: dict) -> FetchResult:
         except Exception as e:
             log.warning("Greenhouse [%s] job parse error: %s", name, e)
             continue
-    return FetchResult(jobs, complete=True, total_reported=len(raw_jobs))
+    # A posting that did not parse is still listed, so it must not be closed.
+    return FetchResult(jobs, complete=len(jobs) == len(raw_jobs),
+                       total_reported=len(raw_jobs))
 
 
 def scrape(company: dict) -> Generator[dict, None, None]:

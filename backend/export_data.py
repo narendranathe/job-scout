@@ -12,6 +12,8 @@ from datetime import datetime, timezone
 from collections import Counter
 from statistics import quantiles
 
+from core import visibility
+
 try:
     from config.profile import RARE_SKILLS_WATCH
 except ImportError:
@@ -86,6 +88,7 @@ def export(db_path: str = DB_PATH, output_path: str = None, cycle_counter: int =
 
     conn = sqlite3.connect(db_path)
     conn.row_factory = sqlite3.Row
+    visibility.register(conn)
 
     # Scraped postings only. This feed is public (GET /api/data and the static
     # file), so nothing from the application tracker may be joined into it. The
@@ -94,7 +97,7 @@ def export(db_path: str = DB_PATH, output_path: str = None, cycle_counter: int =
     rows = conn.execute("""
         SELECT *
         FROM jobs
-        WHERE is_active = 1
+        WHERE is_active = 1 AND user_visible(title, relevance_score)
         ORDER BY relevance_score DESC, id
         LIMIT ?
     """, (FEED_LIMIT,)).fetchall()
@@ -147,9 +150,11 @@ def export(db_path: str = DB_PATH, output_path: str = None, cycle_counter: int =
 
     # The feed above is capped (FEED_LIMIT). Report how many active jobs exist in
     # total so the dashboard can say how many are not in the feed. Additive only.
+    # Both count only the postings users see (core/visibility.py).
     total_active = len(jobs)
     try:
-        total_active = int(conn.execute("SELECT COUNT(*) FROM jobs WHERE is_active = 1").fetchone()[0])
+        total_active = int(conn.execute("SELECT COUNT(*) FROM jobs WHERE is_active = 1 "
+            "AND user_visible(title, relevance_score)").fetchone()[0])
     except Exception as e:
         log.warning("Could not count active jobs: %s", e)
 

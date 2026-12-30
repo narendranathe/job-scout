@@ -2,50 +2,146 @@
 
 The orchestrator is the single entry point shared by the CLI, the server and
 the scheduled workflow. No test touches a real ATS or a browser: each one runs
-against a temporary SQLite DB with the company list, the Playwright scraper and
-the cycle counter stubbed out.
+against a temporary SQLite DB with the company list, the scrapers and the
+Playwright targets replaced by fakes.
 """
 import inspect
-import os
-import sys
-import tempfile
+import sqlite3
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 import pytest
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-
-from core import scrape_orchestrator
+from core import config, scrape_orchestrator
 from core.scrape_orchestrator import run_scrape
-from storage.db import init_db, get_conn
+from scrapers import greenhouse
+from scrapers import playwright_scraper as pw
+from scrapers import utils as scraper_utils
+from scrapers.utils import FetchResult, ScrapeError
+from storage.db import mark_stale_jobs, meta_get, upsert_job
+
+DESC = "Python SQL Spark Kafka Airflow ETL. Senior role, 5+ years."
+
+
+def _raw_job(company, n, title="Senior Data Engineer"):
+    return {
+        "external_id": f"fake-{company}-{n}", "title": f"{title} {n}",
+        "company": company, "location": "Remote", "description": DESC,
+        "url": f"https://jobs.test/{company}/{n}", "ats": "greenhouse",
+    }
+
+
+def _hours_ago(hours):
+    return (datetime.now(timezone.utc) - timedelta(hours=hours)).isoformat()
+
+
+def _seed(conn, company, ids, *, hours_old=0, missing=0):
+    """Insert active jobs for `company`, aged and with a miss counter."""
+    for n in ids:
+        job = _raw_job(company, n)
+        upsert_job(conn, job)
+        conn.execute(
+            "UPDATE jobs SET last_seen_at = ?, cycles_missing = ? WHERE external_id = ?",
+            (_hours_ago(hours_old), missing, job["external_id"]),
+        )
+    conn.commit()
+
+
+def _state(conn, company):
+    rows = conn.execute(
+        "SELECT external_id, is_active, cycles_missing FROM jobs WHERE company = ? "
+        "ORDER BY external_id", (company,)).fetchall()
+    return {r[0]: (r[1], r[2]) for r in rows}
+
+
+def _day(conn, company):
+    return conn.execute("SELECT * FROM company_daily WHERE company = ?", (company,)).fetchone()
+
+
+class _FakeModule:
+    """A scraper module: `outcomes` maps company name to a FetchResult or an
+    exception to raise. Records how often each company was fetched."""
+
+    def __init__(self):
+        self.outcomes = {}
+        self.calls = []
+
+    def fetch(self, company):
+        self.calls.append(company["name"])
+        outcome = self.outcomes[company["name"]]
+        if isinstance(outcome, BaseException):
+            raise outcome
+        return outcome
 
 
 @pytest.fixture(autouse=True)
-def _no_browser_no_counter_file(monkeypatch):
-    """Never launch Chromium or read the committed api-data.json counter."""
-    monkeypatch.setattr(
-        "scrapers.playwright_scraper.scrape_all_playwright", lambda *a, **k: []
-    )
-    from scrapers.playwright_scraper import PlaywrightSweep
-    monkeypatch.setattr(
-        "scrapers.playwright_scraper.fetch_all_playwright",
-        lambda *a, **k: PlaywrightSweep(),
-    )
-    monkeypatch.setattr(scrape_orchestrator, "_load_cycle_counter", lambda: 1)
+def _offline(monkeypatch):
+    """No real company list, no browser, no waiting, default settings."""
+    monkeypatch.setattr(scrape_orchestrator, "COMPANIES", [])
+    monkeypatch.setattr(scrape_orchestrator, "SCRAPERS", {})
+    monkeypatch.setattr(scrape_orchestrator, "_load_scrapers", lambda: None)
+    monkeypatch.setattr(pw, "PLAYWRIGHT_TARGETS", [])
+    monkeypatch.setattr(pw, "fetch_playwright_company",
+                        lambda target: pytest.fail("unexpected browser fetch"))
+    monkeypatch.setattr(scraper_utils.time, "sleep", lambda s: None)
+    monkeypatch.setattr(scrape_orchestrator.time, "sleep", lambda s: None)
+    monkeypatch.setenv("SCRAPE_DELAY", "0")
+    monkeypatch.delenv("SCRAPE_BROWSER", raising=False)
+    monkeypatch.delenv("SCRAPE_ONLY", raising=False)
 
 
 @pytest.fixture
-def empty_db_conn():
-    """Fresh on-disk SQLite DB with schema initialised; companies patched to []."""
-    fd, path = tempfile.mkstemp(suffix=".db")
-    os.close(fd)
-    init_db(path)
-    conn = get_conn(path)
-    yield conn
-    conn.close()
-    try:
-        os.unlink(path)
-    except OSError:
-        pass
+def sweep(monkeypatch, db_conn):
+    """Run one cycle over fake companies served by a fake scraper."""
+    module = _FakeModule()
+
+    def run(outcomes, *, tiers=None, **kwargs):
+        module.outcomes = outcomes
+        companies = [{"name": name, "ats": "greenhouse", "slug": name.lower(),
+                      "tier": (tiers or {}).get(name, 1)} for name in outcomes]
+        monkeypatch.setattr(scrape_orchestrator, "COMPANIES", companies)
+        monkeypatch.setattr(scrape_orchestrator, "SCRAPERS", {"greenhouse": module})
+        return run_scrape(db_conn, **kwargs)
+
+    run.module = module
+    return run, db_conn
+
+
+def _browser(monkeypatch, outcomes):
+    """Turn the browser stage on with fake targets; outcomes as for _FakeModule."""
+    monkeypatch.setenv("SCRAPE_BROWSER", "1")
+    targets = [{"name": name, "ats": "custom", "tier": "platinum",
+                "url": f"https://{name}.test"} for name in outcomes]
+    monkeypatch.setattr(pw, "PLAYWRIGHT_TARGETS", targets)
+    module = _FakeModule()
+    module.outcomes = outcomes
+    monkeypatch.setattr(pw, "fetch_playwright_company", module.fetch)
+    return module
+
+
+def _pw_job(company, n):
+    return _raw_job(company, n) | {"external_id": f"pw-{company}-{n}", "ats": "custom",
+                                   "tier": "platinum"}
+
+
+class _Broker:
+    def __init__(self, running=False):
+        self.running = running
+        self.starts = []
+        self.ticks = []
+        self.finished = []
+
+    def is_running(self):
+        return self.running
+
+    def start(self, mode, total):
+        self.starts.append((mode, total))
+
+    def tick(self, name, **kw):
+        self.ticks.append((name, kw.get("error_delta", 0)))
+
+    def finish(self, stats):
+        self.finished.append(stats)
 
 
 def test_signature():
@@ -64,517 +160,552 @@ def test_signature():
     assert sig.parameters["status_broker"].default is None
 
 
-def test_empty_db(monkeypatch, empty_db_conn):
-    """With zero companies and empty scrapers, the cycle returns zeros — no crash."""
-    monkeypatch.setattr(scrape_orchestrator, "COMPANIES", [])
-    monkeypatch.setattr(scrape_orchestrator, "get_batch", lambda _cycle: [])
-    monkeypatch.setattr(scrape_orchestrator, "SCRAPERS", {})
-    # Defang _load_scrapers so it doesn't repopulate SCRAPERS mid-test
-    monkeypatch.setattr(scrape_orchestrator, "_load_scrapers", lambda: None)
-
-    stats = run_scrape(empty_db_conn, mode="fast")
-    assert stats["companies"] == 0
-    assert stats["found"] == 0
-    assert stats["new"] == 0
-    assert stats["updated"] == 0
-    assert stats["errors"] == 0
-    assert stats["relevant"] == 0
-    assert "cycle" in stats
+def test_empty_db(db_conn):
+    """With zero companies the cycle returns zeros."""
+    stats = run_scrape(db_conn, mode="fast")
+    for key in ("companies", "found", "new", "updated", "errors", "skipped",
+                "relevant", "unread", "closed", "bad_postings"):
+        assert stats[key] == 0, key
+    assert stats["cycle"] == 1
 
 
-def test_no_broker(monkeypatch, empty_db_conn):
-    """status_broker=None must not raise — covers the CLI path."""
-    monkeypatch.setattr(scrape_orchestrator, "COMPANIES", [])
-    monkeypatch.setattr(scrape_orchestrator, "get_batch", lambda _cycle: [])
-    monkeypatch.setattr(scrape_orchestrator, "SCRAPERS", {})
-    monkeypatch.setattr(scrape_orchestrator, "_load_scrapers", lambda: None)
-
-    # Should complete without raising AttributeError on broker.tick/etc.
-    stats = run_scrape(empty_db_conn, mode="fast", status_broker=None)
-    assert stats is not None
-    assert isinstance(stats, dict)
+def test_broker_integration(db_conn):
+    broker = _Broker()
+    run_scrape(db_conn, mode="fast", status_broker=broker)
+    assert broker.starts == [("fast", 0)]
+    assert len(broker.finished) == 1
+    assert "cycle" in broker.finished[0]
 
 
-def test_broker_integration(monkeypatch, empty_db_conn):
-    """A passed broker must receive start/tick/finish — even on an empty cycle
-    we expect start() and finish() exactly once (no ticks because no companies)."""
-    monkeypatch.setattr(scrape_orchestrator, "COMPANIES", [])
-    monkeypatch.setattr(scrape_orchestrator, "get_batch", lambda _cycle: [])
-    monkeypatch.setattr(scrape_orchestrator, "SCRAPERS", {})
-    monkeypatch.setattr(scrape_orchestrator, "_load_scrapers", lambda: None)
-
-    calls = {"start": 0, "tick": 0, "finish": 0, "is_running": 0}
-
-    class MockBroker:
-        def is_running(self):
-            calls["is_running"] += 1
-            return False
-
-        def start(self, mode, total):
-            calls["start"] += 1
-            assert mode == "fast"
-            assert total == 0
-
-        def tick(self, *_args, **_kwargs):
-            calls["tick"] += 1
-
-        def finish(self, stats):
-            calls["finish"] += 1
-            assert isinstance(stats, dict)
-
-    broker = MockBroker()
-    stats = run_scrape(empty_db_conn, mode="fast", status_broker=broker)
-    assert calls["start"] == 1
-    assert calls["finish"] == 1
-    assert "cycle" in stats
+def test_broker_prearmed(db_conn):
+    """A broker armed by the caller is not started again."""
+    broker = _Broker(running=True)
+    run_scrape(db_conn, mode="fast", status_broker=broker)
+    assert broker.starts == []
+    assert len(broker.finished) == 1
 
 
-def test_broker_prearmed(monkeypatch, empty_db_conn):
-    """If the broker is already armed (e.g. POST /api/scrape did try_start()),
-    run_scrape must NOT call start() again — would reset started_at."""
-    monkeypatch.setattr(scrape_orchestrator, "COMPANIES", [])
-    monkeypatch.setattr(scrape_orchestrator, "get_batch", lambda _cycle: [])
-    monkeypatch.setattr(scrape_orchestrator, "SCRAPERS", {})
-    monkeypatch.setattr(scrape_orchestrator, "_load_scrapers", lambda: None)
-
-    calls = {"start": 0, "finish": 0}
-
-    class PreArmedBroker:
-        def is_running(self):
-            return True
-
-        def start(self, mode, total):
-            calls["start"] += 1
-
-        def tick(self, *_args, **_kwargs):
-            pass
-
-        def finish(self, stats):
-            calls["finish"] += 1
-
-    run_scrape(empty_db_conn, mode="fast", status_broker=PreArmedBroker())
-    assert calls["start"] == 0, "Pre-armed broker should not be re-started"
-    assert calls["finish"] == 1, "finish() must still be called in the finally block"
+def test_scrape_delay_env(monkeypatch, sweep):
+    """SCRAPE_DELAY is read per call and slept between companies only."""
+    run, _conn = sweep
+    slept = []
+    monkeypatch.setattr(scrape_orchestrator.time, "sleep", slept.append)
+    monkeypatch.setenv("SCRAPE_DELAY", "2.5")
+    run({"A": FetchResult([]), "B": FetchResult([]), "C": FetchResult([])})
+    assert slept == [2.5, 2.5]
+    monkeypatch.delenv("SCRAPE_DELAY")
+    assert config.scrape_delay() == 1.0
 
 
-def test_scrape_delay_env(monkeypatch, empty_db_conn):
-    """SCRAPE_DELAY is read from env per call, not a constant or function arg."""
-    monkeypatch.setattr(scrape_orchestrator, "COMPANIES", [])
-    monkeypatch.setattr(scrape_orchestrator, "get_batch", lambda _cycle: [])
-    monkeypatch.setattr(scrape_orchestrator, "SCRAPERS", {})
-    monkeypatch.setattr(scrape_orchestrator, "_load_scrapers", lambda: None)
-
-    # Set a goofy delay so the test fails fast if the orchestrator caches it
-    monkeypatch.setenv("SCRAPE_DELAY", "0.0")
-    stats = run_scrape(empty_db_conn, mode="fast")
-    assert stats is not None
-
-
-# ---------------------------------------------------------------------------
-# A failed or partial fetch is not an empty board
-# ---------------------------------------------------------------------------
-from datetime import datetime, timedelta, timezone
-
-from scrapers import utils as scraper_utils
-from scrapers.utils import FetchResult, ScrapeError
-from storage.db import mark_stale_jobs, upsert_job
-
-DESC = ("Python SQL Spark Kafka Airflow ETL on Azure and AWS with Databricks. "
-        "Senior role, 5+ years.")
-
-
-def _raw_job(company, n, title="Senior Data Engineer"):
-    return {
-        "external_id": f"fake-{company}-{n}", "title": f"{title} {n}",
-        "company": company, "location": "Remote", "description": DESC,
-        "url": f"https://jobs.test/{company}/{n}", "ats": "fake",
-    }
-
-
-def _hours_ago(hours):
-    return (datetime.now(timezone.utc) - timedelta(hours=hours)).isoformat()
-
-
-def _seed(conn, company, ids, *, hours_old=0, missing=0):
-    """Insert active jobs for `company`, aged and with a miss counter."""
-    for n in ids:
-        job = _raw_job(company, n)
-        job.update(relevance_score=0.6, matched_skills=["python"], tier="tier1")
-        upsert_job(conn, job)
-        conn.execute(
-            "UPDATE jobs SET last_seen_at = ?, cycles_missing = ? WHERE external_id = ?",
-            (_hours_ago(hours_old), missing, job["external_id"]),
-        )
-    conn.commit()
-
-
-def _state(conn, company):
-    rows = conn.execute(
-        "SELECT external_id, is_active, cycles_missing FROM jobs WHERE company = ? "
-        "ORDER BY external_id", (company,)).fetchall()
-    return {r[0]: (r[1], r[2]) for r in rows}
-
-
-class _FakeScraper:
-    """A scraper module: `outcomes` maps company name to a FetchResult or an
-    exception to raise. Records how often each company was fetched."""
-
-    def __init__(self, outcomes):
-        self.outcomes = outcomes
-        self.calls = []
-
-    def fetch(self, company):
-        self.calls.append(company["name"])
-        outcome = self.outcomes[company["name"]]
-        if isinstance(outcome, BaseException):
-            raise outcome
-        return outcome
-
-
-@pytest.fixture
-def sweep(monkeypatch, empty_db_conn):
-    """Run one cycle over fake companies served by a fake scraper."""
-    monkeypatch.setattr(scraper_utils.time, "sleep", lambda s: None)
-    monkeypatch.setenv("SCRAPE_DELAY", "0")
-
-    def run(outcomes, **kwargs):
-        scraper = _FakeScraper(outcomes)
-        companies = [{"name": name, "ats": "fake", "slug": name.lower(), "tier": 1}
-                     for name in outcomes]
-        monkeypatch.setattr(scrape_orchestrator, "COMPANIES", companies)
-        monkeypatch.setattr(scrape_orchestrator, "get_batch", lambda _c: companies)
-        monkeypatch.setattr(scrape_orchestrator, "SCRAPERS", {"fake": scraper})
-        monkeypatch.setattr(scrape_orchestrator, "_load_scrapers", lambda: None)
-        return run_scrape(empty_db_conn, mode="fast", **kwargs), scraper
-
-    return run, empty_db_conn
-
-
-def test_failed_fetch_keeps_jobs_active_and_counts_an_error(sweep):
+def test_run_scrape_stores_every_posting(sweep):
     run, conn = sweep
-    _seed(conn, "DownCo", [1, 2, 3], hours_old=200, missing=2)
+    jobs = [_raw_job("Acme", n, title) for n, title in enumerate(
+        ["Product Designer", "Member of Technical Staff", "Senior Data Engineer"])]
 
-    stats, _ = run({"DownCo": ScrapeError("HTTP 500", status=500)})
+    stats = run({"Acme": FetchResult(jobs)})
+
+    assert conn.execute("SELECT COUNT(*) FROM jobs").fetchone()[0] == 3
+    assert (stats["found"], stats["new"], stats["relevant"]) == (3, 3, 3)
+    day = _day(conn, "Acme")
+    assert (day["fetch_status"], day["postings_seen"], day["new_count"],
+            day["active_count"], day["ats"]) == ("ok", 3, 3, 3, "greenhouse")
+    assert not conn.in_transaction
+
+
+def test_failed_fetch_does_not_close_postings(sweep):
+    run, conn = sweep
+    _seed(conn, "DownCo", [1, 2], hours_old=200, missing=1)
+
+    for _ in range(2):
+        stats = run({"DownCo": ScrapeError("HTTP 404", status=404)})
 
     assert stats["errors"] == 1
-    # Old enough for the 96 hour rule and one miss from the 3-miss rule: both
-    # would close these jobs if a failed fetch counted as an empty board.
-    assert _state(conn, "DownCo") == {
-        "fake-DownCo-1": (1, 2), "fake-DownCo-2": (1, 2), "fake-DownCo-3": (1, 2),
-    }
-
-
-def test_rate_limited_company_is_left_alone_and_others_still_scrape(sweep):
-    run, conn = sweep
-    _seed(conn, "LimitedCo", [1, 2], hours_old=200, missing=2)
-    _seed(conn, "GoodCo", [1, 2], hours_old=0, missing=2)
-
-    stats, scraper = run({
-        "LimitedCo": ScrapeError("HTTP 429", status=429),
-        "GoodCo": FetchResult([_raw_job("GoodCo", 1)], complete=True),
-    })
-
-    assert stats["errors"] == 1
-    assert _state(conn, "LimitedCo") == {"fake-LimitedCo-1": (1, 2), "fake-LimitedCo-2": (1, 2)}
-    # The healthy company is judged on what it returned: job 1 was seen,
-    # job 2 vanished for a third time and closes.
-    assert _state(conn, "GoodCo") == {"fake-GoodCo-1": (1, 0), "fake-GoodCo-2": (0, 3)}
-
-
-def test_stats_unread_counts_distinct_companies_not_errors(sweep):
-    run, conn = sweep
-    stats, _ = run({
-        "DownCo": ScrapeError("HTTP 500", status=500),
-        "LimitedCo": ScrapeError("HTTP 429", status=429),
-        "GoodCo": FetchResult([_raw_job("GoodCo", 1)], complete=True),
-    })
-    assert stats["unread"] == 2
-    assert stats["unread"] <= stats["companies"]
-
-
-def test_three_failed_cycles_do_not_empty_the_board(sweep):
-    run, conn = sweep
-    _seed(conn, "FlakyCo", [1, 2, 3, 4, 5], hours_old=100, missing=0)
-
-    for _ in range(3):
-        stats, _ = run({"FlakyCo": ScrapeError("HTTP 429", status=429)})
-        assert stats["errors"] == 1
-
-    active = conn.execute(
-        "SELECT COUNT(*) FROM jobs WHERE company = 'FlakyCo' AND is_active = 1").fetchone()[0]
-    assert active == 5
-    assert all(miss == 0 for _active, miss in _state(conn, "FlakyCo").values())
-
-
-def test_unexpected_scraper_exception_is_an_error_not_an_empty_board(sweep):
-    run, conn = sweep
-    _seed(conn, "BuggyCo", [1, 2], hours_old=200, missing=2)
-
-    stats, _ = run({"BuggyCo": RuntimeError("parser blew up")})
-
-    assert stats["errors"] == 1
-    assert _state(conn, "BuggyCo") == {"fake-BuggyCo-1": (1, 2), "fake-BuggyCo-2": (1, 2)}
+    assert stats["failed_companies"] == ["DownCo"]
+    assert _state(conn, "DownCo") == {"fake-DownCo-1": (1, 1), "fake-DownCo-2": (1, 1)}
+    day = _day(conn, "DownCo")
+    assert day["fetch_status"] == "error"
+    assert "HTTP 404" in day["error"]
 
 
 def test_failed_fetch_is_retried_but_a_404_is_not(sweep):
     run, _conn = sweep
-
-    _stats, scraper = run({"DownCo": ScrapeError("HTTP 503", status=503)})
-    assert scraper.calls.count("DownCo") == 3
-
-    _stats, scraper = run({"GoneCo": ScrapeError("HTTP 404", status=404)})
-    assert scraper.calls.count("GoneCo") == 1
+    run({"DownCo": ScrapeError("HTTP 503", status=503),
+         "GoneCo": ScrapeError("HTTP 404", status=404)})
+    assert run.module.calls.count("DownCo") == 3
+    assert run.module.calls.count("GoneCo") == 1
 
 
-def test_partial_fetch_upserts_what_it_saw_but_skips_absence_and_closing(sweep):
+def test_unexpected_scraper_exception_is_an_error_not_an_empty_board(sweep):
     run, conn = sweep
-    _seed(conn, "BigCo", [1, 2, 3], hours_old=200, missing=2)
+    _seed(conn, "BuggyCo", [1], missing=1)
 
-    stats, _ = run({"BigCo": FetchResult([_raw_job("BigCo", 1)], complete=False,
-                                         total_reported=3)})
+    stats = run({"BuggyCo": RuntimeError("parser blew up"),
+                 "GoodCo": FetchResult([_raw_job("GoodCo", 1)])})
 
     assert stats["errors"] == 1
-    assert stats["updated"] == 0                    # same content: an unchanged sighting
-    state = _state(conn, "BigCo")
-    assert state["fake-BigCo-1"] == (1, 0)          # seen: refreshed
-    assert state["fake-BigCo-2"] == (1, 2)          # not seen: untouched
-    assert state["fake-BigCo-3"] == (1, 2)
-
-
-def test_partial_fetch_still_adds_new_jobs(sweep):
-    run, conn = sweep
-
-    stats, _ = run({"BigCo": FetchResult([_raw_job("BigCo", 9)], complete=False)})
-
     assert stats["new"] == 1
-    assert _state(conn, "BigCo") == {"fake-BigCo-9": (1, 0)}
+    assert _state(conn, "BuggyCo") == {"fake-BuggyCo-1": (1, 1)}
+    assert _day(conn, "BuggyCo")["fetch_status"] == "error"
 
 
-def test_complete_fetch_counts_absence_and_closes_as_before(sweep):
+def test_db_error_during_ingest_does_not_close_company(monkeypatch, sweep):
     run, conn = sweep
-    _seed(conn, "OkCo", [1, 2, 3], hours_old=0, missing=0)
-    _seed(conn, "OkCo", [4], hours_old=200, missing=0)
+    _seed(conn, "Acme", [1, 2], missing=1)
+    real = scrape_orchestrator.ingest.ingest_posting
 
-    stats, _ = run({"OkCo": FetchResult([_raw_job("OkCo", 1)], complete=True)})
+    def locked(c, raw, company):
+        if raw["external_id"] == "fake-Acme-4":
+            raise sqlite3.OperationalError("database is locked")
+        return real(c, raw, company)
 
-    assert stats["errors"] == 0
-    state = _state(conn, "OkCo")
-    assert state["fake-OkCo-1"] == (1, 0)
-    assert state["fake-OkCo-2"] == (1, 1)   # absent once
-    assert state["fake-OkCo-3"] == (1, 1)
-    assert state["fake-OkCo-4"][0] == 0     # unseen for over 96 hours: closed
+    monkeypatch.setattr(scrape_orchestrator.ingest, "ingest_posting", locked)
+    outcomes = {
+        "Acme": FetchResult([_raw_job("Acme", 3), _raw_job("Acme", 4)]),
+        "Other": FetchResult([_raw_job("Other", 1)]),
+    }
+
+    for _ in range(2):
+        stats = run(outcomes)
+
+    # The posting ingested before the error was rolled back with the rest.
+    assert _state(conn, "Acme") == {"fake-Acme-1": (1, 1), "fake-Acme-2": (1, 1)}
+    assert stats["failed_companies"] == ["Acme"]
+    assert stats["errors"] == 1
+    assert stats["closed"] == 0
+    assert _day(conn, "Acme")["fetch_status"] == "error"
+    assert _day(conn, "Other")["fetch_status"] == "ok"
 
 
-def test_empty_but_complete_board_still_counts_as_empty(sweep):
-    """A real empty board (complete=True, no jobs) keeps the old behaviour."""
+def test_failure_that_cannot_be_recorded_does_not_abort_the_run(monkeypatch, sweep):
     run, conn = sweep
-    _seed(conn, "EmptyCo", [1], hours_old=0, missing=2)
+    real = scrape_orchestrator.ingest.record_company_day
 
-    stats, _ = run({"EmptyCo": FetchResult([], complete=True, total_reported=0)})
+    def flaky(c, company, *args, **kwargs):
+        if company == "DownCo":
+            raise sqlite3.OperationalError("disk I/O error")
+        return real(c, company, *args, **kwargs)
 
-    assert stats["errors"] == 0
-    assert _state(conn, "EmptyCo") == {"fake-EmptyCo-1": (0, 3)}
+    monkeypatch.setattr(scrape_orchestrator.ingest, "record_company_day", flaky)
+
+    stats = run({"DownCo": ScrapeError("HTTP 404", status=404),
+                 "GoodCo": FetchResult([_raw_job("GoodCo", 1)])})
+
+    assert stats["failed_companies"] == ["DownCo"]
+    assert _day(conn, "GoodCo")["fetch_status"] == "ok"
 
 
-def test_scraper_without_fetch_falls_back_to_scrape(monkeypatch, sweep):
-    """Older scraper modules only have scrape(); their result counts as complete."""
+def test_partial_fetch_does_not_close_postings(sweep):
     run, conn = sweep
-    _seed(conn, "OldCo", [1, 2], hours_old=0, missing=0)
+    _seed(conn, "BigCo", [1, 2, 3], hours_old=200, missing=1)
 
-    class OldScraper:
-        def scrape(self, company):
-            yield _raw_job("OldCo", 1)
+    for _ in range(2):
+        stats = run({"BigCo": FetchResult([_raw_job("BigCo", 9)], complete=False,
+                                          total_reported=4)})
 
-    monkeypatch.setattr(scrape_orchestrator, "SCRAPERS", {"fake": OldScraper()})
-    companies = [{"name": "OldCo", "ats": "fake", "slug": "oldco", "tier": 1}]
-    monkeypatch.setattr(scrape_orchestrator, "COMPANIES", companies)
-    stats = run_scrape(conn, mode="fast")
+    state = _state(conn, "BigCo")
+    assert state["fake-BigCo-9"] == (1, 0)
+    assert [state[f"fake-BigCo-{n}"] for n in (1, 2, 3)] == [(1, 1)] * 3
+    assert stats["partial_companies"] == ["BigCo"]
+    assert (stats["errors"], stats["unread"]) == (0, 1)
+    assert _day(conn, "BigCo")["fetch_status"] == "partial"
 
+
+def test_two_successful_misses_close_posting(sweep):
+    run, conn = sweep
+    both = [_raw_job("Acme", 1), _raw_job("Acme", 2)]
+    run({"Acme": FetchResult(both)})
+
+    assert run({"Acme": FetchResult(both[:1])})["closed"] == 0
+    run({"Acme": FetchResult(both)})
+    assert _state(conn, "Acme")["fake-Acme-2"] == (1, 0)
+
+    run({"Acme": FetchResult(both[:1])})
+    stats = run({"Acme": FetchResult(both[:1])})
+
+    assert stats["closed"] == 1
+    assert _state(conn, "Acme")["fake-Acme-2"] == (0, 2)
+    closed_at = conn.execute(
+        "SELECT closed_at FROM jobs WHERE external_id = 'fake-Acme-2'").fetchone()[0]
+    assert closed_at
+    assert _day(conn, "Acme")["closed_count"] == 1
+    assert _day(conn, "Acme")["active_count"] == 1
+
+
+def test_bad_posting_does_not_abort_company_and_counts_as_seen(sweep):
+    run, conn = sweep
+    _seed(conn, "Acme", [1], missing=1)
+    bad = _raw_job("Acme", 1) | {"title": ""}
+
+    stats = run({"Acme": FetchResult([bad, _raw_job("Acme", 2)])})
+
+    assert stats["bad_postings"] == 1
+    assert stats["skipped"] == 1
     assert stats["errors"] == 0
-    assert _state(conn, "OldCo") == {"fake-OldCo-1": (1, 0), "fake-OldCo-2": (1, 1)}
+    assert _state(conn, "Acme") == {"fake-Acme-1": (1, 0), "fake-Acme-2": (1, 0)}
+    assert _day(conn, "Acme")["fetch_status"] == "ok"
 
 
-def test_failed_fetch_reports_the_error_to_the_broker(sweep):
+def test_no_global_stale_sweep(sweep):
+    run, conn = sweep
+    _seed(conn, "Elsewhere", [1], hours_old=240)
+
+    run({"Acme": FetchResult([_raw_job("Acme", 1)])})
+
+    assert _state(conn, "Elsewhere") == {"fake-Elsewhere-1": (1, 0)}
+
+
+def test_cycle_counter_persisted_in_meta(db_conn):
+    assert run_scrape(db_conn)["cycle"] == 1
+    assert run_scrape(db_conn)["cycle"] == 2
+    assert meta_get(db_conn, "cycle_counter") == "2"
+
+
+def test_mode_all_selects_every_enabled_company(sweep):
     run, _conn = sweep
-    ticks = []
+    tiers = {"T0": 0, "T1": 1, "T2": 2, "T3": 3}
+    outcomes = {name: FetchResult([]) for name in tiers}
 
-    class Broker:
-        def is_running(self):
-            return False
+    run(outcomes, tiers=tiers, mode="fast")
+    assert run.module.calls == ["T0", "T1"]
 
-        def start(self, mode, total):
-            pass
-
-        def tick(self, name, **kw):
-            ticks.append((name, kw.get("error_delta", 0)))
-
-        def finish(self, stats):
-            pass
-
-    run({"DownCo": ScrapeError("HTTP 500", status=500),
-         "PartialCo": FetchResult([_raw_job("PartialCo", 1)], complete=False),
-         "FineCo": FetchResult([_raw_job("FineCo", 1)], complete=True)},
-        status_broker=Broker())
-
-    assert dict(ticks) == {"DownCo": 1, "PartialCo": 1, "FineCo": 0}
+    run.module.calls.clear()
+    run(outcomes, tiers=tiers, mode="all")
+    assert run.module.calls == ["T0", "T1", "T2", "T3"]
 
 
-# ---------------------------------------------------------------------------
-# Playwright targets follow the same rules
-# ---------------------------------------------------------------------------
-def _pw_sweep(monkeypatch, *, jobs=(), complete=(), incomplete=(), failed=()):
-    from scrapers import playwright_scraper as pw
+def test_smartrecruiters_disabled_by_default(monkeypatch, db_conn):
+    assert "smartrecruiters" not in config.ENABLED_ATS
+    assert set(config.ENABLED_ATS) == {"greenhouse", "lever", "ashby", "workday", "bamboohr"}
+    module = _FakeModule()
+    monkeypatch.setattr(scrape_orchestrator, "COMPANIES",
+                        [{"name": "SR", "ats": "smartrecruiters", "slug": "sr", "tier": 1}])
+    monkeypatch.setattr(scrape_orchestrator, "SCRAPERS", {"smartrecruiters": module})
 
-    monkeypatch.setattr(
-        pw, "fetch_all_playwright",
-        lambda *a, **k: pw.PlaywrightSweep(
-            jobs=list(jobs), complete=set(complete),
-            incomplete=set(incomplete), failed=set(failed)),
-    )
+    stats = run_scrape(db_conn, mode="all")
 
-
-def _pw_job(company, n):
-    return _raw_job(company, n) | {"external_id": f"pw-{company}-{n}", "ats": "custom",
-                                   "tier": "platinum"}
+    assert module.calls == []
+    assert (stats["companies"], stats["errors"]) == (0, 0)
 
 
-def test_playwright_page_failure_does_not_close_its_jobs(monkeypatch, sweep):
+def test_scrape_only_filters_companies(monkeypatch, sweep):
+    run, _conn = sweep
+    monkeypatch.setenv("SCRAPE_ONLY", "B, Jane Street")
+    browser = _browser(monkeypatch, {"Jane Street": FetchResult([], complete=False),
+                                     "Two Sigma": FetchResult([], complete=False)})
+
+    stats = run({"A": FetchResult([]), "B": FetchResult([])}, mode="all")
+
+    assert run.module.calls == ["B"]
+    assert browser.calls == ["Jane Street"]
+    assert stats["companies"] == 2
+
+
+def test_playwright_skipped_without_scrape_browser(monkeypatch, db_conn):
+    browser = _browser(monkeypatch, {"Jane Street": FetchResult([])})
+    for value in (None, "0"):
+        if value is None:
+            monkeypatch.delenv("SCRAPE_BROWSER")
+        else:
+            monkeypatch.setenv("SCRAPE_BROWSER", value)
+        run_scrape(db_conn)
+    assert browser.calls == []
+
+
+def test_playwright_target_success_closes_missing_postings(monkeypatch, db_conn):
+    two = [_pw_job("Two Sigma", 1), _pw_job("Two Sigma", 2)]
+    browser = _browser(monkeypatch, {"Two Sigma": FetchResult(two)})
+    run_scrape(db_conn)
+    rows = db_conn.execute("SELECT tier, ats FROM jobs").fetchall()
+    assert [tuple(r) for r in rows] == [("platinum", "playwright")] * 2
+
+    browser.outcomes["Two Sigma"] = FetchResult(two[:1])
+    run_scrape(db_conn)
+    stats = run_scrape(db_conn)
+
+    assert stats["closed"] == 1
+    assert _state(db_conn, "Two Sigma") == {
+        "pw-Two Sigma-1": (1, 0), "pw-Two Sigma-2": (0, 2)}
+    assert _day(db_conn, "Two Sigma")["ats"] == "playwright"
+    assert "playwright" in stats["elapsed_by_ats"]
+
+
+def test_playwright_zero_result_target_is_partial(monkeypatch, db_conn):
+    _seed(db_conn, "Jane Street", [1], missing=1)
+    _browser(monkeypatch, {"Jane Street": FetchResult([], complete=False)})
+
+    stats = run_scrape(db_conn)
+
+    assert stats["partial_companies"] == ["Jane Street"]
+    assert _state(db_conn, "Jane Street") == {"fake-Jane Street-1": (1, 1)}
+    assert _day(db_conn, "Jane Street")["fetch_status"] == "partial"
+
+
+def test_playwright_page_failure_does_not_close_its_jobs(monkeypatch, db_conn):
+    _seed(db_conn, "Jane Street", [1], missing=1)
+    _browser(monkeypatch, {"Jane Street": ScrapeError("timeout", status=404)})
+
+    stats = run_scrape(db_conn)
+
+    assert stats["failed_companies"] == ["Jane Street"]
+    assert _state(db_conn, "Jane Street") == {"fake-Jane Street-1": (1, 1)}
+
+
+@pytest.mark.parametrize("error", [
+    ImportError("No module named playwright"),
+    pw.BrowserUnavailable("no chromium", company="Jane Street", ats="playwright"),
+])
+def test_playwright_that_cannot_run_is_not_an_error(monkeypatch, db_conn, error):
+    """No package or no browser says nothing about any board: the stage stops."""
+    _seed(db_conn, "Jane Street", [1], missing=1)
+    browser = _browser(monkeypatch, {"Jane Street": error, "Two Sigma": error})
+
+    stats = run_scrape(db_conn)
+
+    assert (stats["errors"], stats["companies"]) == (0, 0)
+    assert set(browser.calls) == {"Jane Street"}
+    assert _state(db_conn, "Jane Street") == {"fake-Jane Street-1": (1, 1)}
+    assert _day(db_conn, "Jane Street") is None
+
+
+def test_stats_include_elapsed_by_ats_and_company_lists(monkeypatch, sweep):
+    run, _conn = sweep
+    broker = _Broker()
+    _browser(monkeypatch, {"Jane Street": FetchResult([], complete=False)})
+
+    stats = run({"DownCo": ScrapeError("HTTP 404", status=404),
+                 "PartialCo": FetchResult([_raw_job("PartialCo", 1)], complete=False),
+                 "FineCo": FetchResult([_raw_job("FineCo", 1)])},
+                status_broker=broker)
+
+    assert stats["failed_companies"] == ["DownCo"]
+    assert stats["partial_companies"] == ["PartialCo", "Jane Street"]
+    assert set(stats["elapsed_by_ats"]) == {"greenhouse", "playwright"}
+    for seconds in stats["elapsed_by_ats"].values():
+        assert seconds == round(seconds, 1) and seconds >= 0
+    assert stats["unread"] == 3
+    assert stats["companies"] == 4
+    assert broker.starts == [("fast", 4)]
+    assert dict(broker.ticks) == {"DownCo": 1, "PartialCo": 0, "FineCo": 0, "Jane Street": 0}
+
+
+def _seed_ats(conn, company, ats, hours_old):
+    job = _raw_job(company, 1) | {"ats": ats}
+    upsert_job(conn, job)
+    conn.execute("UPDATE jobs SET last_seen_at = ? WHERE external_id = ?",
+                 (_hours_ago(hours_old), job["external_id"]))
+    conn.commit()
+
+
+def test_postings_of_a_switched_off_board_type_close_by_age(monkeypatch, sweep):
     run, conn = sweep
-    _seed(conn, "Jane Street", [1, 2], hours_old=200, missing=2)
-    _pw_sweep(monkeypatch, failed={"Jane Street"})
+    _seed_ats(conn, "Visa", "smartrecruiters", 97)
+    _seed_ats(conn, "Bosch", "smartrecruiters", 95)
+    _seed_ats(conn, "Rotated", "greenhouse", 240)
 
-    stats, _ = run({})
+    stats = run({"Acme": FetchResult([])})
 
-    assert stats["errors"] == 1
-    assert _state(conn, "Jane Street") == {
-        "fake-Jane Street-1": (1, 2), "fake-Jane Street-2": (1, 2)}
+    assert stats["closed"] == 1
+    assert _state(conn, "Visa") == {"fake-Visa-1": (0, 0)}
+    assert conn.execute(
+        "SELECT closed_at FROM jobs WHERE company = 'Visa'").fetchone()[0]
+    assert _state(conn, "Bosch") == {"fake-Bosch-1": (1, 0)}
+    assert _state(conn, "Rotated") == {"fake-Rotated-1": (1, 0)}
+
+    monkeypatch.setattr(config, "ENABLED_ATS", ("greenhouse", "smartrecruiters"))
+    _seed_ats(conn, "KPMG", "smartrecruiters", 240)
+    assert run({"Acme": FetchResult([])})["closed"] == 0
+    assert _state(conn, "KPMG") == {"fake-KPMG-1": (1, 0)}
 
 
-def test_playwright_incomplete_read_keeps_absent_jobs(monkeypatch, sweep):
+def _outside_write(conn):
+    """Another writer that does not wait: fails while the scrape holds the lock."""
+    path = conn.execute("PRAGMA database_list").fetchone()[2]
+    other = sqlite3.connect(path, timeout=0)
+    try:
+        other.execute("INSERT OR REPLACE INTO meta (key, value) VALUES ('probe', '1')")
+        other.commit()
+    finally:
+        other.close()
+
+
+def test_other_writers_get_in_while_a_large_board_is_stored(monkeypatch, sweep):
     run, conn = sweep
-    _seed(conn, "Jane Street", [1, 2], hours_old=200, missing=2)
-    seen = _pw_job("Jane Street", 7)
-    _pw_sweep(monkeypatch, jobs=[seen], incomplete={"Jane Street"})
+    monkeypatch.setattr(scrape_orchestrator, "MAX_WRITE_SECONDS", 0)
+    written = []
 
-    stats, _ = run({})
+    def pause(seconds):
+        if seconds == scrape_orchestrator.WRITER_PAUSE_SECONDS:
+            _outside_write(conn)
+            written.append(conn.execute("SELECT COUNT(*) FROM jobs").fetchone()[0])
 
-    assert stats["errors"] == 1
-    state = _state(conn, "Jane Street")
-    assert state["fake-Jane Street-1"] == (1, 2)
-    assert state["fake-Jane Street-2"] == (1, 2)
-    assert state["pw-Jane Street-7"] == (1, 0)      # what it did see is stored
+    monkeypatch.setattr(scrape_orchestrator.time, "sleep", pause)
+
+    stats = run({"Big": FetchResult([_raw_job("Big", n) for n in range(3)])})
+
+    assert written == [1, 2]
+    assert (stats["new"], stats["relevant"], stats["errors"]) == (3, 3, 0)
+    assert _day(conn, "Big")["new_count"] == 3
 
 
-def test_playwright_complete_read_counts_absence(monkeypatch, sweep):
+def test_db_error_after_a_committed_batch_keeps_its_counts(monkeypatch, sweep):
     run, conn = sweep
-    _seed(conn, "Two Sigma", [1, 2], hours_old=0, missing=2)
-    _pw_sweep(monkeypatch, jobs=[_pw_job("Two Sigma", 1)], complete={"Two Sigma"})
+    monkeypatch.setattr(scrape_orchestrator, "MAX_WRITE_SECONDS", 0)
+    _seed(conn, "Acme", [1], missing=1)
+    real = scrape_orchestrator.ingest.ingest_posting
 
-    stats, _ = run({})
+    def locked(c, raw, company):
+        if raw["external_id"] == "fake-Acme-4":
+            raise sqlite3.OperationalError("database is locked")
+        return real(c, raw, company)
 
-    assert stats["errors"] == 0
-    assert _state(conn, "Two Sigma") == {
-        "fake-Two Sigma-1": (0, 3), "fake-Two Sigma-2": (0, 3),
-        "pw-Two Sigma-1": (1, 0)}
+    monkeypatch.setattr(scrape_orchestrator.ingest, "ingest_posting", locked)
+    alerts = []
+    monkeypatch.setattr(scrape_orchestrator, "_alert",
+                        lambda job: alerts.append(job["external_id"]))
 
+    stats = run({"Acme": FetchResult([_raw_job("Acme", 3), _raw_job("Acme", 4)])},
+                status_broker=_Broker())
 
-@pytest.mark.parametrize("problem", ["no module", "no browser"])
-def test_playwright_that_cannot_run_is_not_an_error(monkeypatch, sweep, problem):
-    """Missing package or missing Chromium (the Render image has neither a
-    browser nor a reason to error every cycle) skips the stage quietly."""
-    run, conn = sweep
-    _seed(conn, "Jane Street", [1], hours_old=200, missing=2)
-    from scrapers import playwright_scraper as pw
-
-    def cannot_run(*a, **k):
-        if problem == "no module":
-            raise ImportError("No module named playwright")
-        raise pw.BrowserUnavailable("no chromium", company="Jane Street", ats="playwright")
-
-    monkeypatch.setattr(pw, "fetch_all_playwright", cannot_run)
-
-    stats, _ = run({})
-
-    assert stats["errors"] == 0
-    assert _state(conn, "Jane Street") == {"fake-Jane Street-1": (1, 2)}
+    assert _state(conn, "Acme") == {"fake-Acme-1": (1, 1), "fake-Acme-3": (1, 0)}
+    assert alerts == ["fake-Acme-3"]
+    assert (stats["new"], stats["visible_new"], stats["closed"]) == (1, 1, 0)
+    day = _day(conn, "Acme")
+    assert (day["fetch_status"], day["new_count"]) == ("error", 1)
 
 
 # ---------------------------------------------------------------------------
 # mark_stale_jobs can be limited to companies that were really fetched
 # ---------------------------------------------------------------------------
-def test_mark_stale_jobs_default_closes_every_old_job(empty_db_conn):
-    _seed(empty_db_conn, "A", [1], hours_old=200)
-    _seed(empty_db_conn, "B", [1], hours_old=200)
-    _seed(empty_db_conn, "C", [1], hours_old=1)
+def test_mark_stale_jobs_default_closes_every_old_job(db_conn):
+    _seed(db_conn, "A", [1], hours_old=200)
+    _seed(db_conn, "B", [1], hours_old=200)
+    _seed(db_conn, "C", [1], hours_old=1)
 
-    closed = mark_stale_jobs(empty_db_conn, hours=96)
-    empty_db_conn.commit()
+    closed = mark_stale_jobs(db_conn, hours=96)
+    db_conn.commit()
 
     assert closed == 2
-    assert _state(empty_db_conn, "A") == {"fake-A-1": (0, 0)}
-    assert _state(empty_db_conn, "B") == {"fake-B-1": (0, 0)}
-    assert _state(empty_db_conn, "C") == {"fake-C-1": (1, 0)}
+    assert _state(db_conn, "A") == {"fake-A-1": (0, 0)}
+    assert _state(db_conn, "B") == {"fake-B-1": (0, 0)}
+    assert _state(db_conn, "C") == {"fake-C-1": (1, 0)}
 
 
-def test_mark_stale_jobs_only_touches_the_given_companies(empty_db_conn):
-    _seed(empty_db_conn, "Fetched", [1], hours_old=200)
-    _seed(empty_db_conn, "Failed", [1], hours_old=200)
+def test_mark_stale_jobs_only_touches_the_given_companies(db_conn):
+    _seed(db_conn, "Fetched", [1], hours_old=200)
+    _seed(db_conn, "Failed", [1], hours_old=200)
 
-    closed = mark_stale_jobs(empty_db_conn, hours=96, companies={"Fetched"})
-    empty_db_conn.commit()
+    closed = mark_stale_jobs(db_conn, hours=96, companies={"Fetched"})
+    db_conn.commit()
 
     assert closed == 1
-    assert _state(empty_db_conn, "Fetched") == {"fake-Fetched-1": (0, 0)}
-    assert _state(empty_db_conn, "Failed") == {"fake-Failed-1": (1, 0)}
+    assert _state(db_conn, "Fetched") == {"fake-Fetched-1": (0, 0)}
+    assert _state(db_conn, "Failed") == {"fake-Failed-1": (1, 0)}
 
 
-def test_mark_stale_jobs_with_no_companies_closes_nothing(empty_db_conn):
-    _seed(empty_db_conn, "Failed", [1], hours_old=200)
+def test_mark_stale_jobs_with_no_companies_closes_nothing(db_conn):
+    _seed(db_conn, "Failed", [1], hours_old=200)
 
-    assert mark_stale_jobs(empty_db_conn, hours=96, companies=set()) == 0
-    assert _state(empty_db_conn, "Failed") == {"fake-Failed-1": (1, 0)}
+    assert mark_stale_jobs(db_conn, hours=96, companies=set()) == 0
+    assert _state(db_conn, "Failed") == {"fake-Failed-1": (1, 0)}
 
 
-def test_mark_stale_jobs_handles_more_companies_than_sqlite_variables(empty_db_conn):
-    _seed(empty_db_conn, "Needle", [1], hours_old=200)
+def test_mark_stale_jobs_handles_more_companies_than_sqlite_variables(db_conn):
+    _seed(db_conn, "Needle", [1], hours_old=200)
     many = {f"Company {i}" for i in range(2500)} | {"Needle"}
 
-    assert mark_stale_jobs(empty_db_conn, hours=96, companies=many) == 1
+    assert mark_stale_jobs(db_conn, hours=96, companies=many) == 1
 
 
-def test_company_with_two_boards_counts_as_read_only_when_both_are(monkeypatch, sweep):
-    """One name can have two boards (or an API board and a browser page). If
-    either read fails, the other board's success must not stand in for it."""
-    run, conn = sweep
-    _seed(conn, "SplitCo", [1, 2], hours_old=200, missing=2)
+def test_company_with_two_boards_closes_only_when_both_are_read(monkeypatch, db_conn):
+    """One name can have two boards. Neither board alone says what is gone."""
+    _seed(db_conn, "SplitCo", [1, 2, 3], missing=1)
 
     class ByBoard:
+        broken = True
+
         def fetch(self, company):
-            if company["slug"] == "broken":
-                raise ScrapeError("HTTP 500", status=500)
-            return FetchResult([_raw_job("SplitCo", 1)], complete=True)
+            if company["slug"] == "second" and self.broken:
+                raise ScrapeError("HTTP 404", status=404)
+            n = 1 if company["slug"] == "first" else 2
+            return FetchResult([_raw_job("SplitCo", n)])
 
-    companies = [{"name": "SplitCo", "ats": "fake", "slug": slug, "tier": 1}
-                 for slug in ("good", "broken")]
-    monkeypatch.setattr(scrape_orchestrator, "COMPANIES", companies)
-    monkeypatch.setattr(scrape_orchestrator, "SCRAPERS", {"fake": ByBoard()})
-    monkeypatch.setattr(scrape_orchestrator, "_load_scrapers", lambda: None)
+    board = ByBoard()
+    monkeypatch.setattr(scrape_orchestrator, "COMPANIES", [
+        {"name": "SplitCo", "ats": "greenhouse", "slug": slug, "tier": 1}
+        for slug in ("first", "second")])
+    monkeypatch.setattr(scrape_orchestrator, "SCRAPERS", {"greenhouse": board})
 
-    stats = run_scrape(conn, mode="fast")
+    run_scrape(db_conn)
+    assert _state(db_conn, "SplitCo")["fake-SplitCo-3"] == (1, 1)
 
-    assert stats["errors"] == 1
-    assert _state(conn, "SplitCo") == {"fake-SplitCo-1": (1, 0), "fake-SplitCo-2": (1, 2)}
+    board.broken = False
+    stats = run_scrape(db_conn)
+    assert stats["closed"] == 1
+    assert _state(db_conn, "SplitCo") == {
+        "fake-SplitCo-1": (1, 0), "fake-SplitCo-2": (1, 0), "fake-SplitCo-3": (0, 2)}
 
 
 def test_api_board_success_does_not_cover_a_failed_playwright_page(monkeypatch, sweep):
     run, conn = sweep
-    _seed(conn, "Dual Co", [1, 2], hours_old=200, missing=2)
-    _pw_sweep(monkeypatch, failed={"Dual Co"})
+    _seed(conn, "Dual Co", [1, 2], missing=1)
+    _browser(monkeypatch, {"Dual Co": ScrapeError("page", status=404)})
 
-    stats, _ = run({"Dual Co": FetchResult([_raw_job("Dual Co", 1)], complete=True)})
+    stats = run({"Dual Co": FetchResult([_raw_job("Dual Co", 1)])})
 
     assert stats["errors"] == 1
-    assert _state(conn, "Dual Co") == {"fake-Dual Co-1": (1, 0), "fake-Dual Co-2": (1, 2)}
+    assert _state(conn, "Dual Co") == {"fake-Dual Co-1": (1, 0), "fake-Dual Co-2": (1, 1)}
+
+
+@pytest.mark.parametrize("second_body, status", [
+    ({"error": "temporarily unavailable"}, "error"),
+    ({"jobs": [{"id": 1, "title": "Kept"},
+               {"id": 2, "title": "Unreadable", "departments": [None]}]}, "partial"),
+])
+def test_bad_greenhouse_body_never_closes(monkeypatch, db_conn, second_body, status):
+    bodies = [{"jobs": [{"id": 1, "title": "Kept"}, {"id": 2, "title": "Unreadable"}]},
+              second_body, second_body]
+
+    class Response:
+        status_code = 200
+        headers: dict = {}
+
+        def json(self):
+            return bodies.pop(0)
+
+    monkeypatch.setattr(scraper_utils.requests, "request",
+                        lambda method, url, **kwargs: Response())
+    monkeypatch.setattr(scrape_orchestrator, "COMPANIES", [
+        {"name": "Acme", "ats": "greenhouse", "slug": "acme", "tier": 1}])
+    monkeypatch.setattr(scrape_orchestrator, "SCRAPERS", {"greenhouse": greenhouse})
+
+    for _ in range(3):
+        run_scrape(db_conn)
+
+    assert _state(db_conn, "Acme") == {"gh-acme-1": (1, 0), "gh-acme-2": (1, 0)}
+    row = db_conn.execute("SELECT fetch_status FROM company_daily").fetchone()
+    assert row[0] == status
+
+
+def test_scheduled_workflow_turns_the_browser_stage_on():
+    workflow = Path(__file__).resolve().parents[2] / ".github/workflows/scrape-and-deploy.yml"
+    text = workflow.read_text(encoding="utf-8")
+    step = text.split("Scrape all boards", 1)[1].split("- name:", 1)[0]
+    assert "SCRAPE_BROWSER: '1'" in step
+
+
+@pytest.mark.parametrize("partial, alerted", [(2, True), (1, False)])
+def test_partly_read_boards_raise_the_error_rate_alert(monkeypatch, sweep, partial, alerted):
+    """A partial read is not a failed fetch, but the company was not read."""
+    from alerts import notifier
+
+    run, _conn = sweep
+    sent = []
+    monkeypatch.setattr(notifier, "_send_discord_message", sent.append)
+
+    stats = run({f"Co{i}": FetchResult([], complete=i >= partial) for i in range(10)})
+
+    assert (stats["errors"], stats["unread"]) == (0, partial)
+    assert bool(sent) is alerted
 
 
 # ---------------------------------------------------------------------------
@@ -620,7 +751,8 @@ def _run_configured_company(monkeypatch, conn, name, outcome):
     monkeypatch.setattr(scrape_orchestrator, "get_batch", lambda _c: [company])
     # Registered under the API names only, as in a real run: a company still
     # marked for the browser would be skipped here.
-    scraper = _FakeScraper({name: outcome})
+    scraper = _FakeModule()
+    scraper.outcomes = {name: outcome}
     monkeypatch.setattr(scrape_orchestrator, "SCRAPERS",
                         {"greenhouse": scraper, "ashby": scraper})
     monkeypatch.setattr(scrape_orchestrator, "_load_scrapers", lambda: None)
@@ -639,9 +771,9 @@ def _application_status(conn, ext_id):
 
 
 @pytest.mark.parametrize("name,stored_name", _MOVED)
-def test_old_browser_rows_close_after_three_complete_api_reads(
-        monkeypatch, empty_db_conn, name, stored_name):
-    conn = empty_db_conn
+def test_old_browser_rows_close_after_two_complete_api_reads(
+        monkeypatch, db_conn, name, stored_name):
+    conn = db_conn
     old = _seed_browser_row(conn, stored_name, hours_old=1)
     board = FetchResult([_raw_job(name, 1)], complete=True)
 
@@ -650,20 +782,24 @@ def test_old_browser_rows_close_after_three_complete_api_reads(
         _run_configured_company(monkeypatch, conn, name, board)
         active.append(_is_active(conn, old))
 
-    assert active == [1, 1, 0]
+    assert active == [1, 0, 0]
     assert _is_active(conn, f"fake-{name}-1") == 1
     assert _application_status(conn, old) == "applied"
 
 
 @pytest.mark.parametrize("name,stored_name", _MOVED)
-def test_old_browser_rows_unseen_for_days_close_on_the_first_complete_read(
-        monkeypatch, empty_db_conn, name, stored_name):
-    conn = empty_db_conn
+def test_old_browser_rows_unseen_for_days_still_need_two_complete_reads(
+        monkeypatch, db_conn, name, stored_name):
+    conn = db_conn
     old = _seed_browser_row(conn, stored_name, hours_old=200)
 
-    _run_configured_company(monkeypatch, conn, name,
-                            FetchResult([_raw_job(name, 1)], complete=True))
+    board = FetchResult([_raw_job(name, 1)], complete=True)
 
+    _run_configured_company(monkeypatch, conn, name, board)
+    assert _is_active(conn, old) == 1
+    stats = _run_configured_company(monkeypatch, conn, name, board)
+
+    assert stats["closed"] == 1
     assert _is_active(conn, old) == 0
     assert _application_status(conn, old) == "applied"
 
@@ -674,8 +810,8 @@ def test_old_browser_rows_unseen_for_days_close_on_the_first_complete_read(
 ], ids=["failed", "partial"])
 @pytest.mark.parametrize("name,stored_name", _MOVED)
 def test_old_browser_rows_stay_while_the_api_board_cannot_be_read(
-        monkeypatch, empty_db_conn, name, stored_name, outcome):
-    conn = empty_db_conn
+        monkeypatch, db_conn, name, stored_name, outcome):
+    conn = db_conn
     old = _seed_browser_row(conn, stored_name, hours_old=200)
 
     for _ in range(3):

@@ -51,7 +51,7 @@ def fetch(company: dict) -> FetchResult:
 
     Raises ScrapeError when any request fails (a 404 means the company config
     is wrong). complete is True only when every posting the board reports was
-    read.
+    read and parsed.
     """
     slug = company.get("slug", "")
     instance = company.get("wd_instance", "wd5")
@@ -73,11 +73,11 @@ def fetch(company: dict) -> FetchResult:
         resp = http_request("POST", api_url, json=payload, headers=dict(HEADERS),
                             timeout=TIMEOUT, company=name, ats="workday")
         data = response_json(resp, company=name, ats="workday")
-        if not isinstance(data, dict):
+        if not isinstance(data, dict) or not isinstance(data.get("jobPostings"), list):
             raise ScrapeError(f"Workday [{name}] unexpected response shape",
                               company=name, ats="workday", status=resp.status_code)
 
-        postings = data.get("jobPostings") or []
+        postings = data["jobPostings"]
         if offset == 0:
             total = data.get("total") or 0
             if total < len(postings):
@@ -97,7 +97,9 @@ def fetch(company: dict) -> FetchResult:
         if offset >= min(total, max_postings):
             break
 
-    complete = read >= total
+    # Count distinct parsed postings, not rows: when pages shift between
+    # requests one posting repeats and another is skipped.
+    complete = len(jobs) >= total
     log.info("Workday [%s] read %d of %d postings (%d unique, complete=%s)",
              name, read, total, len(jobs), complete)
     return FetchResult(jobs, complete=complete, total_reported=total)

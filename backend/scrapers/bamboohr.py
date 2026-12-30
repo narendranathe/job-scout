@@ -69,7 +69,9 @@ def fetch(company: dict) -> FetchResult:
         except Exception as e:
             log.warning("BambooHR [%s] parse error: %s", name, e)
             continue
-    return FetchResult(jobs, complete=True, total_reported=len(raw_jobs))
+    # A posting that did not parse is still listed, so it must not be closed.
+    return FetchResult(jobs, complete=len(jobs) == len(raw_jobs),
+                       total_reported=len(raw_jobs))
 
 
 def scrape(company: dict) -> Generator[dict, None, None]:
