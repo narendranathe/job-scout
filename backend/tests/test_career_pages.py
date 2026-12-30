@@ -587,3 +587,28 @@ def test_statestreet_child_sitemap_that_fails_is_a_failed_read(site):
 
     with pytest.raises(ScrapeError):
         career_pages.fetch(STATE_STREET)
+
+
+# ---------------------------------------------------------------------------
+# The public feed carries no text from these pages
+# ---------------------------------------------------------------------------
+
+
+def test_the_feed_leaves_out_the_text_of_career_page_postings(tmp_db, db_conn):
+    from export_data import export
+
+    for ext_id, ats in (("page-1", "careers_page"), ("gh-1", "greenhouse")):
+        upsert_job(db_conn, {
+            "external_id": ext_id, "title": "Senior Data Engineer", "company": ext_id,
+            "description": "Python SQL Spark Airflow. We use MCP.", "url": "https://x.test/1",
+            "ats": ats, "relevance_score": 0.9, "matched_skills": ["python"]})
+    db_conn.commit()
+
+    jobs = {j["external_id"]: j for j in export(tmp_db, None)["jobs"]}
+
+    assert jobs["page-1"]["description"] == ""
+    assert jobs["gh-1"]["description"].startswith("Python SQL")
+    # Worked out from the text before it is left out.
+    assert jobs["page-1"]["rare_skill_hits"] == jobs["gh-1"]["rare_skill_hits"] != []
+    stored = db_conn.execute("SELECT description FROM jobs WHERE external_id = 'page-1'").fetchone()
+    assert stored[0].startswith("Python SQL")
