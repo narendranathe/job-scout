@@ -9,6 +9,7 @@ import re
 import logging
 from config.profile import PROFILE
 from config.companies import RELEVANT_TITLE_KEYWORDS, EXCLUDE_TITLE_KEYWORDS
+from core.sponsorship import NOT_PROVIDED, OFFERED, detect_sponsorship
 
 log = logging.getLogger(__name__)
 
@@ -265,10 +266,15 @@ class RelevanceEngine:
 
         # ── Sponsorship (8%) — symmetric reward / penalty per issue #11 ──
         if self.needs_sponsor:
-            if _detects_sponsorship(text):
+            # The value stored at ingest, which read the whole description. A
+            # job that was never stored is read the same way here.
+            stated = job.get("sponsorship")
+            if stated is None:
+                stated = detect_sponsorship(job.get("description"), job.get("title"))
+            if stated == OFFERED:
                 score += SPONSORSHIP_WEIGHT
                 points["sponsorship"] = SPONSORSHIP_WEIGHT
-            elif _detects_no_sponsorship(text):
+            elif stated == NOT_PROVIDED:
                 score -= SPONSORSHIP_WEIGHT
                 points["sponsorship"] = -SPONSORSHIP_WEIGHT
 
@@ -347,18 +353,3 @@ def _skill_match(skill: str, text: str) -> bool:
     # Word boundary match to avoid false positives (e.g. 'r' matching 'programmer')
     pattern = rf'\b{re.escape(skill)}\b'
     return bool(re.search(pattern, text))
-
-
-def _detects_sponsorship(text: str) -> bool:
-    return any(kw in text for kw in [
-        "visa sponsor", "h1b", "h-1b", "sponsorship available",
-        "immigration support", "work visa",
-    ])
-
-
-def _detects_no_sponsorship(text: str) -> bool:
-    return any(kw in text for kw in [
-        "no sponsorship", "not sponsor", "unable to sponsor",
-        "without sponsorship", "citizen only", "clearance required",
-        "permanent resident", "us citizen",
-    ])

@@ -204,3 +204,29 @@ def test_feed_lists_up_to_a_thousand_jobs_highest_scores_first(tmp_path):
     assert data["total_active"] == 1005
     assert not ids & {f"cap-{n}" for n in range(5)}
     assert "cap-1004" in ids
+
+
+# ---------------------------------------------------------------------------
+# What a posting says about visa sponsorship is a fact about the posting
+# ---------------------------------------------------------------------------
+
+def test_the_feed_carries_every_value_and_counts_only_offers(tmp_path):
+    from export_data import export
+    from storage.db import get_conn, init_db, upsert_job
+
+    db_path = str(tmp_path / "t.db")
+    init_db(db_path)
+    conn = get_conn(db_path)
+    upsert_job(conn, _job("not-provided", sponsorship=-1))
+    upsert_job(conn, _job("silent", sponsorship=0))
+    upsert_job(conn, _job("offered", sponsorship=1))
+    conn.commit()
+    conn.close()
+
+    data = export(db_path, str(tmp_path / "out.json"))
+
+    # The posting that refuses is listed like any other, with its value.
+    assert {j["external_id"]: j["sponsorship"] for j in data["jobs"]} == {
+        "not-provided": -1, "silent": 0, "offered": 1}
+    assert data["stats"]["h1b_pct"] == 33
+

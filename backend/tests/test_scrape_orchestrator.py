@@ -212,6 +212,19 @@ def test_run_scrape_stores_every_posting(sweep):
     assert not conn.in_transaction
 
 
+def test_the_first_sweep_detects_sponsorship_again_on_every_stored_row(sweep):
+    """Also on the rows of a board that cannot be read this time."""
+    run, conn = sweep
+    upsert_job(conn, {**_raw_job("Down", 1), "sponsorship": 1,
+                      "description": "This role does not offer visa sponsorship."})
+    conn.commit()
+
+    run({"Down": ScrapeError("boom", status=500)})
+
+    row = conn.execute("SELECT sponsorship FROM jobs").fetchone()
+    assert row[0] == -1
+
+
 def test_failed_fetch_does_not_close_postings(sweep):
     run, conn = sweep
     _seed(conn, "DownCo", [1, 2], hours_old=200, missing=1)

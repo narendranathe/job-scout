@@ -23,6 +23,7 @@ import pytest
 import requests
 
 import alerts
+from core import ingest
 from storage.db import get_conn, meta_get, upsert_job
 
 BACKEND = Path(__file__).resolve().parents[1]
@@ -779,6 +780,25 @@ def test_the_sponsorship_setting_leaves_out_postings_that_say_not_provided(
     # Run logs can be public, so they do not say the preference is on.
     said = " ".join(r.getMessage() for r in caplog.records if r.name.startswith("alerts"))
     assert said and "sponsor" not in said.lower()
+
+
+def test_the_setting_follows_what_ingest_read_in_the_posting(running, discord, monkeypatch):
+    monkeypatch.setenv("ALERT_OPTIONS", "skip-no-sponsorship")
+    company = {"name": "Acme", "ats": "greenhouse", "slug": "acme", "tier": "platinum"}
+    conn = get_conn(running)
+    for ext_id, text in (("refuses", "This role does not offer visa sponsorship."),
+                         ("offers", "Visa sponsorship is available.")):
+        ingest.ingest_posting(conn, {
+            "external_id": ext_id, "title": "Senior Data Engineer", "location": "Remote",
+            "url": f"https://jobs.example.test/{ext_id}", "description": f"<p>{text}</p>",
+        }, company)
+        conn.execute("UPDATE jobs SET relevance_score = 0.8 WHERE external_id = ?", (ext_id,))
+    conn.commit()
+    conn.close()
+
+    _send(running)
+
+    assert [e["url"].rsplit("/", 1)[1] for e in discord.messages[0]["embeds"]] == ["offers"]
 
 
 def test_the_first_count_follows_the_sponsorship_setting(tmp_db, discord, monkeypatch):

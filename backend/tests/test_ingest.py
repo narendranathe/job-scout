@@ -182,3 +182,84 @@ def test_backfill_clean_descriptions_is_idempotent(db_conn):
     db_conn.execute("UPDATE jobs SET description = '<b>later</b>'")
     assert ingest.backfill_clean_descriptions(db_conn) == 0
     assert _row(db_conn, "gh-acme-0")["description"] == "<b>later</b>"
+
+
+# --- what the posting says about visa sponsorship ----------------------------
+
+REFUSAL = "We are unable to sponsor visas for this position."
+
+
+def _sponsorship(conn, external_id="gh-acme-1"):
+    return _row(conn, external_id)["sponsorship"]
+
+
+@pytest.mark.parametrize("description, stored", [
+    (f"<p>{REFUSAL}</p>", -1),
+    ("<p>This role does not offer visa sponsorship.</p>", -1),
+    ("<p>Visa sponsorship is available.</p>", 1),
+    ("<p>Python and SQL.</p>", 0),
+    ("<p>US citizenship and a security clearance are required.</p>", 0),
+])
+def test_ingest_stores_what_the_posting_says(db_conn, description, stored):
+    ingest.ingest_posting(db_conn, _raw(description=description), COMPANY)
+    assert _sponsorship(db_conn) == stored
+
+
+def test_ingest_checks_the_whole_description_and_stores_a_shortened_copy(db_conn):
+    long = "<p>" + "We build data pipelines. " * 600 + f"</p><p>{REFUSAL}</p>"
+    ingest.ingest_posting(db_conn, _raw(description=long), COMPANY)
+    row = _row(db_conn, "gh-acme-1")
+    assert row["sponsorship"] == -1
+    assert len(row["description"]) <= 8000
+    assert "sponsor" not in row["description"]
+    # The same posting read again is not a change.
+    assert ingest.ingest_posting(db_conn, _raw(description=long), COMPANY) == "unchanged"
+
+
+def test_the_company_name_says_nothing_about_sponsorship(db_conn):
+    company = {**COMPANY, "name": "H1B Visa Sponsor Partners"}
+    ingest.ingest_posting(db_conn, _raw(), company)
+    assert _sponsorship(db_conn) == 0
+
+
+def test_the_title_tells_whom_a_refusal_is_for(db_conn):
+    text = "<p>We cannot sponsor visas for interns.</p>"
+    ingest.ingest_posting(db_conn, _raw(1, description=text), COMPANY)
+    ingest.ingest_posting(db_conn, _raw(2, "Data Engineering Intern", description=text), COMPANY)
+    assert (_sponsorship(db_conn, "gh-acme-1"), _sponsorship(db_conn, "gh-acme-2")) == (0, -1)
+
+
+def _stored_before(conn, external_id, description, value, title="Senior Data Engineer"):
+    """A row as an earlier version stored it, with a value from its phrase lists."""
+    upsert_job(conn, {**_raw(title=title, description=description),
+                      "external_id": external_id, "sponsorship": value})
+    conn.commit()
+
+
+def test_a_mislabelled_row_is_corrected_the_next_time_it_is_listed(db_conn):
+    text = "This role does not offer visa sponsorship."
+    _stored_before(db_conn, "gh-acme-1", text, 1)
+    assert ingest.ingest_posting(db_conn, _raw(description=text), COMPANY) == "updated"
+    assert _sponsorship(db_conn) == -1
+
+
+def test_stored_rows_are_detected_again_once(db_conn):
+    refusal = "This role does not offer visa sponsorship."
+    _stored_before(db_conn, "was-offered", refusal, 1)
+    _stored_before(db_conn, "was-silent", REFUSAL, 0)
+    _stored_before(db_conn, "was-guessed", "Python and SQL.", 1)
+    _stored_before(db_conn, "offers", "Visa sponsorship is available.", 1)
+    db_conn.execute("UPDATE jobs SET is_active = 0 WHERE external_id = 'was-silent'")
+    db_conn.commit()
+
+    assert ingest.backfill_sponsorship(db_conn, batch=2) == 3
+
+    values = dict(db_conn.execute("SELECT external_id, sponsorship FROM jobs").fetchall())
+    assert values == {"was-offered": -1, "was-silent": -1, "was-guessed": 0, "offers": 1}
+    assert not db_conn.in_transaction
+    # Once per database: a value set afterwards is left alone.
+    db_conn.execute("UPDATE jobs SET sponsorship = 1 WHERE external_id = 'was-offered'")
+    db_conn.commit()
+    assert ingest.backfill_sponsorship(db_conn) == 0
+    assert _sponsorship(db_conn, "was-offered") == 1
+

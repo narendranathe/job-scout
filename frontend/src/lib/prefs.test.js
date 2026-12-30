@@ -7,6 +7,9 @@ import {
   saveTheme,
   readSort,
   saveSort,
+  HIDE_NO_SPONSORSHIP_KEY,
+  readHideNoSponsorship,
+  saveHideNoSponsorship,
   tabFromHash,
   readTabFromLocation,
   writeTabHash,
@@ -169,3 +172,24 @@ describe('lib/prefs: tab in the URL hash', () => {
     expect(() => writeTabHash('vault', null)).not.toThrow()
   })
 })
+
+describe('lib/prefs: hiding postings without sponsorship', () => {
+  it('is off when nothing is saved or the saved value is unknown', () => {
+    expect(readHideNoSponsorship(memoryStorage())).toBe(false)
+    expect(readHideNoSponsorship(memoryStorage({ [HIDE_NO_SPONSORSHIP_KEY]: 'yes' }))).toBe(false)
+  })
+
+  it('remembers the choice either way', () => {
+    const storage = memoryStorage()
+    saveHideNoSponsorship(true, storage)
+    expect(readHideNoSponsorship(storage)).toBe(true)
+    saveHideNoSponsorship(false, storage)
+    expect(readHideNoSponsorship(storage)).toBe(false)
+  })
+
+  it('blocked storage reads as off and never throws', () => {
+    expect(readHideNoSponsorship(blockedStorage())).toBe(false)
+    expect(() => saveHideNoSponsorship(true, blockedStorage())).not.toThrow()
+  })
+})
+

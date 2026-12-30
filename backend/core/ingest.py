@@ -5,26 +5,22 @@ anyone's profile. A posting closes only when its company's board was read
 successfully and in full and no longer lists it, on two such reads in a row.
 A board type that is switched off is never read, so its postings close by age.
 
-Only backfill_clean_descriptions commits. For the rest the caller owns the
+Only the two backfill functions commit. For the rest the caller owns the
 transaction.
 """
 import hashlib
 import sqlite3
 from datetime import datetime, timedelta, timezone
 
+from core.sponsorship import detect_sponsorship
 from scrapers.utils import html_to_text, parse_salary
 from search.taxonomy import normalise_title
 from storage.db import meta_get, meta_set, upsert_job
 
 _TIERS = ("platinum", "tier1", "tier2", "tier3")
 _TEXT_FIELDS = ("location", "department", "url", "posted_at")
-
-
-def _detect_sponsorship(job: dict) -> bool:
-    text = ((job.get("description") or "") + " " + (job.get("company") or "")).lower()
-    pos = any(kw in text for kw in ["visa sponsor", "h1b", "h-1b", "sponsorship available"])
-    neg = any(kw in text for kw in ["no sponsorship", "not sponsor", "unable to sponsor"])
-    return pos and not neg
+# Characters of a description that are stored.
+_DESCRIPTION_CHARS = 8000
 
 
 def _tier_label(tier) -> str:
@@ -62,7 +58,10 @@ def ingest_posting(conn: sqlite3.Connection, raw: dict, company: dict) -> str:
     job["company"] = company["name"]
     job["ats"] = company.get("ats") or job.get("ats", "")
     job["tier"] = _tier_label(company.get("tier", job.get("tier")))
-    job["description"] = html_to_text(job.get("description"))
+    full_text = html_to_text(job.get("description"), cap=None)
+    # A refusal often closes a long posting, so this reads all of it.
+    job["sponsorship"] = detect_sponsorship(full_text, title)
+    job["description"] = full_text[:_DESCRIPTION_CHARS].rstrip()
     job["norm_title"] = normalise_title(title)
     job["is_remote"] = bool(job.get("is_remote"))
 
@@ -73,7 +72,6 @@ def ingest_posting(conn: sqlite3.Connection, raw: dict, company: dict) -> str:
         if low:
             salary_min, salary_max = low, high
     job["salary_min"], job["salary_max"] = salary_min, salary_max
-    job["sponsorship"] = _detect_sponsorship(job)
 
     return upsert_job(conn, job)
 
@@ -198,3 +196,33 @@ def backfill_clean_descriptions(conn: sqlite3.Connection, batch: int = 500) -> i
     meta_set(conn, "descriptions_cleaned", "1")
     conn.commit()
     return rewritten
+
+
+def backfill_sponsorship(conn: sqlite3.Connection, batch: int = 500) -> int:
+    """Detect sponsorship again on rows stored by the earlier phrase lists.
+
+    Once per database, from the stored text. That text is shortened, so the next
+    fetch of a posting, which reads all of it, has the last word. Commits after
+    each batch. Returns the number of rows changed.
+    """
+    if meta_get(conn, "sponsorship_redetected"):
+        return 0
+    changed = 0
+    last_id = 0
+    while True:
+        rows = conn.execute(
+            "SELECT id, title, description, sponsorship FROM jobs WHERE id > ? "
+            "ORDER BY id LIMIT ?", (last_id, batch),
+        ).fetchall()
+        if not rows:
+            break
+        for job_id, title, description, stored in rows:
+            value = detect_sponsorship(description, title)
+            if value != stored:
+                conn.execute("UPDATE jobs SET sponsorship = ? WHERE id = ?", (value, job_id))
+                changed += 1
+        last_id = rows[-1][0]
+        conn.commit()
+    meta_set(conn, "sponsorship_redetected", "1")
+    conn.commit()
+    return changed

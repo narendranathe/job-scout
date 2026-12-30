@@ -14,6 +14,7 @@ from statistics import quantiles
 
 from core import visibility
 from core.relevance import engine_for
+from core.sponsorship import OFFERED
 
 try:
     from config.profile import RARE_SKILLS_WATCH
@@ -182,7 +183,7 @@ def export(db_path: str = DB_PATH, output_path: str = None, cycle_counter: int =
     remote_n = sum(1 for j in jobs if j.get("is_remote"))
     salaries = [j["salary_max"] for j in jobs if j.get("salary_max") and j["salary_max"] > 0]
     avg_sal = round(sum(salaries) / len(salaries)) if salaries else 0
-    h1b_n = sum(1 for j in jobs if j.get("sponsorship"))
+    h1b_n = sum(1 for j in jobs if j.get("sponsorship") == OFFERED)
     rare_n = sum(1 for j in jobs if j.get("rare_skill_hits"))
 
     ats_c = Counter(j.get("ats", "unknown") for j in jobs)

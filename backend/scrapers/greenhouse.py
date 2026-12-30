@@ -70,7 +70,7 @@ def fetch(company: dict) -> FetchResult:
                 "company": name,
                 "location": location,
                 "department": department,
-                "description": full_text[:8000],
+                "description": full_text,
                 "url": _posting_url(job, slug, job_id),
                 "ats": "greenhouse",
                 "is_remote": is_remote(location, title, full_text),

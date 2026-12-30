@@ -299,6 +299,7 @@ def run_scrape(conn, *, mode: str = "fast", status_broker=None) -> dict:
     }
     try:
         ingest.backfill_clean_descriptions(conn)
+        ingest.backfill_sponsorship(conn)
         visibility.register(conn)
         engine = engine_for(conn)
         run_id = start_run(conn)
