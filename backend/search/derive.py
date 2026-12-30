@@ -42,6 +42,18 @@ def _derive_row(conn: sqlite3.Connection, row, taxonomy: Taxonomy) -> None:
     )
 
 
+def refresh_frequencies(conn: sqlite3.Connection) -> None:
+    """Recompute skill_df and meta.corpus_n over active rows. The caller commits."""
+    conn.execute("DELETE FROM skill_df")
+    conn.execute(
+        "INSERT INTO skill_df(skill, df) "
+        "SELECT s.skill, COUNT(DISTINCT s.job_id) FROM job_skill s JOIN jobs j ON j.id = s.job_id "
+        "WHERE j.is_active = 1 GROUP BY s.skill"
+    )
+    active = conn.execute("SELECT COUNT(*) FROM jobs WHERE is_active = 1").fetchone()[0]
+    meta_set(conn, "corpus_n", str(active))
+
+
 def derive_pending(conn: sqlite3.Connection, batch: int = 1000,
                    taxonomy: Taxonomy | None = None) -> int:
     """Derive every row that is new, changed or from an older DERIVE_VERSION.
@@ -66,14 +78,7 @@ def derive_pending(conn: sqlite3.Connection, batch: int = 1000,
         conn.commit()
         derived += len(rows)
 
-    conn.execute("DELETE FROM skill_df")
-    conn.execute(
-        "INSERT INTO skill_df(skill, df) "
-        "SELECT s.skill, COUNT(DISTINCT s.job_id) FROM job_skill s JOIN jobs j ON j.id = s.job_id "
-        "WHERE j.is_active = 1 GROUP BY s.skill"
-    )
-    active = conn.execute("SELECT COUNT(*) FROM jobs WHERE is_active = 1").fetchone()[0]
-    meta_set(conn, "corpus_n", str(active))
+    refresh_frequencies(conn)
     meta_set(conn, "taxonomy_version", str(taxonomy.version))
     conn.commit()
     return derived
