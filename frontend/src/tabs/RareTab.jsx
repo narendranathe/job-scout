@@ -5,15 +5,18 @@
  */
 import { useState, useEffect } from "react";
 import { LogoImg } from "../components/LogoImg.jsx";
-import { ATS_META } from "../lib/jobConstants.js";
+import { HiddenNote } from "../components/HiddenNote.jsx";
+import { ATS_META, offersSponsorship, refusesSponsorship, NO_SPONSORSHIP_NOTE } from "../lib/jobConstants.js";
 import { fmtSal, timeAgo } from "../lib/format.js";
 import { FONT_DISPLAY } from "../lib/theme.js";
 
 export function RareTab({ state }) {
-  const { t, data, enriched } = state;
-  const rareJobs = enriched
+  const { t, data, enriched, hideRefusals, changeHideRefusals } = state;
+  const allRareJobs = enriched
     .filter(j => (j.rare_skill_hits||[]).length > 0)
     .sort((a,b) => (b.rare_skill_hits.length - a.rare_skill_hits.length) || ((b.relevance_score||0) - (a.relevance_score||0)));
+  const rareJobs = hideRefusals ? allRareJobs.filter(j => !refusesSponsorship(j)) : allRareJobs;
+  const hiddenCount = allRareJobs.length - rareJobs.length;
 
   const RARE_PAGE_SIZE = 80;
   const [visibleRareCount, setVisibleRareCount] = useState(RARE_PAGE_SIZE);
@@ -29,9 +32,12 @@ export function RareTab({ state }) {
           Watchlist: {(data?.jobs?.length ? Array.from(new Set(rareJobs.flatMap(j=>j.rare_skill_hits))) : []).join(" · ") || "—"}
         </div>
       </div>
+      <div style={{display:"flex",justifyContent:"flex-end",marginBottom:hiddenCount?10:0}}>
+        <HiddenNote count={hiddenCount} onShow={()=>changeHideRefusals(false)} t={t}/>
+      </div>
       {rareJobs.length === 0 ? (
         <div style={{textAlign:"center",padding:44,color:t.txM,fontSize:16}}>
-          No rare-skill jobs in the current corpus.
+          {hiddenCount ? "No other rare-skill jobs." : "No rare-skill jobs in the current corpus."}
         </div>
       ) : (
         <div style={{display:"flex",flexDirection:"column",gap:10}}>
@@ -47,7 +53,7 @@ export function RareTab({ state }) {
                       <span style={{fontSize:16,fontWeight:700,color:t.tx,fontFamily:FONT_DISPLAY}}>{j.title}</span>
                       <span style={{fontSize:13,color:t.txM}}>· {j.company}</span>
                       <span style={{fontSize:11,color:ats.c,fontWeight:700}}>{ats.l}</span>
-                      {j.sponsorship && <span title="JD mentions visa sponsorship" style={{color:t.vi,fontWeight:700,fontSize:13}}>H1B</span>}
+                      {offersSponsorship(j) && <span title="Posting says visa sponsorship is offered" style={{color:t.vi,fontWeight:700,fontSize:13}}>H1B</span>}
                     </div>
                     <div style={{display:"flex",gap:6,flexWrap:"wrap",marginTop:8}}>
                       {j.rare_skill_hits.map(s => (
@@ -60,6 +66,7 @@ export function RareTab({ state }) {
                       {j._loc.isRemote ? <span style={{color:t.ok,fontWeight:600}}>Remote</span> : <span>{j._loc.display||"—"}</span>}
                       {j.salary_max>0 && <span style={{color:t.wm,fontWeight:600}}>{fmtSal(j.salary_min)}–{fmtSal(j.salary_max)}</span>}
                       {j.posted_at && <span>{timeAgo(j.posted_at)}</span>}
+                      {refusesSponsorship(j) && <span style={{fontWeight:600}}>{NO_SPONSORSHIP_NOTE}</span>}
                     </div>
                   </div>
                   <div style={{display:"flex",alignItems:"center",gap:10,flexShrink:0}}>

@@ -39,7 +39,9 @@ import {
   ST_LABEL,
   JC_STYLES,
   isPlatinum,
-  likelySponsor,
+  offersSponsorship,
+  refusesSponsorship,
+  NO_SPONSORSHIP_NOTE,
   jobFitTone,
   skillsMatchedText,
   isInProcessStatus,
@@ -197,7 +199,8 @@ function _JobCard({
               {j._loc.isRemote && <span style={{color:t.ok,fontWeight:700}}>Remote</span>}
               {j.salary_max>0 && <span style={{color:t.wm,fontWeight:700}}>{fmtSal(j.salary_min)}–{fmtSal(j.salary_max)}</span>}
               {j.posted_at && <span style={{color:t.txM}}>{timeAgo(j.posted_at)}</span>}
-              {j.sponsorship && <span title="JD mentions visa sponsorship" style={{color:t.vi,fontWeight:700}}>H1B</span>}
+              {offersSponsorship(j) && <span title="Posting says visa sponsorship is offered" style={{color:t.vi,fontWeight:700}}>H1B</span>}
+              {refusesSponsorship(j) && <span style={{color:t.txM,fontWeight:600}}>{NO_SPONSORSHIP_NOTE}</span>}
               {(j.rare_skill_hits||[]).length>0 && <span title={`Rare skills: ${j.rare_skill_hits.join(", ")}`} style={{color:t.vi,fontWeight:700}}>Rare {j.rare_skill_hits.length}</span>}
             </div>
           </div>
@@ -218,7 +221,7 @@ function _JobCard({
           <ScoreBreakdown j={j} rubric={rubric} t={t}/>
           <div style={JC_STYLES.skillsRow}>
             {(j.matched_skills||[]).map(s => <Pill key={s} ch={s} t={t} big/>)}
-            {(j.sponsorship||likelySponsor(j)) && <Pill ch="Likely H1B" c={t.vi} t={t} big/>}
+            {offersSponsorship(j) && <Pill ch="H1B" c={t.vi} t={t} big/>}
           </div>
           {j.description && (
             <p style={{fontSize:15,color:t.txS,lineHeight:1.85,maxHeight:160,overflow:"hidden",margin:"10px 0"}}>

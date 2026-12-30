@@ -7,6 +7,7 @@
  * memoization survives App re-renders.
  */
 import { Chips } from "../components/Chips.jsx";
+import { HiddenNote } from "../components/HiddenNote.jsx";
 import { JobCard } from "../components/JobCard.jsx";
 import { EMPTY_ARR, EMPTY_OBJ } from "../lib/jobConstants.js";
 import CompanyAutocomplete from '../components/CompanyAutocomplete'
@@ -28,7 +29,8 @@ export function JobsTab({ state }) {
     opts, selRoles, setSelRoles, selExp, setSelExp,
     selStates, setSelStates, selCities, setSelCities, selATS, setSelATS,
     defaultResumeVersion, defaultHintDismissed, dismissDefaultHint, setTab,
-    fj, allJobs, xJ, visibleCount, setVisibleCount, PAGE_SIZE,
+    fj, listableCount, xJ, visibleCount, setVisibleCount, PAGE_SIZE,
+    hideRefusals, changeHideRefusals, hiddenCount,
     apps, statusByJob, coHistoryByCompany, bestMatchByJob, jobFitByJob,
     vdMapByJob, expandedByJob, pdfStateByJob,
     toggleCardOpen, saveApp, removeApp, markApplied,
@@ -73,6 +75,10 @@ export function JobsTab({ state }) {
           style={{padding:"12px 14px",borderRadius:9,border:`1.5px solid ${highCompOnly?t.ok:t.bd}`,background:highCompOnly?`${t.ok}12`:"transparent",color:highCompOnly?t.ok:t.txM,fontSize:15,fontWeight:600,cursor:"pointer",fontFamily:"inherit",whiteSpace:"nowrap"}}>
           $220K+
         </button>
+        <button onClick={()=>changeHideRefusals(!hideRefusals)} aria-pressed={hideRefusals}
+          style={{padding:"12px 14px",borderRadius:9,border:`1.5px solid ${hideRefusals?t.ac:t.bd}`,background:hideRefusals?t.acL:"transparent",color:hideRefusals?t.ac:t.txM,fontSize:15,fontWeight:600,cursor:"pointer",fontFamily:"inherit",whiteSpace:"nowrap"}}>
+          Hide no-sponsorship jobs
+        </button>
         <select value={selPosted} onChange={e=>setSelPosted(e.target.value)} style={selS}>
           <option value="All">Any Time</option><option value="24h">Last 24h</option>
           <option value="3d">Last 3 days</option><option value="7d">Last 7 days</option>
@@ -99,8 +105,9 @@ export function JobsTab({ state }) {
           </button>
         )}
         <span style={{fontSize:14,color:t.txM,fontWeight:600,marginLeft:"auto",whiteSpace:"nowrap"}}>
-          {q.trim() ? `${fj.length} match${fj.length!==1?"es":""}` : `${fj.length} of ${allJobs.length}`}
+          {q.trim() ? `${fj.length} match${fj.length!==1?"es":""}` : `${fj.length} of ${listableCount}`}
         </span>
+        <HiddenNote count={hiddenCount} onShow={()=>changeHideRefusals(false)} t={t}/>
       </div>
 
       {/* Expanded filters */}

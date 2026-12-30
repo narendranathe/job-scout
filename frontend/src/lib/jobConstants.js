@@ -122,16 +122,14 @@ export const isPlatinum = (job) => job?.tier === 'platinum';
 export const isHighComp = (job) => (job?.salary_max >= 220000) || isPlatinum(job);
 
 /**
- * Heuristic visa-sponsorship signal for a job that has no explicit
- * sponsorship flag. Looks for the obvious "we sponsor" phrases in the
- * description. Cheap; runs on every JobCard render — keep it short.
+ * What a posting says about visa sponsorship, as the feed gives it: 1 it is
+ * offered, -1 it says it is not provided, 0 silent or unclear. The backend
+ * works this out from the whole description; nothing is guessed here.
  */
-export function likelySponsor(job){
-  const text=((job.description||"")+" "+(job.company||"")).toLowerCase();
-  if(/no sponsorship|not sponsor|unable to sponsor|citizen only/.test(text))return false;
-  if(/visa sponsor|h1b|h-1b|sponsorship available/.test(text))return true;
-  return["uber","meta","google","amazon","apple","microsoft","netflix","stripe","anthropic","openai","datadog","snowflake","databricks","two sigma","citadel","bloomberg","capital one","palantir","coinbase"].includes((job.company||"").toLowerCase());
-}
+export const offersSponsorship = (job) => job?.sponsorship === 1;
+export const refusesSponsorship = (job) => job?.sponsorship === -1;
+/** The words on a card for a posting that rules sponsorship out. */
+export const NO_SPONSORSHIP_NOTE = "No sponsorship stated as available";
 
 // ─── Dream company ranking (41 entries, personal priority order) ─────────────
 export const DREAM_COMPANY_RANK = Object.freeze({

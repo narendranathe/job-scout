@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest'
-import { jobFitTone, skillsMatchedText, isInProcessStatus, statusPill } from './jobConstants.js'
+import {
+  jobFitTone, skillsMatchedText, isInProcessStatus, statusPill, offersSponsorship, refusesSponsorship,
+} from './jobConstants.js'
 
 const theme = { ok: '#0a0', wm: '#fa0', er: '#a00' }
 
@@ -81,3 +83,17 @@ describe('application status helpers', () => {
     expect(statusPill('removed')).toBe(null)
   })
 })
+
+describe('what a posting says about visa sponsorship', () => {
+  it('reads only the value in the feed', () => {
+    expect([-1, 0, 1].map((sponsorship) => offersSponsorship({ sponsorship }))).toEqual([false, false, true])
+    expect([-1, 0, 1].map((sponsorship) => refusesSponsorship({ sponsorship }))).toEqual([true, false, false])
+  })
+
+  it('guesses nothing from the employer or the description', () => {
+    const job = { company: 'Google', description: 'H1B visa sponsor. No sponsorship.' }
+    expect(offersSponsorship(job)).toBe(false)
+    expect(refusesSponsorship(job)).toBe(false)
+  })
+})
+

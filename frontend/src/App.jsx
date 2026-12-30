@@ -26,8 +26,12 @@ import { startVisit, touchVisit, isNewSince, countNew } from "./lib/visits.js";
 import {
   addCompany, copyServerPriority, defaultPriority, knownCompanies, priorityIndex, readPriority, writePriority,
 } from "./lib/priority.js";
-// Preferences kept between visits: theme, sort order, and the tab in the URL hash.
-import { readTheme, saveTheme, readSort, saveSort, readTabFromLocation, writeTabHash, BASE_TABS, DEFAULT_TAB } from "./lib/prefs.js";
+// Preferences kept between visits: theme, sort order, the tab in the URL hash
+// and the switch that hides postings without sponsorship.
+import {
+  readTheme, saveTheme, readSort, saveSort, readTabFromLocation, writeTabHash, BASE_TABS, DEFAULT_TAB,
+  readHideNoSponsorship, saveHideNoSponsorship,
+} from "./lib/prefs.js";
 // Display formatting helpers extracted to lib/format.js.
 import { fmtSal } from "./lib/format.js";
 // Small presentational components.
@@ -62,7 +66,8 @@ import {
   JC_STYLES,
   isPlatinum,
   isHighComp,
-  likelySponsor,
+  offersSponsorship,
+  refusesSponsorship,
   applyScoreWeights,
 } from "./lib/jobConstants.js";
 // Pill + JobCard extracted.
@@ -163,8 +168,6 @@ function expOf(title){
   if(/junior|jr\b|associate|entry|intern/.test(t))return"Entry";
   return"Mid";
 }
-
-// likelySponsor imported from ./lib/jobConstants.js (top).
 
 /* ═══ Dream-company helpers ═══ */
 function isDreamCo(company) {
@@ -985,6 +988,10 @@ export default function App() {
   const [so,sSo]           = useState(readSort);
   const changeSort = (value) => { sSo(value); saveSort(value); };
   const [cq,sCq]           = useState("");
+  // "Hide no-sponsorship jobs": a lasting choice kept in this browser, so it is
+  // not one of the filters and "Clear" leaves it alone.
+  const [hideRefusals,setHideRefusals] = useState(readHideNoSponsorship);
+  const changeHideRefusals = (on) => { setHideRefusals(on); saveHideNoSponsorship(on); };
 
   // Short visible message when a save or delete fails (see NoticeBanner).
   const [notice, setNotice] = useState("");
@@ -1846,22 +1853,28 @@ export default function App() {
     };
   }, [enriched]);
 
+  // The postings the Jobs and Rare lists may show.
+  const listable = useMemo(
+    () => (hideRefusals ? enriched.filter(x => !refusesSponsorship(x)) : enriched),
+    [enriched, hideRefusals]
+  );
+
   // New since the last visit, counted over every job the list can show. The
   // other filters do not change this number; the 30 day cap below does, so the
   // chip never promises a job the list would hide anyway.
   const newCount = useMemo(
-    () => countNew(enriched.filter(x => isWithinWindow(x, exportedAt, 30) || isPlatinum(x)), visitPrev),
-    [enriched, exportedAt, visitPrev]
+    () => countNew(listable.filter(x => isWithinWindow(x, exportedAt, 30) || isPlatinum(x)), visitPrev),
+    [listable, exportedAt, visitPrev]
   );
   // With nothing new the chip is hidden, so the filter must not stay on.
   const newOn = newOnly && newCount > 0;
 
   // What decides which jobs the list shows. A tracker change is left out: it
   // re-sorts the list but must not fold the extra "Load More" cards away.
-  const viewInputs = [enriched,exportedAt,selRoles,selExp,selStates,selCities,selATS,remoteOnly,h1bOnly,platinumOnly,highCompOnly,newOn,visitPrev,selSalary,selPosted,q,so];
+  const viewInputs = [enriched,exportedAt,selRoles,selExp,selStates,selCities,selATS,remoteOnly,h1bOnly,platinumOnly,highCompOnly,newOn,visitPrev,selSalary,selPosted,q,so,hideRefusals];
 
   // Apply filters + ranked search
-  const fj = useMemo(() => {
+  const matching = useMemo(() => {
     let j = [...enriched];
     if (selRoles.length) j = j.filter(x=>selRoles.includes(x._cat));
     if (selExp.length)   j = j.filter(x=>selExp.includes(x._exp));
@@ -1869,7 +1882,7 @@ export default function App() {
     if (selCities.length) j=j.filter(x=>selCities.includes(x._loc.city)||(selCities.includes("Remote")&&x._loc.isRemote));
     if (selATS.length)   j = j.filter(x=>selATS.includes(x.ats));
     if (remoteOnly)      j = j.filter(x=>x._loc.isRemote||x.is_remote);
-    if (h1bOnly)         j = j.filter(x=>x.sponsorship||likelySponsor(x));
+    if (h1bOnly)         j = j.filter(offersSponsorship);
     if (platinumOnly)    j = j.filter(x=>isPlatinum(x));
     if (highCompOnly)    j = j.filter(x=>isHighComp(x));
     if (newOn)           j = j.filter(x=>isNewSince(x, visitPrev));
@@ -1944,6 +1957,14 @@ export default function App() {
     }
     return j;
   }, [...viewInputs, statusByJob]);
+
+  // The switch comes last, so the page can say how many of the matching
+  // postings it holds back.
+  const fj = useMemo(
+    () => (hideRefusals ? matching.filter(x => !refusesSponsorship(x)) : matching),
+    [matching, hideRefusals]
+  );
+  const hiddenCount = matching.length - fj.length;
 
   // Reset visible card count when filters change so rank #1 is always at the top.
   useEffect(() => { setVisibleCount(PAGE_SIZE); }, viewInputs);
@@ -2290,7 +2311,8 @@ export default function App() {
             opts, selRoles, setSelRoles, selExp, setSelExp,
             selStates, setSelStates, selCities, setSelCities, selATS, setSelATS,
             defaultResumeVersion, defaultHintDismissed, dismissDefaultHint, setTab,
-            fj, allJobs, xJ, visibleCount, setVisibleCount, PAGE_SIZE,
+            fj, listableCount: listable.length, xJ, visibleCount, setVisibleCount, PAGE_SIZE,
+            hideRefusals, changeHideRefusals, hiddenCount,
             apps, statusByJob, coHistoryByCompany, bestMatchByJob, jobFitByJob,
             vdMapByJob, expandedByJob, pdfStateByJob,
             toggleCardOpen, saveApp, removeApp, markApplied,
@@ -2322,7 +2344,7 @@ export default function App() {
 
         {/* ════════════ RARE SKILLS ════════════ */}
         {tab==="rare" && (
-          <RareTab state={{ t, data, enriched }} />
+          <RareTab state={{ t, data, enriched, hideRefusals, changeHideRefusals }} />
         )}
 
         {/* ════════════ ANALYTICS ════════════ */}

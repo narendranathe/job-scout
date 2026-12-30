@@ -5,9 +5,13 @@
  *                          system setting decides
  *   sort   jobscout_sort   "relevance", "salary" or "date"
  *   tab    the URL hash, like #tracker
+ *   switch jobscout_hide_no_sponsorship
+ *                          "1" hides postings that say sponsorship is not
+ *                          provided; off with nothing saved
  *
  * Filters, search text and multi-selects are not remembered on purpose: a
- * stale filter that hides jobs is worse than starting clean.
+ * stale filter that hides jobs is worse than starting clean. The switch is a
+ * lasting choice, not a filter: the page always says how many it hides.
  *
  * Reads fall back to the default and writes are ignored when storage is
  * blocked or the browser refuses, so none of this can break the page.
@@ -16,6 +20,7 @@ import { defaultStorage, readItem, writeItem } from "./safeStorage.js";
 
 export const THEME_KEY = "jobscout_theme";
 export const SORT_KEY = "jobscout_sort";
+export const HIDE_NO_SPONSORSHIP_KEY = "jobscout_hide_no_sponsorship";
 
 const THEMES = ["light", "dark"];
 export const SORT_VALUES = ["relevance", "salary", "date"];
@@ -66,6 +71,15 @@ export function readSort(storage = defaultStorage()) {
 /** Remember the sort order the user picked. */
 export function saveSort(value, storage = defaultStorage()) {
   if (SORT_VALUES.includes(value)) writeItem(storage, SORT_KEY, value);
+}
+
+/** Whether the user turned the switch on. Off unless saved. */
+export function readHideNoSponsorship(storage = defaultStorage()) {
+  return readItem(storage, HIDE_NO_SPONSORSHIP_KEY) === "1";
+}
+
+export function saveHideNoSponsorship(on, storage = defaultStorage()) {
+  writeItem(storage, HIDE_NO_SPONSORSHIP_KEY, on ? "1" : "0");
 }
 
 /** The tab named by a hash like "#tracker", or null for anything else. */
