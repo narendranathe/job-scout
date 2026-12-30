@@ -57,7 +57,8 @@ concurrency:
 jobs:
   scrape:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # A full scrape that stores every posting takes up to about 12 minutes.
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
 
