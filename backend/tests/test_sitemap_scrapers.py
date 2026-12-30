@@ -368,6 +368,53 @@ def test_state_street_reads_the_index_and_the_json_ld_of_each_posting(serve):
     assert "Build pipelines." in job["description"]
 
 
+def _phenom_page(**extra):
+    """A State Street page with an empty ld+json block and the data in phApp.ddo."""
+    job = {
+        "title": "Gen AI Quality Engineer", "description": "<h2>About</h2><p>Test agents.</p>",
+        "category": "Technology", "postedDate": "2026-12-30T00:00:00.000+0000",
+        "multi_location": [{"cityState": "Boston, Massachusetts", "country": "United States"},
+                           {"cityState": "Bangalore, Karnataka", "country": "India"}],
+        **extra,
+    }
+    ddo = {"jobDetail": {"status": 200, "data": {"job": job}}, "siteConfig": {}}
+    return Response('<script type="application/ld+json"></script>'
+                    '<script type="application/ld+json">{"@type": "WebPage"}</script>'
+                    f"<script>phApp.ddo = {json.dumps(ddo)}; phApp.experimentData = {{}};</script>")
+
+
+def test_state_street_reads_the_page_data_when_there_is_no_json_ld(serve):
+    _, urls = _state_street(serve)
+    serve.pages[urls[0]] = _phenom_page()
+
+    result = sitemap.fetch(_company("State Street"))
+
+    assert result.complete is True
+    job = next(j for j in result.jobs if j["url"] == urls[0])
+    assert job["title"] == "Gen AI Quality Engineer"
+    assert job["location"] == ("Boston, Massachusetts, United States; "
+                               "Bangalore, Karnataka, India")
+    assert job["department"] == "Technology"
+    assert job["posted_at"] == "2026-12-30T00:00:00+00:00"
+    assert "Test agents." in job["description"]
+
+
+@pytest.mark.parametrize("page", [
+    Response("<script>phApp.ddo = {broken;</script>"),
+    Response('<script>phApp.ddo = {"jobDetail": null};</script>'),
+    _phenom_page(description=""),
+    _phenom_page(title=None),
+])
+def test_unusable_page_data_keeps_the_read_partial(serve, page):
+    _, urls = _state_street(serve)
+    serve.pages[urls[0]] = page
+
+    result = sitemap.fetch(_company("State Street"))
+
+    assert [j["url"] for j in result.jobs] == [urls[1]]
+    assert result.complete is False
+
+
 def test_a_failed_child_sitemap_is_a_failed_read(serve):
     maps, _ = _state_street(serve)
     serve.pages[maps[1]] = Response("", 500)

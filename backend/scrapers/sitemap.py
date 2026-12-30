@@ -7,7 +7,7 @@ Company dict must include:
   sitemap:      "https://host/sitemap.xml" # a urlset or an index of urlsets
   posting_path: regex for a posting's path; group 1 is its id
   page:         how a posting page is read: "optiver" (server-rendered HTML)
-                or "jsonld" (schema.org JobPosting)
+                or "jsonld" (schema.org JobPosting, else the page's phApp.ddo data)
 Optional:
   max_new:      150                        # posting pages fetched per run
   known_ids:    ids of the stored active postings (set by the orchestrator);
@@ -19,6 +19,7 @@ requests to the site for this run.
 """
 
 import html
+import json
 import logging
 import re
 import time
@@ -215,7 +216,7 @@ def _optiver_page(page: str) -> dict | None:
 def _jsonld_page(page: str) -> dict | None:
     posting = jobposting_from_html(page)
     if not posting:
-        return None
+        return _phenom_data(page)
     title, description = posting.get("title"), posting.get("description")
     if not isinstance(title, str) or not isinstance(description, str) or not title.strip():
         return None
@@ -227,6 +228,41 @@ def _jsonld_page(page: str) -> dict | None:
         "description": description,
         "posted": parse_posted_date(str(posting.get("datePosted") or "")),
         "remote": str(posting.get("jobLocationType") or "").upper() == "TELECOMMUTE",
+    }
+
+
+_PHENOM_DATA = re.compile(r"phApp\.ddo\s*=\s*")
+
+
+def _phenom_data(page: str) -> dict | None:
+    """The job in a Phenom page's phApp.ddo object; some pages carry no JSON-LD."""
+    start = _PHENOM_DATA.search(page)
+    if not start:
+        return None
+    try:
+        data, _ = json.JSONDecoder().raw_decode(page, start.end())
+        job = data["jobDetail"]["data"]["job"]
+        title, description = job["title"], job["description"]
+    except (ValueError, KeyError, TypeError):
+        return None
+    if not isinstance(title, str) or not isinstance(description, str):
+        return None
+    if not title.strip() or not _text_of(description):
+        return None
+
+    def joined(row: dict, *keys: str) -> str:
+        return ", ".join(row[k] for k in keys if isinstance(row.get(k), str) and row[k])
+
+    rows = job.get("multi_location")
+    places = [joined(r, "cityState", "country")
+              for r in (rows if isinstance(rows, list) else []) if isinstance(r, dict)]
+    category = job.get("category")
+    return {
+        "title": html.unescape(title).strip(),
+        "location": "; ".join(p for p in places if p) or joined(job, "cityStateCountry"),
+        "department": category if isinstance(category, str) else "",
+        "description": description,
+        "posted": parse_posted_date(str(job.get("postedDate") or "")),
     }
 
 

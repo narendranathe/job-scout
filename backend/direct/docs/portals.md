@@ -318,4 +318,7 @@ and findings: "Coverage breadth and rot-proofing" in `docs/direct-sourcing.md`.
   `careers.statestreet.com/robots.txt` disallows apply and widget paths. No
   website terms with an automated-access clause were found for Optiver; State
   Street's careers-specific terms were not found. The owner should review both.
+* Some State Street posting pages have an empty JSON-LD block and no
+  `JobPosting`. Their job data is read from the `phApp.ddo` object in the same
+  page; no other request is made.
 * The Direct Sourcing targets for these three are unchanged.
