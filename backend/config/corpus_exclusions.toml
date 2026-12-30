@@ -1,0 +1,10 @@
+# Takedown list for the published job corpus.
+#
+# When an employer asks for their postings to be left out, record the request
+# here. Listed postings are left out of every published artifact.
+#
+# external_ids: single postings, by external_id.
+# companies: every posting of a company, by name. Case does not matter.
+
+external_ids = []
+companies = []
