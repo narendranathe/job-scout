@@ -250,10 +250,18 @@ def html_to_text(raw: str | None, cap: int | None = 8000) -> str:
     parser.feed(text.replace("&", "&amp;"))
     parser.close()
     text = "".join(parser.parts).replace("\xa0", " ")
-    text = re.sub(r"[ \t]+", " ", text)
-    text = re.sub(r" ?\n ?", "\n", text)
-    text = re.sub(r"\n{3,}", "\n\n", text).strip()
-    text = _EMAIL_RE.sub("[email]", text)
+    # Each substitution walks the whole text, and every posting comes through
+    # here twice a cycle. So each runs only when the text holds something it
+    # would change.
+    if "  " in text or "\t" in text:
+        text = re.sub(r"[ \t]+", " ", text)
+    if " \n" in text or "\n " in text:
+        text = re.sub(r" ?\n ?", "\n", text)
+    if "\n\n\n" in text:
+        text = re.sub(r"\n{3,}", "\n\n", text)
+    text = text.strip()
+    if "@" in text:
+        text = _EMAIL_RE.sub("[email]", text)
     if cap is not None:
         text = text[:cap]
     return text
