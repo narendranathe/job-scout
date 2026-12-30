@@ -73,8 +73,8 @@ def _whole_number(minimum: int):
     return parse
 
 
-def _target(text: str) -> str:
-    """An argparse type: the job id or company name that feedback is about."""
+def _name(text: str) -> str:
+    """An argparse type: a job id or a company name."""
     text = text.strip()
     if not 0 < len(text) <= MAX_TARGET_CHARS:
         raise argparse.ArgumentTypeError(f"must be 1 to {MAX_TARGET_CHARS} characters")
@@ -188,7 +188,7 @@ def _print_results(response) -> None:
     else:
         print("No postings match.")
         if not response.corpus.postings_active:
-            print("None are stored yet: run `python backend/cli.py scrape`, "
+            print("No open postings are stored: run `python backend/cli.py scrape`, "
                   "or try `demo` on a new --db.")
     for rank, result in enumerate(response.results, 1):
         job = result.job
@@ -237,11 +237,13 @@ def _scrape(args, db: str) -> None:
     from storage.db import get_conn
 
     only = ",".join(args.company) if args.company else None
+    # "full" rotates the lower tiers, which could skip the very company asked for.
+    mode = args.mode or ("all" if only else "full")
     with closing(get_conn(db)) as conn:
         _refuse_sample(conn, db)
         with _environment(SCRAPE_BROWSER="1" if args.browser else None, SCRAPE_ONLY=only):
             with _progress_on_stderr():
-                stats = run_scrape(conn, mode=args.mode)
+                stats = run_scrape(conn, mode=mode)
         _derive(conn, refresh=True)
     if args.json:
         print(json.dumps(stats, indent=2))
@@ -353,12 +355,12 @@ def _parser() -> argparse.ArgumentParser:
     search.add_argument("--json", action="store_true", help="print the full response as JSON")
 
     scrape = command("scrape", _scrape, "read the company career pages and store the postings")
-    scrape.add_argument("--mode", choices=("fast", "full", "all"), default="full",
-                        help="which companies: the priority tiers, those due this "
-                             "cycle (default) or every one")
+    scrape.add_argument("--mode", choices=("fast", "full", "all"),
+                        help="the priority tiers, those due this cycle, or every "
+                             "company (default: full, or all with --company)")
     scrape.add_argument("--browser", action="store_true",
                         help="also read the pages that need a browser (Playwright)")
-    scrape.add_argument("--company", nargs="+", action="extend", metavar="NAME",
+    scrape.add_argument("--company", nargs="+", action="extend", metavar="NAME", type=_name,
                         help="only these companies, named as in config/companies.py")
     scrape.add_argument("--json", action="store_true", help="print the run stats as JSON")
 
@@ -366,7 +368,7 @@ def _parser() -> argparse.ArgumentParser:
                        "hide a job or company from search, or pin a company")
     feedback.add_argument("action", choices=("hide", "pin"),
                           help="pin is stored but search does not use it yet")
-    feedback.add_argument("target", metavar="TARGET", type=_target,
+    feedback.add_argument("target", metavar="TARGET", type=_name,
                           help="a job id as search shows it; a company name for pin "
                                "or --company, spelled as search shows it")
     feedback.add_argument("--company", action="store_true",

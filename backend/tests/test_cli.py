@@ -422,6 +422,25 @@ def test_scrape_reads_only_the_named_company_and_derives(run, db, boards):
     assert run("--db", db, "scrape")[2].count("OK Northwind Test") == 1
 
 
+def test_scrape_reads_a_named_company_even_when_its_tier_is_not_due(
+        run, db, boards, monkeypatch):
+    monkeypatch.setattr(scrape_orchestrator, "get_batch", lambda cycle: [])
+
+    assert run("--db", db, "scrape", "--company", "Contoso Test")[0] == 0
+    assert boards == ["Contoso Test"]
+    run("--db", db, "scrape", "--company", "Contoso Test", "--mode", "full")
+    assert boards == ["Contoso Test"]
+
+
+@pytest.mark.parametrize("name", ["", "  "])
+def test_scrape_rejects_an_empty_company_name(run, db, boards, name):
+    code, _out, err = run("--db", db, "scrape", "--company", name)
+
+    assert code == 2
+    assert "usage:" in err
+    assert boards == []
+
+
 def test_scrape_json_output_includes_elapsed_by_ats(run, db, boards):
     code, out, _err = run("--db", db, "scrape", "--json")
 
