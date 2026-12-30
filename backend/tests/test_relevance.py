@@ -1,5 +1,7 @@
 import sys, os
 
+import pytest
+
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 
@@ -110,6 +112,34 @@ def test_sponsorship_signal_is_off_by_default():
     score_pos, _ = engine.score({**base, "description": base["description"] + " H1B visa sponsor"})
     score_neg, _ = engine.score({**base, "description": base["description"] + " We do not sponsor visas; US citizen only."})
     assert score_pos == score_base == score_neg
+
+
+def test_the_sponsorship_part_uses_the_stored_value(set_profile):
+    """The scorer has no phrase list of its own: -1, 0 or 1 comes with the posting."""
+    from core.relevance import RelevanceEngine, SPONSORSHIP_WEIGHT
+    set_profile(needs_sponsorship=True)
+    engine = RelevanceEngine()
+
+    def part(description, **stored):
+        job = {"title": "Data Engineer", "description": description, **stored}
+        return engine.score_detailed(job)[2]["p"]["sponsorship"]
+
+    assert part("Python", sponsorship=-1) == -SPONSORSHIP_WEIGHT
+    assert part("Python", sponsorship=1) == SPONSORSHIP_WEIGHT
+    # Read from the whole posting at ingest, so the shortened copy does not overrule it.
+    assert part("No sponsorship.", sponsorship=0) == 0
+    # Not stored yet: the description is read the same way.
+    assert part("This role does not offer visa sponsorship.") == -SPONSORSHIP_WEIGHT
+
+
+@pytest.mark.parametrize("requirement", [
+    "US citizen only.", "Security clearance required.", "Permanent residents only.",
+])
+def test_citizenship_and_clearance_are_not_a_sponsorship_refusal(requirement, set_profile):
+    from core.relevance import RelevanceEngine
+    set_profile(needs_sponsorship=True)
+    job = {"title": "Data Engineer", "description": requirement}
+    assert RelevanceEngine().score_detailed(job)[2]["p"]["sponsorship"] == 0
 
 
 def test_location_preference_comes_from_profile(set_profile):

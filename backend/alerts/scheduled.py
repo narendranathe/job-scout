@@ -32,6 +32,7 @@ from urllib.parse import urlsplit
 import requests
 
 from core import visibility
+from core.sponsorship import NOT_PROVIDED
 from storage.db import get_conn, init_db, meta_get, meta_set
 
 log = logging.getLogger(__name__)
@@ -45,8 +46,6 @@ URL_LIMIT = 2048
 REPOST_DAYS = 30
 POST_TIMEOUT_SECONDS = 10
 MAX_RETRY_WAIT_SECONDS = 10.0
-# Value of jobs.sponsorship for "the posting says it is not provided".
-_NOT_PROVIDED = -1
 
 
 def send_alerts(db_path: str) -> None:
@@ -113,7 +112,7 @@ def _matches(conn: sqlite3.Connection, *, since: str,
     for job in map(dict, rows):
         if not is_dream_job(job):
             continue
-        if skip_not_provided and job["sponsorship"] == _NOT_PROVIDED:
+        if skip_not_provided and job["sponsorship"] == NOT_PROVIDED:
             continue
         if not is_news(job):
             continue

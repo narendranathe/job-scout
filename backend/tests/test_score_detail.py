@@ -101,7 +101,7 @@ def test_a_resume_changes_the_core_part_and_the_parts_still_add_up():
 
 def test_upper_limit_is_reported_as_cap(set_profile):
     set_profile(needs_sponsorship=True)
-    job = _job(description=_every_skill() + " senior, visa sponsorship",
+    job = _job(description=_every_skill() + " senior. Visa sponsorship available.",
                salary_max=320_000, tier="platinum")
 
     score, _, detail = RelevanceEngine().score_detailed(job)
@@ -121,7 +121,7 @@ def test_exactly_one_has_no_cap():
 @pytest.mark.parametrize("tier, expected", [("tier1", 0.0), ("platinum", 0.08)])
 def test_lower_limit_is_reported_as_cap(tier, expected, set_profile):
     set_profile(needs_sponsorship=True)
-    job = _job(title="Office Manager", description="US citizen only.", location="Oslo",
+    job = _job(title="Office Manager", description="No sponsorship.", location="Oslo",
                is_remote=False, tier=tier)
 
     score, _, detail = RelevanceEngine().score_detailed(job)
@@ -494,7 +494,8 @@ def test_a_detail_that_does_not_fit_the_score_is_left_out(tmp_db, tmp_path, capl
 def test_sponsorship_appears_only_while_its_rule_is_on(tmp_db, tmp_path, set_profile):
     set_profile(needs_sponsorship=True)
     conn = get_conn(tmp_db)
-    job = _posting(description=DESC + " We offer visa sponsorship.")
+    # upsert_job stores what it is given; ingest is what reads the description.
+    job = _posting(description=DESC + " We offer visa sponsorship.", sponsorship=1)
     upsert_job(conn, job)
     visibility.score_posting(conn, RelevanceEngine(), job["external_id"])
     conn.commit()
