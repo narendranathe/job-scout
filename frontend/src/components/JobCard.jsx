@@ -9,6 +9,7 @@
  *
  * Props (all read-only — parent owns state, JobCard fires callbacks):
  *   j                — job row
+ *   rubric           — the feed's score_rubric: the rules that are switched on
  *   t                — theme tokens
  *   open             — is the expanded body visible
  *   app              — application row (status, notes, resume_version)
@@ -45,13 +46,48 @@ import {
   statusPill,
   stopProp,
   getDreamRank,
-  estimateScoreBreakdown,
+  scorePercent,
+  scoreBreakdownRows,
 } from "../lib/jobConstants.js";
 import { LogoImg } from "./LogoImg.jsx";
 import { Pill } from "./Pill.jsx";
 
+/** What each scoring rule added to this job, as the run that scored it reported. */
+function ScoreBreakdown({ j, rubric, t }) {
+  const rows = scoreBreakdownRows(j, rubric);
+  return (
+    <div style={{margin:"14px 0 12px",padding:"12px 14px",borderRadius:10,background:`${t.bd}30`,border:`1px solid ${t.bd}`}}>
+      <div style={{fontSize:11,fontWeight:700,color:t.txM,textTransform:"uppercase",letterSpacing:".06em",marginBottom:10}}>
+        Score breakdown
+      </div>
+      {!rows ? (
+        <div style={{fontSize:12,color:t.txM}}>Breakdown not available for this job yet</div>
+      ) : (
+        <>
+          <div style={{display:"flex",flexDirection:"column",gap:5}}>
+            {rows.map(row => (
+              <div key={row.key} data-testid="score-row" style={{display:"flex",alignItems:"center",gap:8,fontSize:11}}>
+                <span style={{width:110,color:t.txM,flexShrink:0}}>{row.label}</span>
+                <div style={{flex:1,height:6,borderRadius:3,background:`${t.bd}80`,overflow:"hidden"}}>
+                  <div style={{width:`${row.fill*100}%`,height:"100%",background:t.ac,borderRadius:3,transition:"width .25s"}}/>
+                </div>
+                <span data-testid="score-pct" style={{width:30,textAlign:"right",fontWeight:700,color:t.tx,flexShrink:0}}>{row.pct}%</span>
+                <span style={{color:t.txM,flex:"0 1 140px",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}} title={row.reason}>{row.reason}</span>
+              </div>
+            ))}
+          </div>
+          <div style={{marginTop:8,fontSize:11,color:t.txM,borderTop:`1px solid ${t.bd}`,paddingTop:6}}>
+            Keyword and rule match to your profile. Not an ATS score.
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
 function _JobCard({
   j,
+  rubric,
   t,
   open,
   app,
@@ -171,7 +207,7 @@ function _JobCard({
           <div style={{display:"flex",flexDirection:"column",alignItems:"center",gap:2}}>
             <span style={{fontSize:10,fontWeight:600,color:t.txM,textTransform:"uppercase",letterSpacing:".06em"}}>Score</span>
             <div style={{width:52,height:52,borderRadius:12,display:"flex",alignItems:"center",justifyContent:"center",background:t.sBg(sc)}}>
-              <span style={{fontSize:20,fontWeight:800,color:t.sTx(sc),fontFamily:FONT_DISPLAY}}>{(sc*100).toFixed(0)}%</span>
+              <span style={{fontSize:20,fontWeight:800,color:t.sTx(sc),fontFamily:FONT_DISPLAY}}>{scorePercent(sc)}%</span>
             </div>
           </div>
           <span style={{fontSize:18,color:t.txM,transform:open?"rotate(180deg)":"",transition:"transform .2s"}}>▾</span>
@@ -179,35 +215,7 @@ function _JobCard({
       </div>
       {open && (
         <div style={{padding:"0 20px 18px",borderTop:`1px solid ${t.bd}`}}>
-          {/* Score breakdown panel */}
-          {(() => {
-            const rows = estimateScoreBreakdown(j);
-            const total = rows.reduce((s,r) => s + r.estPct, 0);
-            return (
-              <div style={{margin:"14px 0 12px",padding:"12px 14px",borderRadius:10,background:`${t.bd}30`,border:`1px solid ${t.bd}`}}>
-                <div style={{fontSize:11,fontWeight:700,color:t.txM,textTransform:"uppercase",letterSpacing:".06em",marginBottom:10}}>
-                  Estimated score breakdown
-                </div>
-                <div style={{display:"flex",flexDirection:"column",gap:5}}>
-                  {rows.map(row => (
-                    <div key={row.label} style={{display:"flex",alignItems:"center",gap:8,fontSize:11}}>
-                      <span style={{width:110,color:t.txM,flexShrink:0}}>{row.label}</span>
-                      <div style={{flex:1,height:6,borderRadius:3,background:`${t.bd}80`,overflow:"hidden"}}>
-                        <div style={{width:`${row.maxPct > 0 ? Math.min(100,(row.estPct/row.maxPct)*100) : 0}%`,height:"100%",background:t.ac,borderRadius:3,transition:"width .25s"}}/>
-                      </div>
-                      <span style={{width:30,textAlign:"right",fontWeight:700,color:t.tx,flexShrink:0}}>{row.estPct}%</span>
-                      <span style={{color:t.txM,flex:"0 1 140px",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}} title={row.driver}>{row.driver}</span>
-                    </div>
-                  ))}
-                </div>
-                <div style={{marginTop:8,fontSize:11,color:t.txM,borderTop:`1px solid ${t.bd}`,paddingTop:6}}>
-                  Est. total: <strong style={{color:t.tx}}>{total}%</strong>
-                  {" "}· Stored: <strong style={{color:t.tx}}>{Math.round(sc*100)}%</strong>
-                  {" "}· <span style={{fontStyle:"italic"}}>Breakdown is an estimate; stored score is authoritative</span>
-                </div>
-              </div>
-            );
-          })()}
+          <ScoreBreakdown j={j} rubric={rubric} t={t}/>
           <div style={JC_STYLES.skillsRow}>
             {(j.matched_skills||[]).map(s => <Pill key={s} ch={s} t={t} big/>)}
             {(j.sponsorship||likelySponsor(j)) && <Pill ch="Likely H1B" c={t.vi} t={t} big/>}

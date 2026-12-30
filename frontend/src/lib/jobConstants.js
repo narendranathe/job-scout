@@ -6,6 +6,7 @@
  *
  * Pure data + pure functions only. No React, no DOM, no fetch.
  */
+import { fmtSal } from "./format.js";
 
 /**
  * ATS metadata: per-platform display label and color. Used by
@@ -151,96 +152,85 @@ export function getDreamRank(company) {
   return DREAM_COMPANY_RANK[(company || "").toLowerCase()] ?? null;
 }
 
-// ─── Skill lists mirroring backend/core/relevance.py weights ─────────────────
-export const CORE_SKILLS = [
-  "python","sql","spark","pyspark","kafka","airflow","etl","data pipeline",
-  "data lake","data warehouse","azure","aws","databricks","delta lake","microsoft fabric",
-];
+// ─── Score parts ─────────────────────────────────────────────────────────────
+// The scorer reports what each rule added to a job (job.score_detail) and which
+// rules are switched on (the feed's score_rubric). The dashboard only shows and
+// re-weights those numbers; it holds no scoring rules of its own.
 
-export const SECONDARY_SKILLS = [
-  "docker","kubernetes","terraform","ci/cd","dbt","snowflake","redshift","bigquery",
-  "postgresql","sql server","mongodb","fastapi","flask","rest api","git","linux","bash",
-  "mlflow","mlops","machine learning","pytorch","tensorflow","scikit-learn","tableau",
-  "powerbi","looker","flink","kinesis","data mesh","numpy","pandas","scipy",
-  "quantitative","statistical modeling","backtesting",
-];
-
-// Score weights (mirrors relevance.py)
-const W = { core:0.36, secondary:0.17, title:0.15, location:0.10, experience:0.10, sponsorship:0.08, salary:0.04, platinum:0.08 };
+/** A stored score as the whole percent a card shows. */
+export const scorePercent = (score) => Math.round((score || 0) * 100);
 
 /**
- * Estimate the contribution of each scoring component for a job row, in score
- * units (0-1 scale, same as relevance_score). Frontend-only: uses
- * matched_skills + job fields; never calls the backend.
+ * Whole numbers that add up to `total`, each within one of its value (largest
+ * remainder). A value of zero stays zero when any other value can take the
+ * spare point.
  */
-export function estimateScoreComponents(j) {
-  const matched = (j.matched_skills || []).map(s => s.toLowerCase());
-  const title = (j.title || "").toLowerCase();
-  const desc = (j.description || "").toLowerCase();
-  const loc = ((j._loc && j._loc.display) || j.location || "").toLowerCase();
+export function roundToTotal(values, total) {
+  // Float noise such as 28.999999999999996 must not decide who is rounded up.
+  const exact = values.map(v => Math.round(v * 1e6) / 1e6);
+  const out = exact.map(Math.floor);
+  let left = total - out.reduce((a, b) => a + b, 0);
+  const step = Math.sign(left);
+  let order = exact.map((_, i) => i).filter(i => exact[i] !== 0);
+  if (!order.length) order = exact.map((_, i) => i);
+  order.sort((a, b) => step * ((exact[b] - out[b]) - (exact[a] - out[a])));
+  for (let k = 0; left !== 0 && order.length; k++, left -= step) out[order[k % order.length]] += step;
+  return out;
+}
 
-  const coreHits = CORE_SKILLS.filter(s => matched.some(m => m.includes(s)));
-  const secHits = SECONDARY_SKILLS.filter(s => matched.some(m => m.includes(s)));
+/** How far the parts of a score may be from the score itself. */
+const PARTS_TOLERANCE = 0.0005;
 
-  const coreEst = Math.min(W.core, (coreHits.length / 15) * W.core);
-
-  const secEst = Math.min(W.secondary, (secHits.length / 35) * W.secondary);
-
-  let titleEst = 0; let titleDriver = "no match";
-  if (/data engineer/.test(title))       { titleEst = W.title;       titleDriver = "data engineer"; }
-  else if (/ml engineer|machine learning engineer/.test(title)) { titleEst = W.title * (14/15); titleDriver = "ml engineer"; }
-  else if (/quant/.test(title))          { titleEst = W.title * (13/15); titleDriver = "quant"; }
-  else if (/analytics engineer/.test(title)) { titleEst = W.title * (12/15); titleDriver = "analytics engineer"; }
-  else if (/platform engineer/.test(title))  { titleEst = W.title * (8/15);  titleDriver = "platform engineer"; }
-  else if (/engineer|scientist/.test(title)) { titleEst = W.title * (5/15);  titleDriver = "engineer/scientist"; }
-
-  let locEst = 0; let locDriver = "no match";
-  if (/remote/.test(loc) || j._loc?.isRemote) { locEst = W.location; locDriver = "remote"; }
-  else if (/dallas|austin|tx|texas/.test(loc)) { locEst = W.location * 0.8; locDriver = "TX metro"; }
-
-  let expEst = 0; let expDriver = "none";
-  const expText = title + " " + desc;
-  if (/\bstaff\b|\bprincipal\b|\blead\b/.test(expText))    { expEst = W.experience;       expDriver = "staff/principal/lead"; }
-  else if (/\bsenior\b|\bsr\.?\b/.test(expText))           { expEst = W.experience * 0.9; expDriver = "senior"; }
-  else if (/4\+\s*years|5\+\s*years/.test(expText))        { expEst = W.experience * 0.7; expDriver = "4+ years"; }
-
-  const sponsorFlag = j.sponsorship;
-  let sponsEst = 0; let sponsDriver = "neutral";
-  if (sponsorFlag === 1)  { sponsEst =  W.sponsorship; sponsDriver = "H1B positive"; }
-  else if (sponsorFlag === -1) { sponsEst = -W.sponsorship; sponsDriver = "no sponsorship"; }
-
-  let salEst = 0; let salDriver = "no salary";
-  const smax = j.salary_max || 0;
-  if (smax >= 300000)      { salEst = W.salary;       salDriver = `$${Math.round(smax/1000)}K max`; }
-  else if (smax >= 220000) { salEst = W.salary * 0.8; salDriver = `$${Math.round(smax/1000)}K max`; }
-  else if (smax >= 150000) { salEst = W.salary * 0.5; salDriver = `$${Math.round(smax/1000)}K max`; }
-
-  const platEst = isPlatinum(j) ? W.platinum : 0;
-
-  return {
-    coreEst, secEst, titleEst, locEst, expEst, sponsEst, salEst, platEst,
-    coreHits, secHits, titleDriver, locDriver, expDriver, sponsDriver, salDriver,
-    platinum: isPlatinum(j),
-  };
+/** The words under a row: what the run matched for that rule. */
+function rowReason(key, value, job) {
+  const { why = {}, core_n: coreCount = 0 } = job.score_detail;
+  const skills = job.matched_skills || [];
+  switch (key) {
+    case "core":        return skills.slice(0, coreCount).join(", ") || "none matched";
+    case "secondary":   return skills.slice(coreCount).join(", ") || "none matched";
+    case "title":       return why.title || "no title match";
+    case "location":    return why.location || "no match";
+    case "experience":  return why.experience || "no match";
+    case "sponsorship":
+      if (!value) return "not mentioned";
+      return value > 0 ? "posting mentions it" : "posting rules it out";
+    case "salary": {
+      const posted = job.salary_max || job.salary_min;
+      return posted ? `${fmtSal(posted)} posted` : "no salary posted";
+    }
+    case "platinum":    return value ? "platinum company" : "not platinum";
+    default:            return "";
+  }
 }
 
 /**
- * Rows ready to render as the mini-bar breakdown in an expanded job card.
+ * The rows of an open card's score breakdown: one per rule in the feed's
+ * rubric, plus one for what the 0 to 1 limit changed. Their percents add up to
+ * the number on the card. Null when the feed cannot support that: no rubric, no
+ * detail for this job, or parts that do not belong to its score.
  */
-export function estimateScoreBreakdown(j) {
-  const c = estimateScoreComponents(j);
-  const { coreHits, secHits } = c;
-  const rows = [
-    { label:"Core skills",      maxPct:36, estPct:Math.round(c.coreEst*100),    driver: coreHits.length ? `${coreHits.length}/15: ${coreHits.slice(0,4).join(", ")}` : "none matched" },
-    { label:"Secondary skills", maxPct:17, estPct:Math.round(c.secEst*100),     driver: secHits.length  ? `${secHits.length}/35: ${secHits.slice(0,3).join(", ")}` : "none matched" },
-    { label:"Title relevance",  maxPct:15, estPct:Math.round(c.titleEst*100),   driver: c.titleDriver },
-    { label:"Location",         maxPct:10, estPct:Math.round(c.locEst*100),     driver: c.locDriver },
-    { label:"Experience level", maxPct:10, estPct:Math.round(c.expEst*100),     driver: c.expDriver },
-    { label:"Sponsorship",      maxPct: 8, estPct:Math.round(c.sponsEst*100),   driver: c.sponsDriver },
-    { label:"Salary tier",      maxPct: 4, estPct:Math.round(c.salEst*100),     driver: c.salDriver },
-    { label:"Platinum boost",   maxPct: 8, estPct:Math.round(c.platEst*100),    driver: c.platinum ? "Tier 0 company" : "not tier 0" },
-  ];
-  return rows;
+export function scoreBreakdownRows(job, rubric) {
+  const parts = job?.score_detail?.p;
+  if (!parts || !Array.isArray(rubric) || !rubric.length) return null;
+  const listed = new Set(rubric.map(rule => rule.key));
+  if (Object.keys(parts).some(key => !listed.has(key))) return null;
+
+  const cap = job.score_detail.cap || 0;
+  const rows = rubric.map(({ key, label, max }) => ({ key, label, max, value: parts[key] || 0 }));
+  if (cap) rows.push({ key: "cap", label: "Score limit", max: 0, value: cap });
+  const sum = rows.reduce((total, row) => total + row.value, 0);
+  if (Math.abs(sum - (job.relevance_score || 0)) > PARTS_TOLERANCE) return null;
+
+  const percents = roundToTotal(rows.map(row => row.value * 100), scorePercent(job.relevance_score));
+  return rows.map(({ key, label, max, value }, i) => ({
+    key,
+    label,
+    pct: percents[i],
+    maxPct: Math.round(max * 100),
+    // Share of the rule's most points, for the mini bar.
+    fill: max > 0 ? Math.min(1, Math.max(0, value / max)) : 0,
+    reason: key === "cap" ? "score stays within 0 to 100" : rowReason(key, value, job),
+  }));
 }
 
 /** Default "Tune results" slider values. */
@@ -256,33 +246,28 @@ export function normalizeWeights(raw) {
 /**
  * Re-weight a job's stored relevance score by the user's slider values.
  *
- * Each estimated component is grouped under a slider (skills = core +
- * secondary, role_fit = title + experience, logistics = location + sponsorship
- * + salary, company_tier = platinum). A group is scaled by
- * (slider share) / (default share), and only that change is applied on top of
- * the authoritative stored score:
+ * The feed's rubric puts each rule in a slider group, and the job's detail says
+ * what the rule added. A group is scaled by (slider share) / (default share),
+ * and only that change is applied on top of the stored score:
  *
- *   adjusted = base + sum(component_g * (ratio_g - 1))
+ *   adjusted = base + sum(group points * (ratio - 1))
  *
  * At default weights every ratio is 1, so the result equals `base` and the
- * ranking is unchanged. Never below 0.
+ * ranking is unchanged. A job without detail keeps its score. Never below 0.
  */
-export function applyScoreWeights(j, base, weights) {
+export function applyScoreWeights(j, base, weights, rubric) {
   if (!weights) return base;
   const w = normalizeWeights({
     skills: weights.skills ?? 0, role_fit: weights.role_fit ?? 0,
     logistics: weights.logistics ?? 0, company_tier: weights.company_tier ?? 0,
   });
   const d = normalizeWeights(DEFAULT_SCORE_WEIGHTS);
-  const rs = w.skills / d.skills, rr = w.role_fit / d.role_fit;
-  const rl = w.logistics / d.logistics, rc = w.company_tier / d.company_tier;
-  if (rs === 1 && rr === 1 && rl === 1 && rc === 1) return base;
-  const c = estimateScoreComponents(j);
-  const delta =
-    (c.coreEst + c.secEst) * (rs - 1) +
-    (c.titleEst + c.expEst) * (rr - 1) +
-    (c.locEst + c.sponsEst + c.salEst) * (rl - 1) +
-    c.platEst * (rc - 1);
+  const ratio = Object.fromEntries(Object.keys(d).map(group => [group, w[group] / d[group]]));
+  if (Object.values(ratio).every(r => r === 1)) return base;
+  const parts = j.score_detail?.p;
+  if (!parts || !Array.isArray(rubric)) return base;
+  const delta = rubric.reduce(
+    (sum, { key, group }) => sum + (parts[key] || 0) * ((ratio[group] ?? 1) - 1), 0);
   return Math.max(0, base + delta);
 }
 

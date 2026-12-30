@@ -1706,6 +1706,8 @@ export default function App() {
 
   const allJobs = data?.jobs   || [];
   const exportedAt = data?.exported_at;
+  // The scoring rules that are switched on, as the feed lists them.
+  const scoreRubric = data?.score_rubric;
   const stats   = data?.stats  || {};
   const dist    = data?.distributions || {};
 
@@ -1726,7 +1728,7 @@ export default function App() {
     // Display-only relevance: linear decay past day 14, floor at 0.5×.
     // Original relevance_score is preserved for tracker/applications usage.
     // The Tune results sliders re-weight the stored score (no-op at defaults).
-    const base = applyScoreWeights(j, j.relevance_score || 0, scoreWeights);
+    const base = applyScoreWeights(j, j.relevance_score || 0, scoreWeights, scoreRubric);
     const decay = ageDays == null ? 1 : Math.max(0.5, 1 - Math.max(0, ageDays - 14) / 60);
     const _display_score = base * decay;
     const multiplier = getCompanyMultiplier(j.company, priorityCompanies, priorityMode);
@@ -1740,7 +1742,7 @@ export default function App() {
       _boosted_score: _display_score * multiplier,
       _priority_group: getPriorityGroup(j.company, priorityCompanies, priorityMode),
     };
-  }), [allJobs, priorityCompanies, priorityMode, scoreWeights]);
+  }), [allJobs, priorityCompanies, priorityMode, scoreWeights, scoreRubric]);
 
   // Status per job, for the card's pill and dimming and for the sort below.
   const statusByJob = useMemo(() => jobStatuses(allJobs, apps), [allJobs, apps]);
@@ -2282,6 +2284,7 @@ export default function App() {
         {tab==='jobs' && (
           <JobsTab state={{
             t, iS, selS,
+            scoreRubric,
             q, sQ,
             remoteOnly, setRemoteOnly, h1bOnly, setH1bOnly,
             platinumOnly, setPlatinumOnly, highCompOnly, setHighCompOnly,
