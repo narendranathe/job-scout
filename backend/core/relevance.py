@@ -9,6 +9,7 @@ import re
 import logging
 from config.profile import PROFILE
 from config.companies import RELEVANT_TITLE_KEYWORDS, EXCLUDE_TITLE_KEYWORDS
+from core.skill_match import find_skills
 from core.sponsorship import NOT_PROVIDED, OFFERED, detect_sponsorship
 
 log = logging.getLogger(__name__)
@@ -213,12 +214,9 @@ class RelevanceEngine:
 
         # ── Core skills (36%) ──
         core_weight = CORE_WEIGHT / max(len(self.core), 1)
-        core_hits = 0
-        for skill in self.core:
-            if _skill_match(skill, text):
-                core_hits += 1
-                matched_skills.append(skill)
-        core_component = core_hits * core_weight
+        core_hits = find_skills(self.core, text)
+        matched_skills += core_hits
+        core_component = len(core_hits) * core_weight
 
         # TF-IDF resume refinement: only meaningful when both the resume and
         # a non-trivial job description are present.
@@ -232,11 +230,10 @@ class RelevanceEngine:
 
         # ── Secondary skills (17%) ──
         sec_weight = SECONDARY_WEIGHT / max(len(self.secondary), 1)
-        for skill in self.secondary:
-            if _skill_match(skill, text):
-                score += sec_weight
-                points["secondary"] += sec_weight
-                matched_skills.append(skill)
+        for skill in find_skills(self.secondary, text):
+            score += sec_weight
+            points["secondary"] += sec_weight
+            matched_skills.append(skill)
 
         # ── Title relevance (15%) ──
         title_score, word = next(
@@ -340,16 +337,3 @@ def _tfidf_factor(resume_tokens: list[str], job_text: str) -> float:
     vecs = _build_tfidf([resume_tokens, job_tokens])
     sim = _cosine_sim(vecs[0], vecs[1])
     return TFIDF_MIN_FACTOR + (TFIDF_MAX_FACTOR - TFIDF_MIN_FACTOR) * sim
-
-
-def _skill_match(skill: str, text: str) -> bool:
-    """Match skill accounting for word boundaries and common variants."""
-    # Direct match
-    if skill in text:
-        return True
-    # Handle multi-word skills
-    if " " in skill:
-        return skill in text
-    # Word boundary match to avoid false positives (e.g. 'r' matching 'programmer')
-    pattern = rf'\b{re.escape(skill)}\b'
-    return bool(re.search(pattern, text))
