@@ -24,6 +24,7 @@ connections are not thread-safe, so server.py creates the connection
 *inside* the background thread that calls this function.
 """
 
+import json
 import logging
 import time
 from collections import Counter
@@ -75,6 +76,10 @@ def _load_scrapers() -> None:
 
 
 # --- Helpers ---------------------------------------------------------------
+def _unread_key(company: dict) -> str:
+    return f"unread_pages:{company['name']}"
+
+
 def _next_cycle(conn) -> int:
     """Increment the cycle counter kept in the database and return it."""
     cycle = int(meta_get(conn, "cycle_counter", "0")) + 1
@@ -163,11 +168,14 @@ class _Run:
         self.started += 1
 
     def with_known(self, scraper, company: dict) -> dict:
-        """The entry to fetch: with the stored ids for a scraper that skips them."""
+        """The entry to fetch: with the stored ids for a scraper that skips them
+        and the ids it could not read before."""
         if not getattr(scraper, "READS_KNOWN", False):
             return company
         names = [company["name"], *company.get("former_names", ())]
-        return {**company, "known_ids": ingest.active_ids(self.conn, names, company["ats"])}
+        return {**company,
+                "known_ids": ingest.active_ids(self.conn, names, company["ats"]),
+                "unread_ids": json.loads(meta_get(self.conn, _unread_key(company), "[]"))}
 
     def company(self, company: dict, fetch) -> None:
         """Fetch one board, store it and record the outcome. `fetch` may raise."""
@@ -203,6 +211,8 @@ class _Run:
         self.seen.setdefault(name, set()).update(seen_ids)
         self._store(company, result.jobs)
         ingest.mark_listed(conn, result.listed)
+        if result.unread is not None:
+            meta_set(conn, _unread_key(company), json.dumps(result.unread))
         listed = found + len(result.listed)
 
         closed = 0

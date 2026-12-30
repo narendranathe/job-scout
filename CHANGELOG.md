@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added - D.E. Shaw, Optiver and State Street are read from their career sites
 
-- D.E. Shaw is read from the job data in one careers page. Optiver and State Street are read from their sitemaps, then one page per posting not yet stored, at most one request per second and 150 new pages per run. robots.txt is checked on each run. A State Street page without JSON-LD is read from the job data in its phApp.ddo script.
+- D.E. Shaw is read from the job data in one careers page. Optiver and State Street are read from their sitemaps, then one page per posting not yet stored, at most one request per second and 150 new pages per run. A page that could not be read is tried again after the others. robots.txt is checked on each run. A State Street page without JSON-LD is read from the job data in its phApp.ddo script.
 - A read with unread new pages is partial and closes nothing, so State Street is partial until its backlog is read.
 - The D.E. Shaw and Optiver browser targets are removed, and State Street no longer uses Workday.
 

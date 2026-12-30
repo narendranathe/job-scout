@@ -45,6 +45,9 @@ class FetchResult:
     total_reported: int | None = None
     # Stored ids the board still lists whose postings were not fetched again.
     listed: set[str] = field(default_factory=set)
+    # New postings whose page could not be read, oldest attempt first. None
+    # when the scraper does not keep them.
+    unread: list[str] | None = None
 
 
 def _build_user_agent() -> str:

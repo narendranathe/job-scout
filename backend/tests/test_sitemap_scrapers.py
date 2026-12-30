@@ -497,3 +497,34 @@ def test_a_partial_read_closes_nothing(serve, monkeypatch, db_conn):
 
     assert stats["partial_companies"] == ["Optiver"] and stats["closed"] == 0
     assert db_conn.execute("SELECT COUNT(*) FROM jobs WHERE is_active = 1").fetchone()[0] == 2
+
+
+def test_unreadable_pages_do_not_block_the_pages_behind_them(serve, monkeypatch, db_conn):
+    good, c, b, a = _optiver(serve, "good", "c", "b", "a")
+    for url in (a, b, c):
+        serve.pages[url] = Response("<html></html>")
+
+    first = _run(monkeypatch, db_conn)
+    assert serve.calls[2:] == [a, b, c]
+    serve.calls.clear()
+    second = _run(monkeypatch, db_conn)
+
+    assert serve.calls[2:] == [good, a, b, c]
+    assert first["partial_companies"] == second["partial_companies"] == ["Optiver"]
+    assert [r[0] for r in db_conn.execute("SELECT url FROM jobs")] == [good]
+
+
+def test_pages_that_failed_are_retried_in_turn(serve):
+    urls = _optiver(serve, "e", "d", "c", "b", "a")
+    for url in urls:
+        serve.pages[url] = Response("<html></html>")
+    e, d, c, b, a = urls
+
+    first = sitemap.fetch(_company("Optiver"))
+    assert serve.calls[2:] == [a, b, c]
+    serve.calls.clear()
+    second = sitemap.fetch(_company("Optiver", unread_ids=first.unread))
+    assert serve.calls[2:] == [d, e, a]
+    serve.calls.clear()
+    sitemap.fetch(_company("Optiver", unread_ids=second.unread))
+    assert serve.calls[2:] == [b, c, d]

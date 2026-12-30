@@ -12,6 +12,8 @@ Optional:
   max_new:      150                        # posting pages fetched per run
   known_ids:    ids of the stored active postings (set by the orchestrator);
                 their pages are not fetched again
+  unread_ids:   ids whose page an earlier run could not read, oldest attempt
+                first (set by the orchestrator); they are read after the rest
 
 robots.txt is read on every run and obeyed, at most one request is sent per
 second, and redirects are not followed. A refusal (401, 403, 429) ends the
@@ -107,16 +109,25 @@ def fetch(company: dict) -> FetchResult:
     site = _Site(company["sitemap"], name)
     postings, all_maps = _listed_postings(site, company)
     known = company.get("known_ids") or set()
-    new = sorted((p for p in postings.items() if p[0] not in known),
+    # A page that failed before goes behind the others, so that it cannot keep
+    # them from being read.
+    retry = [i for i in company.get("unread_ids") or ()
+             if i in postings and i not in known]
+    new = sorted((p for p in postings.items() if p[0] not in known and p[0] not in retry),
                  key=lambda p: p[1][1], reverse=True)
+    new += [(i, postings[i]) for i in retry]
     max_new = company.get("max_new", DEFAULT_MAX_NEW)
     parse = _PARSERS[company["page"]]
 
     jobs: list[dict] = []
     complete = all_maps and len(new) <= max_new
     failures = 0
+    attempted: set[str] = set()
+    failed: list[str] = []
     for external_id, (url, _) in new[:max_new]:
+        attempted.add(external_id)
         if not site.allows(url):
+            failed.append(external_id)
             complete = False
             log.warning("sitemap [%s] robots.txt does not allow %s", name, url)
             continue
@@ -127,6 +138,7 @@ def fetch(company: dict) -> FetchResult:
                 failures = 0
                 continue
             log.warning("sitemap [%s] page not read: %s", name, err)
+            failed.append(external_id)
             complete = False
             failures += 1
             if err.status in _REFUSED or failures >= MAX_FAILURES_IN_A_ROW:
@@ -134,6 +146,7 @@ def fetch(company: dict) -> FetchResult:
             continue
         if job is None:
             log.warning("sitemap [%s] no posting found on %s", name, url)
+            failed.append(external_id)
             complete = False
             failures += 1
             if failures >= MAX_FAILURES_IN_A_ROW:
@@ -145,7 +158,9 @@ def fetch(company: dict) -> FetchResult:
     listed = set(postings) & known
     log.info("sitemap [%s] %d listed, %d stored, %d pages read, complete=%s",
              name, len(postings), len(listed), len(jobs), complete)
-    return FetchResult(jobs, complete=complete, total_reported=len(postings), listed=listed)
+    unread = [i for i in retry if i not in attempted] + failed
+    return FetchResult(jobs, complete=complete, total_reported=len(postings), listed=listed,
+                       unread=unread)
 
 
 def _listed_postings(site: _Site, company: dict) -> tuple[dict, bool]:
