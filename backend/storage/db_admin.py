@@ -9,7 +9,6 @@ can't accidentally regress the scraper.
 """
 
 import logging
-import os
 import sqlite3
 from datetime import datetime, timedelta, timezone
 
@@ -50,6 +49,13 @@ def purge_inactive_jobs(db_path: str, hours: int) -> int:
 def vacuum_db(db_path: str, on_before_vacuum=None) -> tuple[int, int]:
     """Run VACUUM and return `(size_before_bytes, size_after_bytes)`.
 
+    Sizes are page_count * page_size, not the size of the .db file. In WAL
+    mode that file can keep its old size until a checkpoint, and SQLite does
+    not checkpoint on close while another connection is open, so the file size
+    can report 0 for a VACUUM that did free space. The explicit checkpoint
+    afterwards gives the space back to the disk, unless another connection is
+    in the middle of a query.
+
     `on_before_vacuum`, when provided, is invoked just before the VACUUM
     statement — used by the route handler to close any worker-cached
     sqlite3.Connection so it can't be holding an implicit transaction
@@ -62,8 +68,6 @@ def vacuum_db(db_path: str, on_before_vacuum=None) -> tuple[int, int]:
     rest of the app keeps its WAL-mode concurrency guarantees without
     relying on the next get_conn() call to fix it.
     """
-    size_before = os.path.getsize(db_path)
-
     if on_before_vacuum is not None:
         try:
             on_before_vacuum()
@@ -72,13 +76,16 @@ def vacuum_db(db_path: str, on_before_vacuum=None) -> tuple[int, int]:
 
     conn = sqlite3.connect(db_path, isolation_level=None)
     try:
+        page_size = conn.execute("PRAGMA page_size").fetchone()[0]
+        size_before = page_size * conn.execute("PRAGMA page_count").fetchone()[0]
         conn.execute("VACUUM")
         # VACUUM rewrites the DB header and reverts journal_mode to 'delete'.
         # Reassert WAL so subsequent writers don't get rolled back to the
         # old rollback-journal locking model.
         conn.execute("PRAGMA journal_mode=WAL")
+        size_after = page_size * conn.execute("PRAGMA page_count").fetchone()[0]
+        conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
     finally:
         conn.close()
 
-    size_after = os.path.getsize(db_path)
     return size_before, size_after

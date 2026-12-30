@@ -309,6 +309,41 @@ def test_clear_cache_returns_bytes(client, monkeypatch):
     assert data["bytes_reclaimed"] > 0
 
 
+def test_clear_cache_reports_reclaim_with_another_connection_open(client, monkeypatch):
+    """A second open connection stops SQLite from checkpointing on close, so
+    the size of the .db file alone does not show what VACUUM freed."""
+    _idle_broker(monkeypatch)
+    import routes.admin_routes as ar
+    from storage.db import get_conn
+
+    other = get_conn(ar.DB_PATH)
+    try:
+        other.execute("SELECT COUNT(*) FROM jobs").fetchone()
+        conn = get_conn(ar.DB_PATH)
+        for i in range(100):
+            conn.execute(
+                "INSERT INTO jobs (external_id, title, company, description, "
+                "first_seen_at, last_seen_at) "
+                "VALUES (?, 'T', 'Co', ?, datetime('now'), datetime('now'))",
+                (f"bulk_{i}", "x" * 4096),
+            )
+        conn.commit()
+        conn.execute("DELETE FROM jobs")
+        conn.commit()
+        conn.close()
+
+        data = client.post("/api/admin/clear-cache").get_json()
+
+        # The 100 deleted descriptions alone are 400 KB.
+        assert data["bytes_reclaimed"] > 100 * 4096
+        assert data["db_size_before"] - data["db_size_after"] == data["bytes_reclaimed"]
+        # And the space goes back to the disk, not into the -wal file.
+        assert os.path.getsize(ar.DB_PATH) == data["db_size_after"]
+        assert os.path.getsize(ar.DB_PATH + "-wal") == 0
+    finally:
+        other.close()
+
+
 def test_clear_cache_during_scrape(client, monkeypatch):
     """clear-cache must refuse with 409 while a scrape is running."""
     _busy_broker(monkeypatch)
