@@ -43,7 +43,8 @@ MAX_WRITE_SECONDS = 0.5
 # (SQLite's busy handler), so a shorter pause could keep missing it.
 WRITER_PAUSE_SECONDS = 0.12
 # Board types the scrapers can read; the browser pages are handled apart.
-_API_ATS = ("greenhouse", "lever", "ashby", "smartrecruiters", "bamboohr", "workday")
+_API_ATS = ("greenhouse", "lever", "ashby", "smartrecruiters", "bamboohr", "workday",
+            "eightfold")
 
 
 # --- Scraper registry ------------------------------------------------------
@@ -54,13 +55,14 @@ def _load_scrapers() -> None:
     global SCRAPERS
     if SCRAPERS:
         return
-    from scrapers import greenhouse, lever, ashby, smartrecruiters, bamboohr
+    from scrapers import greenhouse, lever, ashby, smartrecruiters, bamboohr, eightfold
     SCRAPERS = {
         "greenhouse":      greenhouse,
         "lever":           lever,
         "ashby":           ashby,
         "smartrecruiters": smartrecruiters,
         "bamboohr":        bamboohr,
+        "eightfold":       eightfold,
     }
     try:
         from scrapers import workday
