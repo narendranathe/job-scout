@@ -402,3 +402,135 @@ def test_the_next_scrape_fills_the_detail_of_unchanged_jobs(tmp_path, monkeypatc
     assert {r["external_id"]: r["relevance_score"] for r in rows} == scored
     assert all(json.loads(r["score_detail"])["p"] for r in rows)
     conn.close()
+
+
+# --- the feed ----------------------------------------------------------------
+
+def _feed(path, tmp_path):
+    out = tmp_path / "feed.json"
+    export(path, str(out))
+    return json.loads(out.read_text())
+
+
+def _by_id(data):
+    return {j["external_id"]: j for j in data["jobs"]}
+
+
+def test_the_feed_carries_the_rubric_and_each_jobs_detail(tmp_db, tmp_path):
+    conn = get_conn(tmp_db)
+    _scored(conn)
+    conn.close()
+
+    data = _feed(tmp_db, tmp_path)
+
+    assert data["score_rubric"] == RelevanceEngine().rubric()
+    job = data["jobs"][0]
+    assert job["score_detail"]["why"]["title"] == "data engineer"
+    assert abs(_total(job["score_detail"]) - job["relevance_score"]) <= TOLERANCE
+
+
+def test_the_feed_can_be_exported_from_a_version_3_database(tmp_path, monkeypatch):
+    path = str(tmp_path / "v3.db")
+    _version_3_db(path, monkeypatch)
+
+    data = export(path)
+
+    assert len(data["jobs"]) == 3
+    assert all(abs(_total(j["score_detail"]) - j["relevance_score"]) <= TOLERANCE
+               for j in data["jobs"])
+
+
+def test_a_missing_detail_is_filled_in_at_export(tmp_db, tmp_path):
+    conn = get_conn(tmp_db)
+    _scored(conn)
+    saved = json.loads(_stored(conn)["score_detail"])
+    conn.execute("UPDATE jobs SET score_detail = NULL")
+    conn.commit()
+    conn.close()
+
+    assert _feed(tmp_db, tmp_path)["jobs"][0]["score_detail"] == saved
+
+
+def test_export_uses_the_resume_the_scrape_scored_with(tmp_db, tmp_path):
+    conn = get_conn(tmp_db)
+    conn.execute("INSERT INTO resume_versions (version_key, display_name, resume_text) "
+                 "VALUES ('main', 'Main', ?)", (RESUME,))
+    job = _posting()
+    upsert_job(conn, job)
+    with_resume = RelevanceEngine(resume_text=RESUME)
+    assert with_resume.score(job)[0] != RelevanceEngine().score(job)[0]
+    visibility.score_posting(conn, with_resume, job["external_id"])
+    conn.execute("UPDATE jobs SET score_detail = NULL")
+    conn.commit()
+    conn.close()
+
+    exported = _feed(tmp_db, tmp_path)["jobs"][0]
+
+    assert exported["score_detail"] == with_resume.score_detailed(job)[2]
+
+
+@pytest.mark.parametrize("damage", [
+    "UPDATE jobs SET score_detail = NULL, relevance_score = 0.91",
+    "UPDATE jobs SET relevance_score = 0.91",
+    "UPDATE jobs SET score_detail = 'not json', relevance_score = 0.91",
+    "UPDATE jobs SET score_detail = NULL, matched_skills = '[\"python\"]'",
+], ids=["no detail", "stale detail", "unreadable detail", "other skills"])
+def test_a_detail_that_does_not_fit_the_score_is_left_out(tmp_db, tmp_path, caplog, damage):
+    conn = get_conn(tmp_db)
+    _scored(conn)
+    _scored(conn, ext_id="p-2")
+    conn.execute(damage + " WHERE external_id = 'p-2'")
+    conn.commit()
+    conn.close()
+
+    with caplog.at_level(logging.WARNING, logger="export_data"):
+        jobs = _by_id(_feed(tmp_db, tmp_path))
+
+    assert "score_detail" in jobs["p-1"]
+    assert "score_detail" not in jobs["p-2"]
+    assert "1 job" in caplog.text
+
+
+def test_sponsorship_appears_only_while_its_rule_is_on(tmp_db, tmp_path, set_profile):
+    set_profile(needs_sponsorship=True)
+    conn = get_conn(tmp_db)
+    job = _posting(description=DESC + " We offer visa sponsorship.")
+    upsert_job(conn, job)
+    visibility.score_posting(conn, RelevanceEngine(), job["external_id"])
+    conn.commit()
+    conn.close()
+
+    on = _feed(tmp_db, tmp_path)
+    assert "sponsorship" in [r["key"] for r in on["score_rubric"]]
+    assert on["jobs"][0]["score_detail"]["p"]["sponsorship"] == 0.08
+
+    # Switched off again, before the posting is scored anew.
+    set_profile(needs_sponsorship=False)
+    off = _feed(tmp_db, tmp_path)
+    assert "sponsorship" not in [r["key"] for r in off["score_rubric"]]
+    assert "score_detail" not in off["jobs"][0]
+
+
+def test_the_raw_column_never_reaches_the_feed(tmp_db, tmp_path):
+    conn = get_conn(tmp_db)
+    _scored(conn)
+    conn.close()
+    assert isinstance(_feed(tmp_db, tmp_path)["jobs"][0]["score_detail"], dict)
+
+
+def test_an_export_with_no_database_has_an_empty_rubric(tmp_path):
+    assert export(str(tmp_path / "none.db"))["score_rubric"] == []
+
+
+def test_export_reads_the_database_without_writing_to_it(tmp_db, tmp_path):
+    conn = get_conn(tmp_db)
+    _scored(conn)
+    conn.execute("UPDATE jobs SET score_detail = NULL")
+    conn.commit()
+    conn.close()
+
+    _feed(tmp_db, tmp_path)
+
+    check = sqlite3.connect(tmp_db)
+    assert check.execute("SELECT score_detail FROM jobs").fetchone() == (None,)
+    check.close()

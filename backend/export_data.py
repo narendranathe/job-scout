@@ -13,6 +13,7 @@ from collections import Counter
 from statistics import quantiles
 
 from core import visibility
+from core.relevance import engine_for
 
 try:
     from config.profile import RARE_SKILLS_WATCH
@@ -76,6 +77,39 @@ def _parse_skills(val: str) -> list[str]:
     return [s.strip() for s in val.split(",") if s.strip()]
 
 
+# How far the parts of a score may be from the score itself.
+_PARTS_TOLERANCE = 0.0005
+
+
+def _fits(detail, job: dict, keys: set[str]) -> bool:
+    """True when `detail` has exactly the rules in `keys` and adds up to the score."""
+    try:
+        parts = detail["p"]
+        total = sum(parts.values()) + detail.get("cap", 0)
+        return set(parts) == keys and abs(total - job["relevance_score"]) <= _PARTS_TOLERANCE
+    except (AttributeError, KeyError, TypeError):
+        return False
+
+
+def _score_detail(job: dict, saved: str | None, engine, keys: set[str]) -> dict | None:
+    """The parts of a job's score: the saved ones, else worked out here.
+
+    None when neither fits the saved score, for instance a posting scored before
+    the profile or the resume changed. Nothing is written to the database.
+    """
+    try:
+        detail = json.loads(saved or "")
+    except (TypeError, ValueError):
+        detail = None
+    if _fits(detail, job, keys):
+        return detail
+    _, matched, detail = engine.score_detailed(job)
+    # core_n and the reasons only describe the saved skills if these are the same.
+    if matched == job.get("matched_skills") and _fits(detail, job, keys):
+        return detail
+    return None
+
+
 # Most jobs listed in the public feed, highest score first. Each keeps its full
 # description; at about 7.7 KB a job the file is near 8 MB when full.
 FEED_LIMIT = 1000
@@ -102,6 +136,12 @@ def export(db_path: str = DB_PATH, output_path: str = None, cycle_counter: int =
         LIMIT ?
     """, (FEED_LIMIT,)).fetchall()
 
+    # The same engine setup the scrape scores with.
+    engine = engine_for(conn)
+    rubric = engine.rubric()
+    rule_keys = {rule["key"] for rule in rubric}
+    without_detail = 0
+
     jobs = []
     for r in rows:
         j = dict(r)
@@ -117,7 +157,16 @@ def export(db_path: str = DB_PATH, output_path: str = None, cycle_counter: int =
         first_seen = (j.get("first_seen_at") or "").strip()
         j["effective_date"] = _normalize_to_utc(posted if posted else first_seen)
         j["rare_skill_hits"] = _find_rare_hits(j)
+        detail = _score_detail(j, j.pop("score_detail", None), engine, rule_keys)
+        if detail is None:
+            without_detail += 1
+        else:
+            j["score_detail"] = detail
         jobs.append(j)
+
+    if without_detail:
+        log.warning("Score breakdown left out for %d job(s): its parts do not match "
+                    "the saved score", without_detail)
 
     total = len(jobs)
 
@@ -168,6 +217,7 @@ def export(db_path: str = DB_PATH, output_path: str = None, cycle_counter: int =
 
     data = {
         "jobs": jobs,
+        "score_rubric": rubric,
         "total_active": total_active,
         "stats": {
             "total_jobs": total, "high_match": high,
@@ -204,4 +254,4 @@ def export(db_path: str = DB_PATH, output_path: str = None, cycle_counter: int =
 
 
 def _empty():
-    return {"jobs":[],"total_active":0,"stats":{"total_jobs":0,"high_match":0,"remote_pct":0,"avg_salary":0,"h1b_pct":0,"rare_skills":0,"companies_tracked":0},"distributions":{"ats":[],"cities":[],"salary_buckets":[]},"top_companies":[],"trend":[],"runs":[],"exported_at":datetime.now(timezone.utc).isoformat()}
+    return {"jobs":[],"score_rubric":[],"total_active":0,"stats":{"total_jobs":0,"high_match":0,"remote_pct":0,"avg_salary":0,"h1b_pct":0,"rare_skills":0,"companies_tracked":0},"distributions":{"ats":[],"cities":[],"salary_buckets":[]},"top_companies":[],"trend":[],"runs":[],"exported_at":datetime.now(timezone.utc).isoformat()}
