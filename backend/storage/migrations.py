@@ -290,10 +290,19 @@ def m3_profile_graph(conn: sqlite3.Connection) -> None:
     add_column_if_missing(conn, "user_profile", "graph_updated_at", "TEXT")
 
 
+# --- step 4: score detail -------------------------------------------------
+
+def m4_score_detail(conn: sqlite3.Connection) -> None:
+    # JSON: what each scoring rule added to relevance_score. Empty until the
+    # posting is next scored.
+    add_column_if_missing(conn, "jobs", "score_detail", "TEXT")
+
+
 MIGRATIONS: list[tuple[int, Callable[[sqlite3.Connection], None]]] = [
     (1, m1_legacy),
     (2, m2_corpus),
     (3, m3_profile_graph),
+    (4, m4_score_detail),
 ]
 
 

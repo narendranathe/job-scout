@@ -249,3 +249,156 @@ def test_score_gives_the_same_result_as_before(profile, resume, changed, set_pro
     expected = {**_DEFAULT_SCORES, **changed}
     for name, job in _FIXED.items():
         assert engine.score(job) == (expected[name], _SKILLS[name]), name
+
+
+# --- storage -----------------------------------------------------------------
+
+def _posting(ext_id="p-1", **extra):
+    job = {"external_id": ext_id, "title": "Senior Data Engineer", "company": "Acme",
+           "location": "Remote", "description": DESC, "url": f"https://jobs.test/{ext_id}",
+           "ats": "greenhouse", "is_remote": True, "salary_min": 0, "salary_max": 0,
+           "tier": "tier1"}
+    job.update(extra)
+    return job
+
+
+def _stored(conn, ext_id="p-1"):
+    return conn.execute("SELECT * FROM jobs WHERE external_id = ?", (ext_id,)).fetchone()
+
+
+def _scored(conn, **extra):
+    """A posting stored and scored the way a scrape does it."""
+    job = _posting(**extra)
+    upsert_job(conn, job)
+    visibility.score_posting(conn, RelevanceEngine(), job["external_id"])
+    conn.commit()
+    return job
+
+
+def test_scoring_saves_the_detail_with_the_score(db_conn):
+    _scored(db_conn)
+    row = _stored(db_conn)
+    detail = json.loads(row["score_detail"])
+    assert abs(_total(detail) - row["relevance_score"]) <= TOLERANCE
+
+
+def test_detail_is_written_when_only_the_detail_is_missing(db_conn):
+    job = _scored(db_conn)
+    before = dict(_stored(db_conn))
+    db_conn.execute("UPDATE jobs SET score_detail = NULL")
+
+    visibility.score_posting(db_conn, RelevanceEngine(), job["external_id"])
+
+    assert dict(_stored(db_conn)) == before
+
+
+def test_scoring_an_unchanged_posting_writes_nothing(db_conn):
+    job = _scored(db_conn)
+    changes = db_conn.total_changes
+    visibility.score_posting(db_conn, RelevanceEngine(), job["external_id"])
+    assert db_conn.total_changes == changes
+
+
+def test_a_content_change_clears_the_old_detail(db_conn):
+    _scored(db_conn)
+    assert upsert_job(db_conn, _posting(description="Rewritten.")) == "updated"
+    assert _stored(db_conn)["score_detail"] is None
+
+
+@pytest.mark.parametrize("description", ["Rewritten.", DESC], ids=["changed", "same"])
+def test_a_score_replaced_without_detail_clears_it(db_conn, description):
+    _scored(db_conn)
+    upsert_job(db_conn, _posting(description=description, relevance_score=0.5,
+                                 matched_skills=["sql"]))
+    row = _stored(db_conn)
+    assert (row["relevance_score"], row["score_detail"]) == (0.5, None)
+
+
+def test_seeing_the_same_score_again_keeps_the_detail(db_conn):
+    _scored(db_conn)
+    row = _stored(db_conn)
+    upsert_job(db_conn, _posting(relevance_score=row["relevance_score"],
+                                 matched_skills=row["matched_skills"]))
+    assert _stored(db_conn)["score_detail"] == row["score_detail"]
+
+
+def test_rescore_clears_the_detail(db_conn):
+    _scored(db_conn)
+    assert rescore(db_conn, only_pending=False) == 1
+    row = _stored(db_conn)
+    assert (row["relevance_score"], row["score_detail"]) == (0, None)
+
+
+# --- upgrading a version 3 database ------------------------------------------
+
+def _version_3_db(path, monkeypatch):
+    """A database as the previous release left it, with scored postings."""
+    monkeypatch.setattr(migrations, "LEGACY_API_DATA_PATH", path + ".missing")
+    with monkeypatch.context() as m:
+        m.setattr(migrations, "MIGRATIONS",
+                  [(n, step) for n, step in migrations.MIGRATIONS if n <= 3])
+        assert migrations.migrate(path) == 3
+    engine = RelevanceEngine()
+    conn = get_conn(path)
+    for i in range(3):
+        # Plain SQL: the current upsert writes a column this database lacks.
+        job = _posting(f"old-{i}")
+        score, matched = engine.score(job)
+        row = {**job, "is_remote": 1, "relevance_score": score,
+               "matched_skills": json.dumps(matched), "first_seen_at": "2026-12-01T00:00:00",
+               "last_seen_at": "2026-12-01T00:00:00", "is_active": 1}
+        conn.execute(f"INSERT INTO jobs ({', '.join(row)}) "
+                     f"VALUES ({', '.join('?' * len(row))})", list(row.values()))
+    conn.commit()
+    rows = [dict(r) for r in conn.execute("SELECT * FROM jobs ORDER BY id")]
+    conn.close()
+    return rows
+
+
+def test_a_version_3_database_upgrades_with_every_row_kept(tmp_path, monkeypatch):
+    path = str(tmp_path / "v3.db")
+    before = _version_3_db(path, monkeypatch)
+    assert "score_detail" not in before[0]
+
+    assert init_db(path) == 4
+
+    conn = get_conn(path)
+    after = [dict(r) for r in conn.execute("SELECT * FROM jobs ORDER BY id")]
+    conn.close()
+    assert after == [{**row, "score_detail": None} for row in before]
+
+
+def test_the_next_scrape_fills_the_detail_of_unchanged_jobs(tmp_path, monkeypatch):
+    path = str(tmp_path / "v3.db")
+    monkeypatch.setattr(migrations, "LEGACY_API_DATA_PATH", path + ".missing")
+    board = [{k: v for k, v in _posting(f"s-{i}").items() if k not in ("company", "ats", "tier")}
+             for i in range(3)]
+
+    class Board:
+        @staticmethod
+        def fetch(company):
+            return FetchResult(list(board))
+
+    monkeypatch.setattr(scrape_orchestrator, "COMPANIES",
+                        [{"name": "Acme", "ats": "greenhouse", "slug": "acme", "tier": 0}])
+    monkeypatch.setattr(scrape_orchestrator, "SCRAPERS", {"greenhouse": Board})
+    monkeypatch.setattr(scrape_orchestrator, "_load_scrapers", lambda: None)
+    monkeypatch.setattr(pw, "PLAYWRIGHT_TARGETS", [])
+    monkeypatch.setenv("SCRAPE_DELAY", "0")
+    monkeypatch.delenv("SCRAPE_BROWSER", raising=False)
+    monkeypatch.delenv("SCRAPE_ONLY", raising=False)
+
+    init_db(path)
+    conn = get_conn(path)
+    scrape_orchestrator.run_scrape(conn)
+    scored = {r["external_id"]: r["relevance_score"] for r in conn.execute("SELECT * FROM jobs")}
+    conn.execute("UPDATE jobs SET score_detail = NULL")
+    conn.commit()
+
+    stats = scrape_orchestrator.run_scrape(conn)
+
+    assert stats["updated"] == 0
+    rows = conn.execute("SELECT * FROM jobs").fetchall()
+    assert {r["external_id"]: r["relevance_score"] for r in rows} == scored
+    assert all(json.loads(r["score_detail"])["p"] for r in rows)
+    conn.close()

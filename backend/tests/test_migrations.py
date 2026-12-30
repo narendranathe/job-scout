@@ -98,16 +98,16 @@ def _add_job(conn, ext="j1", title="Data Engineer", description="python spark"):
     return cur.lastrowid
 
 
-def test_migrate_fresh_db_reaches_version_3(db_path):
-    assert migrations.migrate(db_path) == 3
+def test_migrate_fresh_db_reaches_version_4(db_path):
+    assert migrations.migrate(db_path) == 4
     with sqlite3.connect(db_path) as conn:
-        assert conn.execute("PRAGMA user_version").fetchone()[0] == 3
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == 4
 
 
 def test_migrate_is_idempotent(db_path):
-    assert migrations.migrate(db_path) == 3
+    assert migrations.migrate(db_path) == 4
     before = _master(db_path)
-    assert migrations.migrate(db_path) == 3
+    assert migrations.migrate(db_path) == 4
     assert _master(db_path) == before
 
 
@@ -119,7 +119,7 @@ def test_second_run_executes_no_numbered_step(db_path, monkeypatch):
         calls.append(1)
 
     monkeypatch.setattr(migrations, "MIGRATIONS", [(n, spy) for n, _ in migrations.MIGRATIONS])
-    assert migrations.migrate(db_path) == 3
+    assert migrations.migrate(db_path) == 4
     assert calls == []
 
 
@@ -140,7 +140,7 @@ def test_jobs_fts_column_order(db_path):
 
 def test_migrate_upgrades_legacy_db_with_rows(db_path):
     _make_legacy(db_path, jobs=3)
-    assert migrations.migrate(db_path) == 3
+    assert migrations.migrate(db_path) == 4
     with sqlite3.connect(db_path) as conn:
         assert conn.execute("SELECT COUNT(*) FROM jobs").fetchone()[0] == 3
         found = conn.execute(
@@ -202,13 +202,13 @@ def test_failed_step_rolls_back_and_keeps_version(db_path, monkeypatch):
 
     def boom(conn):
         conn.execute("CREATE TABLE half_done (x INTEGER)")
-        raise ValueError("step 4 failed")
+        raise ValueError("step 5 failed")
 
-    monkeypatch.setattr(migrations, "MIGRATIONS", [*migrations.MIGRATIONS, (4, boom)])
+    monkeypatch.setattr(migrations, "MIGRATIONS", [*migrations.MIGRATIONS, (5, boom)])
     with pytest.raises(ValueError):
         migrations.migrate(db_path)
     with sqlite3.connect(db_path) as conn:
-        assert conn.execute("PRAGMA user_version").fetchone()[0] == 3
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == 4
         assert conn.execute(
             "SELECT 1 FROM sqlite_master WHERE name = 'half_done'"
         ).fetchone() is None

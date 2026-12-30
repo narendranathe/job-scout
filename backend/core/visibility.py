@@ -39,15 +39,17 @@ def visible_posting(conn: sqlite3.Connection, external_id: str) -> dict | None:
 def score_posting(conn: sqlite3.Connection, engine: RelevanceEngine, external_id: str) -> list[str]:
     """Score a stored posting and save the result. Returns the matched skills.
 
-    Does not commit.
+    The score, the matched skills and the score's parts are written together,
+    and only when one of them differs. Does not commit.
     """
     cur = conn.execute("SELECT * FROM jobs WHERE external_id = ?", (external_id,))
     job = dict(zip((c[0] for c in cur.description), cur.fetchone()))
-    score, matched = engine.score(job)
-    skills = json.dumps(matched)
+    score, matched, detail = engine.score_detailed(job)
+    values = (score, json.dumps(matched), json.dumps(detail, separators=(",", ":")))
     conn.execute(
-        "UPDATE jobs SET relevance_score = ?, matched_skills = ? "
-        "WHERE external_id = ? AND (relevance_score IS NOT ? OR matched_skills IS NOT ?)",
-        (score, skills, external_id, score, skills),
+        "UPDATE jobs SET relevance_score = ?, matched_skills = ?, score_detail = ? "
+        "WHERE external_id = ? AND (relevance_score IS NOT ? OR matched_skills IS NOT ? "
+        "OR score_detail IS NOT ?)",
+        (*values, external_id, *values),
     )
     return matched
