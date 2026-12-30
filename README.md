@@ -69,6 +69,18 @@ python main.py           # Full configured roster
 python main.py --stats   # Check results
 ```
 
+**Search from the terminal.** `backend/cli.py` searches every stored posting, not only the ones the dashboard shows. From the repository root:
+
+```bash
+python backend/cli.py --db /tmp/demo.db demo                    # made-up postings to try it on
+python backend/cli.py --db /tmp/demo.db search "data engineer"
+python backend/cli.py scrape --company Figma                    # your own database
+python backend/cli.py search "data engineer" --remote --posted-within 14
+python backend/cli.py feedback hide <id>                        # --undo takes it back
+```
+
+`--db` goes before the command; without it the database is `DB_PATH`, else `backend/jobscout.db`. `--json` on `search` and `scrape` prints output another program can read. `corpus export --out DIR` writes a snapshot without descriptions or personal data, `sync --from-file FILE` merges one, and `corpus check` warns when a board type suddenly lists far fewer jobs. `--help` after any command lists its options.
+
 The `render.yaml` file defines the Render deployment. The dashboard deploys to GitHub Pages from the Actions workflow. Point it at your Render URL from the dashboard settings panel (stored in localStorage, no rebuild).
 
 **Dream-job alerts.** After each run on main, the scheduled scrape can post one Discord message that lists newly seen matching jobs: at most 10, highest match first, then a count of the rest. A job matches when its title contains one of `DREAM_ROLE_KEYWORDS` (a built-in list of data and ML titles when unset), its match score reaches the bar for the company's tier (40% platinum, 55% tier 1, 70% tier 2, 80% tier 3) and, only when `DREAM_COMPANIES` is set, the company is on that list. The first message only says that alerts are on. A new company's existing jobs and re-posts are not sent. To turn alerts on, create a webhook in Discord (Server Settings, Integrations) and save its address as the repository secret `DISCORD_WEBHOOK_URL` (Settings, Secrets and variables, Actions); Render does not need it. `DREAM_COMPANIES` and `DREAM_ROLE_KEYWORDS` are optional repository variables, each a comma-separated list. The optional repository secret `ALERT_OPTIONS` turns on extra filters; the value `skip-no-sponsorship` leaves out postings that say visa sponsorship is not provided.
