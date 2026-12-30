@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added - More companies, and a faster scrape (2026-12-30)
+
+- Snowflake and Salesforce are now collected, dbt Labs is read through Fivetran's board and Dagster through Prefect's (old names still find them), and Optiver is read from its own career pages. Posting text from career pages is not published. The D.E. Shaw and State Street readers are ready but switched off until their terms are accepted.
+- A scrape cycle needs about 80% less processing time (offline benchmark). Stored data and the feed are unchanged. The scrape job may run for 30 minutes.
+
 ### Added - Alerts, a sponsorship switch, a command line and more (2026-12-30)
 
 - The scheduled scrape can post one Discord message listing newly seen dream jobs (the top 10, then a count of the rest) once the `DISCORD_WEBHOOK_URL` repository secret is set. The server no longer sends a message per posting.
