@@ -98,6 +98,7 @@ NOT_PROVIDED_CASES = [
     "We will not be sponsoring H1B visas.",
     "Applicants must be authorized to work without requiring sponsorship.",
     "This role is not sponsorship eligible.",
+    "We do not currently have the ability to sponsor visas.",
 ]
 
 
@@ -198,6 +199,11 @@ STAYS_VISIBLE_CASES = [
     "H-1B sponsorship is not available, but we can support TN and E-3 visas.",
     "We cannot sponsor visas for interns.",
     "We do not sponsor visas for contract roles.",
+    "We are not able to sponsor visas in every country.",
+    "We cannot sponsor visas in some countries.",
+    "You will manage vendors without sponsorship from leadership.",
+    "Candidates who require sponsorship will not be disadvantaged.",
+    "No visa? No problem, we offer sponsorship.",
     "",
 ]
 

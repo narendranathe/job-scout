@@ -31,7 +31,7 @@ _ABBREVIATIONS = re.compile(r"\b(u\.s\.a|u\.s|u\.k|e\.g|i\.e|etc)\.", re.I)
 # "... in the U.S. If you ...": this period also ends the sentence.
 _CLOSING_ABBREVIATION = re.compile(
     r"\b((?i:u\.s\.a|u\.s|u\.k|etc))\.(?=\s+(?:We|If|This|Please|The|Our|You|At|Unfortunately)\b)")
-_SENTENCE_END = re.compile(r"(?<=[.!?;])\s+|\s*\|\s*")
+_SENTENCE_END = re.compile(r"(?<=[.!?;])\s+|\|")
 # A bullet, dash or pictogram in front of a list item.
 _MARKER = re.compile(r"[^\w\s(\"'$]{1,3}\s*")
 # A label or a question about sponsorship whose answer follows on its own.
@@ -84,7 +84,8 @@ _OTHER_SPONSORSHIP = re.compile(
     r"export (?:licen|control|law)|clearance|"
     r"\b(?:event|conference|meetup|hackathon|tuition|education|educational|mba|degree|study|"
     r"certification|training|sports?|team|club|league|community|brand|marketing|title|booth|"
-    r"vendor|executive|stakeholder|leadership|bin|charity) sponsor|"
+    r"vendor|executive|stakeholder|leadership|formal|bin|charity) sponsor|"
+    r"\bsponsorship from (?:[\w-]+ )?(?:leadership|leaders|executives?|management|stakeholders)\b|"
     r"\bsponsor(?:s|ing)? (?:[\w-]+ ){0,3}?(?:events?\b|conferences?\b|meetups?\b|"
     r"hackathons?\b|clubs?\b|charit|tuition\b)|"
     r"\bsponsorships? (?:of|for) (?:[\w-]+ ){0,2}?"
@@ -105,7 +106,7 @@ _Q = (r"(?:(?:any|a|an|the|new|either|or|and|nor|current|future|additional|type|
 _NEG = (r"(?:unable to|not able to|not in a position to|cannot|can't|can not|will not|won't|"
         r"would not|do not|don't|does not|doesn't|are not|aren't|is not|isn't|we're not|not)")
 _FILL = (r"(?:(?:currently|presently|at this time|be able to|be|able to|yet|to|also|"
-         r"arrange or) )*")
+         r"have the (?:ability|capacity) to|arrange or) )*")
 # "sponsorship" used about something else, or a phrase that removes a limit.
 _NOT_VISA = (r"(?![ -]*(?:restriction|limit|fee|cost|strateg|program|activation|package|tier|"
              r"deliverable|sales|budget|portfolio|evaluation|responsib|model|bank|experience|"
@@ -186,13 +187,15 @@ _UNAVAILABLE = re.compile(
     r"\b(?:is|are) unavailable\b|"
     r"\bnot (?:currently )?(?:available|offered|provided)\b)")
 
+# What "not every ..." can count, besides candidates.
+_PLACES = r"(?:roles?|positions?|locations?|countr(?:y|ies)|offices?|regions?|teams?)"
 # Sentences that are not a plain refusal.
 _HEDGED = re.compile(
     r"\b(?:may|might) (?:not\b|be unable\b)|"
     r"\bnot (?:always|guaranteed|necessarily|unable|obligated)\b|\bnever (?:been )?unable\b|"
     r"\b(?:generally|typically|usually|normally)\b|\bin (?:most|some|many) cases\b|"
-    r"\b(?:every|some|certain|select|most) (?:[\w-]+ )?(?:roles?|positions?|cases?|locations?)\b|"
-    r"\ball (?:[\w-]+ )?(?:roles?|positions?|locations?)\b|\bnot all\b|"
+    r"\b(?:every|some|certain|select|most) (?:[\w-]+ )?(?:" + _PLACES + r"|cases?)\b|"
+    r"\ball (?:[\w-]+ )?" + _PLACES + r"\b|\bnot all\b|"
     r"\b(?:for|sponsor) (?:every|all|some|certain) (?:[\w-]+ )?(?:candidates?|applicants?)\b|"
     r"case[- ]by[- ]case|\bwith (?:or|and) without\b|\bwhether\b|\bregardless\b|\bpreferred\b|"
     r"\bencouraged? (?:you )?to apply\b|\bunless\b|\bexcept\b|"
