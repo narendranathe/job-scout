@@ -145,40 +145,48 @@ def test_updates_are_counted_for_visible_postings_only(scrape):
     assert (stats["updated"], stats["visible_updated"], stats["visible_new"]) == (3, 1, 0)
 
 
-def test_posting_is_new_to_users_when_it_first_becomes_visible(scrape, monkeypatch):
+def test_posting_is_new_to_users_when_it_first_becomes_visible(scrape):
     run, conn = scrape
-    alerts = []
-    monkeypatch.setattr(_notifier(), "notify_dream_job", alerts.append)
     weak = _posting("later", description="Filing.", location="Oslo", title="Data Specialist")
     assert run([weak], status_broker=_Broker())["visible_new"] == 0
     stats = run([weak | {"description": DESC}], status_broker=_Broker())
     assert (stats["new"], stats["visible_new"], stats["visible_updated"]) == (0, 1, 0)
-    assert [j["external_id"] for j in alerts] == ["v-later"]
 
 
-def test_dream_job_alerts_only_for_new_visible_postings_on_the_server(scrape, monkeypatch):
+@pytest.fixture
+def posts(monkeypatch):
+    """Every HTTP post the notifier makes, with each channel it knows configured."""
+    notifier = _notifier()
+    sent = []
+    monkeypatch.setattr(notifier, "DISCORD_WEBHOOK", "https://discord.example.test/hook")
+    monkeypatch.setattr(notifier, "TELEGRAM_TOKEN", "token")
+    monkeypatch.setattr(notifier, "TELEGRAM_CHAT_ID", "chat")
+    monkeypatch.setattr(notifier.requests, "post", lambda *a, **k: sent.append((a, k)))
+    return sent
+
+
+def test_a_server_scrape_sends_no_per_posting_alert(scrape, posts):
     run, conn = scrape
-    alerts = []
-    monkeypatch.setattr(_notifier(), "notify_dream_job", alerts.append)
 
+    # A platinum-tier "Senior Data Engineer" is a dream job by any setting.
     run(_board(), status_broker=_Broker())
-    run(_board(), status_broker=_Broker())
+    run(_board() + [_posting("later")], status_broker=_Broker())
 
-    assert [j["external_id"] for j in alerts] == ["v-shown"]
-    assert isinstance(alerts[0]["matched_skills"], list)
-    run(_board() + [_posting("cli")])
-    assert len(alerts) == 1
+    assert posts == []
 
 
-def test_alert_failure_does_not_stop_the_run(scrape, monkeypatch):
+def test_the_scrape_does_not_ask_the_notifier_about_postings(scrape, monkeypatch):
     run, conn = scrape
+    asked = []
 
     def boom(job):
+        asked.append(job)
         raise RuntimeError("channel down")
 
     monkeypatch.setattr(_notifier(), "notify_dream_job", boom)
     stats = run(_board(), status_broker=_Broker())
     assert (stats["errors"], stats["visible_new"]) == (0, 1)
+    assert asked == []
 
 
 def _store(conn, ext_id, title, score, **extra):
