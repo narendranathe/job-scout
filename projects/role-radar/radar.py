@@ -69,6 +69,23 @@ def prepare(job):
                 location=clean(job.get('location'))[:105], skills=skills), doc
 
 
+def on_approved_boards(feed):
+    """The feed without postings whose https link is on a host this index does not
+    publish. JobScout reads more boards than Role Radar approves, and those
+    postings are left out. Any other bad link stays in, so batch() still refuses
+    the whole release."""
+    keep, skipped = [], {}
+    for job in feed['jobs']:
+        parsed = urlsplit(str(job.get('url') or ''))
+        if parsed.scheme == 'https' and parsed.netloc and parsed.netloc not in HOSTS:
+            skipped[parsed.netloc] = skipped.get(parsed.netloc, 0) + 1
+        else:
+            keep.append(job)
+    if skipped:
+        print('SKIPPED outside approved boards', skipped, flush=True)
+    return dict(feed, jobs=keep)
+
+
 def batch(feed):
     rows = [prepare(job) for job in feed['jobs'] if job.get('is_active')]
     if not rows or len(rows)>2000 or len({row[0]['id'] for row in rows}) != len(rows):

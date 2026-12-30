@@ -11,7 +11,7 @@ import subprocess
 import numpy as np
 
 from model import Encoder, VERSION, REV
-from radar import TRACKS, TERMS, clock, digest, batch, blend, lexical, refresh, score
+from radar import TRACKS, TERMS, clock, digest, batch, blend, lexical, on_approved_boards, refresh, score
 
 ROOT=Path(__file__).resolve().parent
 DEPS=Path(os.environ.get('RADAR_DEPS',ROOT/'deps'))
@@ -114,7 +114,7 @@ def source_window(encoder,count,shas):
     for sha in shas:
         with urlopen('https://raw.githubusercontent.com/narendranathe/job-scout/'+sha+'/'+FEED,timeout=45) as r:
             feed=json.loads(r.read(15000000))
-        rows=batch(feed)
+        rows=batch(on_approved_boards(feed))
         matrix,cache,stat=refresh(rows,encoder,cache,count)
         stat.update(sha=sha,at=feed['exported_at'])
         history.append(stat)
@@ -144,7 +144,7 @@ def main():
     out.mkdir(exist_ok=True)
     before=Path(os.environ.get('RADAR_PREVIOUS','previous'))
     feed=read_json(ROOT.parents[1]/FEED)
-    rows=batch(feed)
+    rows=batch(on_approved_boards(feed))
     age=(clock(now())-clock(feed['exported_at'])).total_seconds()
     if not 0<=age<=86400:
         raise RuntimeError('Export expired or future dated. Keep the last good release.')
