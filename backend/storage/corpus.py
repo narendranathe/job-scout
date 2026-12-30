@@ -1,4 +1,4 @@
-"""A shareable snapshot of the public posting corpus.
+"""A shareable snapshot of the public posting corpus: export and import.
 
 A snapshot is an xz-compressed SQLite file with posting metadata and derived
 fields. It holds no description text, no error text and nothing about the person
@@ -16,12 +16,13 @@ import lzma
 import os
 import shutil
 import sqlite3
+import statistics
 import tempfile
 import tomllib
 from dataclasses import asdict, dataclass
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 
-from search.derive import derive_pending
+from search.derive import derive_pending, refresh_frequencies
 from storage.db import get_conn, meta_get, meta_set
 from storage.migrations import migrate
 
@@ -30,10 +31,10 @@ NOTICE = (
     "Postings belong to their employers. To ask for a posting or a company to be "
     "left out, open an issue in the repository that published this file."
 )
-# Never published.
+# Neither published nor touched by an import.
 PERSONAL_TABLES = ("user_profile", "applications", "resume_versions",
                    "resume_edge", "resume_node", "user_feedback")
-DERIVED_TABLES = ("skill_df",)  # left out of a snapshot
+DERIVED_TABLES = ("skill_df",)  # left out of a snapshot, recomputed on import
 PUBLISHED_DERIVED_TABLES = ("job_family", "job_skill")
 PUBLISHED_JOB_COLUMNS = (
     "id", "external_id", "title", "company", "location", "department", "url", "ats",
@@ -41,13 +42,19 @@ PUBLISHED_JOB_COLUMNS = (
     "last_seen_at", "is_active", "closed_at", "cycles_missing", "ats_published_at",
     "norm_title", "seniority", "is_manager", "derived_version",
 )
+IMPORT_EXCLUDED_COLUMNS = {"id", "description", "description_hash", "content_hash",
+                           "relevance_score", "matched_skills"}
+EMPTY_DESCRIPTION_HASH = hashlib.sha256(b"").hexdigest()
 EXCLUSIONS_PATH = os.path.normpath(os.path.join(
     os.path.dirname(os.path.abspath(__file__)), os.pardir, "config", "corpus_exclusions.toml"))
+CHECK_DAYS = 7
 
 _DERIVED_COLUMNS = dict(zip(PUBLISHED_DERIVED_TABLES, (("family", "weight"), ("skill", "kind"))))
 # company_daily.error is not listed: it stays NULL in a snapshot.
 _DAY_COLUMNS = ("company", "day", "ats", "fetch_status", "postings_seen",
                 "new_count", "closed_count", "active_count")
+# A file without these cannot be merged.
+_REQUIRED_COLUMNS = {"id", "external_id", "title", "company", "first_seen_at", "last_seen_at"}
 
 _SNAPSHOT_SCHEMA = """
 CREATE TABLE jobs (
@@ -122,6 +129,16 @@ class Manifest:
     notice: str
 
 
+@dataclass
+class SyncStats:
+    """What one import did. The first three add up to the snapshot's postings."""
+
+    inserted: int
+    updated: int
+    unchanged: int
+    company_days: int  # company_daily rows taken from the snapshot
+
+
 def load_exclusions(path: str | None = None) -> tuple[set[str], set[str]]:
     """The takedown list as (external_ids, lower-cased company names).
 
@@ -179,6 +196,65 @@ def export_corpus(src_db: str, out_dir: str, now: datetime | None = None,
     return manifest
 
 
+def import_corpus(conn: sqlite3.Connection, path: str,
+                  expected_sha256: str | None = None) -> SyncStats:
+    """Merge the snapshot at `path` into `conn`'s database and commit.
+
+    Any open transaction on `conn` is committed first. Descriptions stored here
+    are kept, and nothing is scored: new and changed rows get a NULL
+    relevance_score. Raises ValueError, before anything is written, for a wrong
+    sha256, a newer schema or a file that is not a snapshot.
+    """
+    if expected_sha256 is not None and _sha256(path) != expected_sha256.strip().lower():
+        raise ValueError(f"the sha256 of {path} is not the expected one")
+    with tempfile.TemporaryDirectory(prefix="jobscout-sync-") as tmp:
+        snapshot = os.path.join(tmp, "snapshot.db")
+        _decompress(path, snapshot)
+        _check_snapshot(snapshot, conn.execute("PRAGMA main.user_version").fetchone()[0])
+        conn.commit()  # ATTACH cannot run inside a transaction
+        conn.execute("ATTACH DATABASE ? AS src", (snapshot,))
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            try:
+                stats = _merge(conn)
+                conn.commit()
+            except BaseException:
+                conn.rollback()
+                raise
+        finally:
+            conn.execute("DETACH DATABASE src")
+    return stats
+
+
+def check_corpus(conn: sqlite3.Connection, today: date | None = None) -> list[str]:
+    """Warn for each ATS whose active postings today are under half of usual.
+
+    Usual is the median daily total over those of the previous 7 days that have
+    rows. An ATS with no row today counts as zero, so run this after a scrape.
+    """
+    today = today or datetime.now(timezone.utc).date()
+    rows = conn.execute(
+        "SELECT ats, day, SUM(active_count) FROM company_daily "
+        "WHERE day BETWEEN ? AND ? GROUP BY ats, day",
+        ((today - timedelta(days=CHECK_DAYS)).isoformat(), today.isoformat()),
+    ).fetchall()
+    current: dict[str, int] = {}
+    earlier: dict[str, list[int]] = {}
+    for ats, day, total in rows:
+        if day == today.isoformat():
+            current[ats] = total
+        else:
+            earlier.setdefault(ats, []).append(total)
+    warnings = []
+    for ats, totals in sorted(earlier.items()):
+        usual, active = statistics.median(totals), current.get(ats, 0)
+        if active < usual / 2:
+            warnings.append(
+                f"{ats or 'unknown'}: {active} active postings today, under half of the "
+                f"{usual:g} median of the previous {CHECK_DAYS} days")
+    return warnings
+
+
 # --- helpers --------------------------------------------------------------
 
 def _columns(conn: sqlite3.Connection, schema: str, table: str) -> list[str]:
@@ -211,6 +287,14 @@ def _write_json(path: str, data: dict) -> None:
 def _compress(source: str, dest: str) -> None:
     with open(source, "rb") as plain, lzma.open(dest, "wb") as packed:
         shutil.copyfileobj(plain, packed)
+
+
+def _decompress(source: str, dest: str) -> None:
+    try:
+        with lzma.open(source, "rb") as packed, open(dest, "wb") as plain:
+            shutil.copyfileobj(packed, plain)
+    except (lzma.LZMAError, EOFError) as exc:
+        raise ValueError(f"{source} is not a corpus snapshot: {exc}") from exc
 
 
 # --- export ---------------------------------------------------------------
@@ -281,3 +365,137 @@ def _write_snapshot(work: str, dest: str, generated_at: str,
         conn.close()
     return {"schema_version": version, "postings_total": total, "postings_active": active,
             "companies": employers, "taxonomy_version": taxonomy_version}
+
+
+# --- import ---------------------------------------------------------------
+
+def _check_snapshot(path: str, local_version: int) -> None:
+    conn = sqlite3.connect(path)
+    try:
+        version = conn.execute("PRAGMA user_version").fetchone()[0]
+        columns = set(_columns(conn, "main", "jobs"))
+    except sqlite3.DatabaseError as exc:
+        raise ValueError(f"not a corpus snapshot: {exc}") from exc
+    finally:
+        conn.close()
+    if version > local_version:
+        raise ValueError(f"the snapshot's schema version {version} is newer than this "
+                         f"database's {local_version}; update JobScout first")
+    if not _REQUIRED_COLUMNS <= columns:
+        raise ValueError("not a corpus snapshot: it has no usable jobs table")
+
+
+def _merge(conn: sqlite3.Connection) -> SyncStats:
+    """Copy the attached snapshot `src` into main. The caller owns the transaction."""
+    theirs = set(_columns(conn, "src", "jobs"))
+    shared = [c for c in _columns(conn, "main", "jobs")
+              if c in theirs and c not in IMPORT_EXCLUDED_COLUMNS]
+
+    # New postings, and those the snapshot saw later than this database did.
+    conn.execute(
+        "CREATE TEMP TABLE touched AS "
+        "SELECT s.external_id AS external_id, (j.id IS NULL) AS is_new "
+        "FROM src.jobs s LEFT JOIN main.jobs j ON j.external_id = s.external_id "
+        "WHERE j.id IS NULL OR s.last_seen_at > j.last_seen_at")
+    moved = _apply_history(conn, set(shared))
+    _upsert_jobs(conn, shared)
+    _take_derived_rows(conn)
+    company_days = _merge_company_days(conn)
+    refresh_frequencies(conn)
+
+    # Sample postings stay in a database that had them, so it stays marked: the
+    # export refuses it and search says the data is made up.
+    if meta_get(conn, "corpus_source") != "sample":
+        meta_set(conn, "corpus_source", "sync")
+    if _columns(conn, "src", "meta"):
+        row = conn.execute(
+            "SELECT value FROM src.meta WHERE key = 'corpus_generated_at'").fetchone()
+        if row is not None:
+            meta_set(conn, "corpus_generated_at", row[0])
+
+    total = conn.execute("SELECT COUNT(*) FROM src.jobs").fetchone()[0]
+    inserted, touched = conn.execute(
+        "SELECT coalesce(SUM(is_new), 0), COUNT(*) FROM temp.touched").fetchone()
+    conn.execute("DROP TABLE temp.touched")
+    updated = touched - inserted + moved
+    return SyncStats(inserted, updated, total - inserted - updated, company_days)
+
+
+def _apply_history(conn: sqlite3.Connection, shared: set[str]) -> int:
+    """Changes a snapshot makes to a posting it has not seen later than we have.
+
+    Returns how many such postings changed.
+    """
+    # With the same last sighting on both sides, the lifecycle only moves forward.
+    same_sighting = "s.last_seen_at = jobs.last_seen_at"
+    rules = []
+    if "cycles_missing" in shared:
+        more_misses = "coalesce(s.cycles_missing, 0) > coalesce(jobs.cycles_missing, 0)"
+        rules.append((f"{same_sighting} AND {more_misses}", "cycles_missing = s.cycles_missing"))
+    if {"is_active", "closed_at"} <= shared:
+        rules.append((f"{same_sighting} AND s.is_active = 0 AND jobs.is_active = 1",
+                      "is_active = 0, closed_at = s.closed_at"))
+    # The earlier first sighting wins, whichever side is newer.
+    rules.append(("s.first_seen_at < jobs.first_seen_at", "first_seen_at = s.first_seen_at"))
+
+    any_rule = " OR ".join(f"({test})" for test, _change in rules)
+    moved = conn.execute(
+        "SELECT COUNT(*) FROM main.jobs JOIN src.jobs s ON s.external_id = jobs.external_id "
+        "WHERE jobs.external_id NOT IN (SELECT external_id FROM temp.touched) "
+        f"AND ({any_rule})").fetchone()[0]
+    for test, change in rules:
+        conn.execute(f"UPDATE main.jobs SET {change} FROM src.jobs AS s "
+                     f"WHERE jobs.external_id = s.external_id AND {test}")
+    return moved
+
+
+def _upsert_jobs(conn: sqlite3.Connection, shared: list[str]) -> None:
+    """Insert new postings and overwrite those the snapshot saw later.
+
+    The description columns are never overwritten.
+    """
+    columns = ", ".join(shared)
+    changes = [f"{c} = excluded.{c}" for c in shared
+               if c not in ("external_id", "first_seen_at", "derived_version")]
+    # With a description stored here, derive from that text again.
+    changes.append("derived_version = CASE WHEN coalesce(jobs.description, '') = '' "
+                   "THEN excluded.derived_version END")
+    changes.append("relevance_score = NULL")
+    conn.execute(
+        f"INSERT INTO main.jobs ({columns}, description, description_hash, relevance_score) "
+        f"SELECT {columns}, '', ?, NULL FROM src.jobs WHERE true "
+        f"ON CONFLICT(external_id) DO UPDATE SET {', '.join(changes)} "
+        "WHERE excluded.last_seen_at > jobs.last_seen_at",
+        (EMPTY_DESCRIPTION_HASH,))
+
+
+def _take_derived_rows(conn: sqlite3.Connection) -> None:
+    """Give touched postings without a description the snapshot's families and skills."""
+    empty = "coalesce(j.description, '') = ''"
+    for table, columns in _DERIVED_COLUMNS.items():
+        if not _columns(conn, "src", table):
+            continue
+        conn.execute(
+            f"DELETE FROM main.{table} WHERE job_id IN (SELECT j.id FROM main.jobs j "
+            f"JOIN temp.touched t ON t.external_id = j.external_id WHERE {empty})")
+        # Ids differ between the two databases, so rows are matched by external_id.
+        conn.execute(
+            f"INSERT INTO main.{table} (job_id, {', '.join(columns)}) "
+            f"SELECT j.id, {', '.join(f'd.{c}' for c in columns)} FROM src.{table} d "
+            "JOIN src.jobs sj ON sj.id = d.job_id "
+            "JOIN main.jobs j ON j.external_id = sj.external_id "
+            f"JOIN temp.touched t ON t.external_id = j.external_id WHERE {empty}")
+
+
+def _merge_company_days(conn: sqlite3.Connection) -> int:
+    """Merge company_daily; the snapshot wins for a company and day. Returns rows taken."""
+    theirs = set(_columns(conn, "src", "company_daily"))
+    shared = [c for c in _columns(conn, "main", "company_daily") if c in theirs]
+    if not {"company", "day", "fetch_status"} <= set(shared):
+        return 0
+    columns = ", ".join(shared)
+    changes = ", ".join(f"{c} = excluded.{c}" for c in shared if c not in ("company", "day"))
+    return conn.execute(
+        f"INSERT INTO main.company_daily ({columns}) "
+        f"SELECT {columns} FROM src.company_daily WHERE true "
+        f"ON CONFLICT(company, day) DO UPDATE SET {changes}").rowcount
