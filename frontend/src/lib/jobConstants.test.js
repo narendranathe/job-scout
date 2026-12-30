@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   jobFitTone, skillsMatchedText, isInProcessStatus, statusPill, offersSponsorship, refusesSponsorship,
+  ATS_META,
 } from './jobConstants.js'
 
 const theme = { ok: '#0a0', wm: '#fa0', er: '#a00' }
@@ -97,3 +98,9 @@ describe('what a posting says about visa sponsorship', () => {
   })
 })
 
+describe('board labels', () => {
+  it('names Eightfold postings instead of showing them as Other', () => {
+    expect(ATS_META.eightfold.l).toBe('Eightfold')
+    expect(ATS_META.eightfold.c).toMatch(/^#[0-9A-F]{6}$/i)
+  })
+})

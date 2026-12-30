@@ -43,7 +43,7 @@ The Flask scheduler prioritizes selected companies for more frequent checks. The
 
 ## Adding a source
 
-Adapters cover Greenhouse, Ashby, Workday, Lever, SmartRecruiters and BambooHR. Start with an existing entry for the same platform. Workday also requires the instance and board path. Check the [normalization utilities](backend/scrapers/utils.py) and [orchestration tests](backend/tests/test_scrape_orchestrator.py) before adding a source-specific rule.
+Adapters cover Greenhouse, Ashby, Workday, Lever, SmartRecruiters, BambooHR and Eightfold. Start with an existing entry for the same platform. Workday also requires the instance and board path. Check the [normalization utilities](backend/scrapers/utils.py) and [orchestration tests](backend/tests/test_scrape_orchestrator.py) before adding a source-specific rule.
 
 ## Direct sourcing
 
