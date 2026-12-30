@@ -43,8 +43,28 @@ def _environment(**values):
                 os.environ[name] = value
 
 
-def _count(number: int, noun: str) -> str:
-    return f"{number} {noun}" + ("" if number == 1 else "s")
+def _count(number: int, noun: str, plural: str = "") -> str:
+    return f"{number} {noun if number == 1 else plural or noun + 's'}"
+
+
+def _line(value) -> str:
+    """Text from a board or a snapshot, safe to print: one line, no control codes."""
+    kept = "".join(c for c in str(value or "") if c.isprintable() or c.isspace())
+    return " ".join(kept.split())
+
+
+def _whole_number(minimum: int):
+    """An argparse type: a whole number of at least `minimum`."""
+    def parse(text: str) -> int:
+        try:
+            value = int(text)
+        except ValueError:
+            raise argparse.ArgumentTypeError(f"not a whole number: {text}") from None
+        if value < minimum:
+            raise argparse.ArgumentTypeError(f"must be {minimum} or more")
+        return value
+
+    return parse
 
 
 def _derive(conn) -> None:
@@ -102,6 +122,66 @@ def _demo(args, db: str) -> None:
           "Results are labelled as sample data.")
 
 
+# Score parts, named for a reader.
+_PART_LABELS = {"lex": "words", "skill_cov": "skills", "title_fit": "title",
+                "sem": "meaning", "domain": "field", "freshness": "freshness",
+                "company": "company"}
+
+
+def _source_line(corpus) -> str:
+    if corpus.sample:
+        source = "sample data (made-up postings)"
+    elif corpus.source == "sync":
+        source = f"synced corpus dated {_line(corpus.generated_at) or 'unknown'}"
+    else:
+        source = "local database"
+    return (f"Source: {source}, {_count(corpus.postings_active, 'open posting')} "
+            f"from {_count(corpus.companies, 'company', 'companies')}")
+
+
+def _print_results(response) -> None:
+    print(_source_line(response.corpus))
+    if response.results:
+        print(f"{len(response.results)} of {response.total_candidates} matches. "
+              "Each score is the sum of its parts before rounding.")
+    else:
+        print("No postings match.")
+        if not response.corpus.postings_active:
+            print("None are stored yet: run `python backend/cli.py scrape`, "
+                  "or try `demo` on a new --db.")
+    for rank, result in enumerate(response.results, 1):
+        job = result.job
+        parts = " + ".join(f"{_PART_LABELS[key]} {weight * result.components[key]:.2f}"
+                           for key, weight in response.weights.items())
+        url = f" | {_line(job.url)}" if job.url else ""
+        print()
+        print(f"{rank:>2}. {result.score:.2f}  {_line(job.title)}")
+        print(f"    {_line(job.company)} | {_line(job.location) or 'location not given'}")
+        print(f"    parts: {parts}")
+        print(f"    id {_line(job.external_id)}{url}")
+    if response.notes:
+        print()
+        for note in response.notes:
+            print(f"Note: {note}")
+
+
+def _search(args, db: str) -> None:
+    from search.models import SearchRequest
+    from search.service import search
+    from storage.db import get_conn
+
+    request = SearchRequest.from_query_args({
+        "q": args.text, "location": args.location, "remote": "1" if args.remote else None,
+        "posted_within_days": args.posted_within, "limit": args.limit})
+    with closing(get_conn(db)) as conn:
+        _derive(conn)
+        response = search(conn, request)
+    if args.json:
+        print(json.dumps(response.to_dict(), indent=2))
+    else:
+        _print_results(response)
+
+
 # --- the program ------------------------------------------------------------
 
 def _parser() -> argparse.ArgumentParser:
@@ -120,6 +200,16 @@ def _parser() -> argparse.ArgumentParser:
 
     command("init", _init, "create or upgrade the database and print what it holds")
     command("demo", _demo, "load made-up sample postings to try the search on")
+
+    search = command("search", _search, "search the stored postings")
+    search.add_argument("text", metavar="TEXT", help='what to look for, such as "data engineer"')
+    search.add_argument("--location", help="only locations that contain this text")
+    search.add_argument("--remote", action="store_true", help="only remote postings")
+    search.add_argument("--posted-within", type=_whole_number(0), metavar="N",
+                        help="only postings published in the last N days")
+    search.add_argument("--limit", type=_whole_number(1), metavar="N",
+                        help="how many to show (default 20, at most 100)")
+    search.add_argument("--json", action="store_true", help="print the full response as JSON")
     return parser
 
 
