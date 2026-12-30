@@ -115,6 +115,11 @@ def _score_detail(job: dict, saved: str | None, engine, keys: set[str]) -> dict 
 # description; at about 7.7 KB a job the file is near 8 MB when full.
 FEED_LIMIT = 1000
 
+# Board types whose posting text stays out of the feed. A company's own career
+# pages are read for the owner's use; their terms do not let the text be passed
+# on, and this feed is public. The dashboard links to the posting instead.
+TEXT_NOT_PUBLISHED = ("careers_page",)
+
 
 def export(db_path: str = DB_PATH, output_path: str = None, cycle_counter: int = 0) -> dict:
     if not os.path.exists(db_path):
@@ -163,6 +168,8 @@ def export(db_path: str = DB_PATH, output_path: str = None, cycle_counter: int =
             without_detail += 1
         else:
             j["score_detail"] = detail
+        if j.get("ats") in TEXT_NOT_PUBLISHED:  # after everything that reads it
+            j["description"] = ""
         jobs.append(j)
 
     if without_detail:

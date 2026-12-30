@@ -442,7 +442,7 @@
     },
     {
       "company": "Optiver",
-      "ats": "playwright",
+      "ats": "careers_page",
       "tier": 1,
       "params": {
         "slug": "optiver"

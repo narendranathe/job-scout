@@ -203,6 +203,31 @@ publishes both and whose robots/terms a human has reviewed.
   ... is strictly prohibited". Although the sitemap and JSON-LD were readable
   (2026-12-16), the terms say no. Manual-only. Manual: https://jobs.citi.com/search-jobs?k=data%20engineer
 
+### 2.3 Career pages read by the main scraper (2026-12-30)
+
+These rows are about `scrapers/career_pages.py`, part of the main scraper, not the
+Direct Sourcing targets. robots.txt files were fetched and terms pages read on the date
+shown.
+
+| Employer | Decision | robots.txt | Terms |
+|----------|----------|------------|-------|
+| D.E. Shaw | reader ready for one page, `/careers/choose-your-path`; switched off until the terms are accepted | `www.deshaw.com` disallows `/careers/open-roles`, `/recruit/` and some other paths, not this one | Terms of Use (effective 2026-04-10, `/assets/important-disclosure/Terms_and_Conditions_of_Use.pdf`): viewing and copying are allowed for personal, non-commercial use; scraping is barred where robots.txt disallows it; providing the content to third parties is barred, so the text is not published |
+| Optiver | collect the sitemap and `/join-us/jobs/<department>/<city>/<slug>/` | `www.optiver.com` disallows only `/externalContentView/` and names the sitemap | No website terms of use found (footer, sitemap, notices and disclosures pages). "All Rights Reserved" notice only, so the text is not published |
+| State Street | **not collected**; the reader exists and no company uses it | `careers.statestreet.com` disallows apply and widget paths and names the sitemap index | The careers site has no terms of its own (its "privacy notices and important information" page was read). The corporate legal disclosure (https://www.statestreet.com/disclosures-and-disclaimers/legal-disclosure) says the site is for the user's own use and that no permission is granted to copy, distribute or modify its material. It names no robots or scraping. Whether that covers a personal job search tool, or the careers subdomain, cannot be told from the text |
+
+State Street's Workday board refuses this scraper, so reading the same jobs elsewhere is
+also the owner's call. To switch it on, set its entry in `config/companies.py` to
+`"ats": "careers_page", "slug": "statestreet"`, and record the decision here.
+
+Rules the reader keeps, each with a test in `tests/test_career_pages.py`: robots.txt is
+read on every run and obeyed, and nothing else is requested when it cannot be read; at most
+one request a second; only the source's own host, and never `/careers/open-roles` or
+`/recruit` on D.E. Shaw; 401, 403, 429 and challenge pages end the run; at most 50 new
+posting pages a run, the rest on later runs, and such a read closes nothing; a stored
+posting still in the sitemap counts as seen without being fetched. The quick sweep, which
+the API server runs every few minutes, skips these pages. The text of these postings is
+stored for scoring and left out of the public feed.
+
 ## 3. Live-request log (budget 80)
 
 48 requests were made through `PoliteClient` (robots.txt fetches included;

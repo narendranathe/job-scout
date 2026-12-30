@@ -43,6 +43,11 @@ class FetchResult:
     # False when the scraper knows it did not read the whole board.
     complete: bool = True
     total_reported: int | None = None
+    # Ids of stored postings the board still lists but that were not read again.
+    listed: set[str] = field(default_factory=set)
+    # Set only by a reader that fetches posting pages one by one: True while some
+    # listed postings have not been asked for yet, False once all have been.
+    backlog: bool | None = None
 
 
 def _build_user_agent() -> str:

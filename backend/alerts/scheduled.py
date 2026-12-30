@@ -31,7 +31,7 @@ from urllib.parse import urlsplit
 
 import requests
 
-from core import visibility
+from core import ingest, visibility
 from core.sponsorship import NOT_PROVIDED
 from storage.db import get_conn, init_db, meta_get, meta_set
 
@@ -124,7 +124,14 @@ def _matches(conn: sqlite3.Connection, *, since: str,
 
 
 def _source_was_read(conn: sqlite3.Connection, job: dict, watermark: str) -> bool:
-    """False on the first read of a company's board, when everything looks new."""
+    """False on the first read of a company's board, when everything looks new.
+
+    Career pages are read a few at a time, so for them the first read lasts until
+    every listed posting has been asked for (core.ingest.record_caught_up).
+    """
+    if job["ats"] == "careers_page":
+        caught_up = meta_get(conn, ingest.caught_up_key(job["company"]))
+        return caught_up is not None and job["first_seen_at"] > caught_up
     return conn.execute(
         "SELECT 1 FROM jobs WHERE company = ? AND ats = ? AND first_seen_at <= ? LIMIT 1",
         (job["company"], job["ats"], watermark),
