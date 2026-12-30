@@ -45,6 +45,8 @@ The Flask scheduler prioritizes selected companies for more frequent checks. The
 
 Adapters cover Greenhouse, Ashby, Workday, Lever, SmartRecruiters and BambooHR. Start with an existing entry for the same platform. Workday also requires the instance and board path. Check the [normalization utilities](backend/scrapers/utils.py) and [orchestration tests](backend/tests/test_scrape_orchestrator.py) before adding a source-specific rule.
 
+D.E. Shaw and Optiver have no job-board API, so the full sweep reads their public career pages, within the rules recorded in [portals.md](backend/direct/docs/portals.md). Their posting text is used for scoring but left out of the public feed, so the dashboard shows the title and a link without a description.
+
 ## Direct sourcing
 
 Alongside the aggregator-style scraper there is a second pipeline, `backend/direct/`, that reads roles straight from employer ATS endpoints so new postings show up before aggregators list them. It keeps every role in its own SQLite store, scores them against a private candidate profile (knockout rules first, then embeddings, then an optional local LLM rerank), sends a new-PASS digest four times a day and exposes an MCP server plus a human approval gate. It never submits an application: the human does. Candidate-specific facts live only in the gitignored `backend/direct/candidate.local.json`.
