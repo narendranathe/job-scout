@@ -159,3 +159,10 @@ def test_a_description_with_no_text_goes_last_on_the_next_run(monkeypatch, empty
 
     assert unread == ["1"]
     assert asked == ["1", "2"]
+
+
+def test_cleaning_a_cut_description_again_changes_nothing():
+    """A stored description is cleaned again on the next run."""
+    once = utils.html_to_text("<p>" + "word " * 2000 + "</p>")
+
+    assert utils.html_to_text(once) == once

@@ -266,7 +266,8 @@ def html_to_text(raw: str | None, cap: int | None = 8000) -> str:
     text = re.sub(r"\n{3,}", "\n\n", text).strip()
     text = _EMAIL_RE.sub("[email]", text)
     if cap is not None:
-        text = text[:cap]
+        # A cut can end on a space, which cleaning the result again would strip.
+        text = text[:cap].rstrip()
     return text
 
 
