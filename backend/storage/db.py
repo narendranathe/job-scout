@@ -104,12 +104,13 @@ def upsert_job(conn: sqlite3.Connection, job: dict) -> Literal["new", "updated",
 
     changed = " OR ".join(f"jobs.{f} IS NOT excluded.{f}" for f in _CONTENT_FIELDS)
     # A content change drops the cached score and derived data unless the
-    # caller supplies a fresh score.
+    # caller supplies a fresh score. A caller's score comes without its parts,
+    # so the saved parts are dropped either way.
     score_set = (
         "relevance_score = excluded.relevance_score, matched_skills = excluded.matched_skills"
         if has_score else
         "relevance_score = NULL, matched_skills = excluded.matched_skills"
-    )
+    ) + ", score_detail = NULL"
     cur = conn.execute(f"""
         INSERT INTO jobs (
             external_id, title, company, location, department,
@@ -159,7 +160,7 @@ def upsert_job(conn: sqlite3.Connection, job: dict) -> Literal["new", "updated",
     # for a posting whose own content is the same.
     if has_score:
         conn.execute(
-            "UPDATE jobs SET relevance_score = ?, matched_skills = ? "
+            "UPDATE jobs SET relevance_score = ?, matched_skills = ?, score_detail = NULL "
             "WHERE external_id = ? AND (relevance_score IS NOT ? OR matched_skills IS NOT ?)",
             (score, skills, job["external_id"], score, skills),
         )

@@ -30,8 +30,8 @@ from collections import Counter
 
 from config.companies import COMPANIES, get_batch, TOTAL_COMPANIES
 from core import config, ingest, visibility
-from core.relevance import RelevanceEngine
-from storage.db import finish_run, list_resume_versions, meta_get, meta_set, start_run
+from core.relevance import engine_for
+from storage.db import finish_run, meta_get, meta_set, start_run
 from scrapers.utils import ScrapeError, fetch_with_retry
 
 log = logging.getLogger(__name__)
@@ -100,16 +100,6 @@ def _browser_targets() -> list[dict]:
     only = set(config.scrape_only())
     return [t for t in playwright_scraper.PLAYWRIGHT_TARGETS
             if not only or t["name"] in only]
-
-
-def _load_resume_text(conn) -> str | None:
-    """The newest resume's text for the scorer, or None to score on keywords only."""
-    try:
-        versions = list_resume_versions(conn)
-        return (versions[0].get("resume_text") or None) if versions else None
-    except Exception as e:
-        log.debug("Resume load skipped: %s", e)
-        return None
 
 
 def _as_shown(stats: dict) -> dict:
@@ -325,7 +315,7 @@ def run_scrape(conn, *, mode: str = "fast", status_broker=None) -> dict:
     try:
         ingest.backfill_clean_descriptions(conn)
         visibility.register(conn)
-        engine = RelevanceEngine(resume_text=_load_resume_text(conn))
+        engine = engine_for(conn)
         run_id = start_run(conn)
         cycle = stats["cycle"] = _next_cycle(conn)
         companies = _select_companies(mode, cycle)

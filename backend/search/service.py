@@ -307,7 +307,7 @@ def rescore(conn: sqlite3.Connection, user_id: str = "legacy", only_pending: boo
     ).fetchone()
     if has_profile:
         return 0
-    sql = "UPDATE jobs SET relevance_score = 0, matched_skills = '[]'"
+    sql = "UPDATE jobs SET relevance_score = 0, matched_skills = '[]', score_detail = NULL"
     if only_pending:
         sql += " WHERE relevance_score IS NULL"
     with conn:
