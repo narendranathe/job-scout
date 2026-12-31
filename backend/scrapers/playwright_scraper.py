@@ -89,15 +89,6 @@ PLAYWRIGHT_TARGETS = [
         "title_selector": ".job-title, h3, h2, .position-title",
         "link_selector": "a[href]",
     },
-    {
-        "name": "Morgan Stanley",
-        "ats": "custom",
-        "tier": "platinum",
-        "url": "https://www.morganstanley.com/people-opportunities/careers",
-        "job_container": ".job-listing, .opportunity-card, [class*='position'], li[class*='job']",
-        "title_selector": ".job-title, h3, h4, .position-title",
-        "link_selector": "a[href]",
-    },
     # ── Big Tech (proprietary portals) ──
     {
         "name": "Apple",
@@ -173,7 +164,6 @@ NOT_COLLECTED = {
     "D.E. Shaw": "career page reader is ready; off until its terms are accepted",
     "Fidelity": "own careers site; no public job feed found",
     "Grubhub": "own careers site; no public job feed found",
-    "Microsoft": "Eightfold portal; no scraper for it here (Direct Sourcing reads it)",
     "Rippling": "Rippling's own job system; no scraper for it",
     "Uber": "own careers site; its robots.txt disallows the search API",
 }

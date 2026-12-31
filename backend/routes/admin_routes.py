@@ -43,7 +43,7 @@ VAULT_ROOT = os.environ.get(
     os.path.join(os.path.dirname(__file__), "..", "resume_vault"),
 )
 SCRAPER_MODULES = ["greenhouse", "lever", "ashby", "smartrecruiters", "bamboohr", "workday",
-                   "career_pages"]
+                   "career_pages", "eightfold"]
 
 
 def _check(name: str, status: str, detail: str) -> dict:

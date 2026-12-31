@@ -1584,7 +1584,7 @@
     },
     {
       "company": "Morgan Stanley",
-      "ats": "playwright",
+      "ats": "eightfold",
       "tier": 0,
       "params": {
         "slug": "morganstanley"
@@ -1697,7 +1697,7 @@
     },
     {
       "company": "Microsoft",
-      "ats": "playwright",
+      "ats": "eightfold",
       "tier": 0,
       "params": {
         "slug": "microsoft"

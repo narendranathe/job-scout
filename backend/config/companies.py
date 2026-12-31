@@ -213,7 +213,8 @@ COMPANIES = [
     # ── Finance on Workday (confirmed working) ──
     # Goldman/JPMorgan/Fidelity/Citadel/Bloomberg return HTTP 422 — Workday API locked, use Playwright
     {"name": "Goldman Sachs",   "ats": "playwright", "slug": "goldmansachs",                                                    "tier": 0},
-    {"name": "Morgan Stanley",  "ats": "playwright", "slug": "morganstanley",                                                   "tier": 0},
+    {"name": "Morgan Stanley",  "ats": "eightfold", "slug": "morganstanley",                                 "tier": 0,
+     "host": "morganstanley.eightfold.ai",    "domain": "morganstanley.com"},
     {"name": "JP Morgan Chase", "ats": "playwright", "slug": "jpmc",                                                            "tier": 1},
     {"name": "Fidelity",        "ats": "playwright", "slug": "fidelity",                                                        "tier": 1},
     {"name": "Citadel",         "ats": "playwright", "slug": "citadel",                                                         "tier": 0},
@@ -223,9 +224,11 @@ COMPANIES = [
     # NVIDIA and Walmart confirmed working via Workday
     {"name": "NVIDIA",          "ats": "workday", "slug": "nvidia",        "wd_instance": "wd5", "wd_board": "NVIDIAExternalCareerSite","tier": 0},
     {"name": "Walmart",         "ats": "workday", "slug": "walmart",       "wd_instance": "wd504", "wd_board": "WalmartExternal", "tier": 1},
-    # Apple/Microsoft/Amazon/Meta/Google use proprietary portals, block API access — Playwright
+    # Apple/Amazon/Meta/Google use proprietary portals, block API access — Playwright.
+    # Microsoft's Eightfold search is read (scrapers/eightfold.py).
     {"name": "Apple",           "ats": "playwright", "slug": "apple",                                                           "tier": 0},
-    {"name": "Microsoft",       "ats": "playwright", "slug": "microsoft",                                                       "tier": 0},
+    {"name": "Microsoft",       "ats": "eightfold", "slug": "microsoft",                                     "tier": 0,
+     "host": "apply.careers.microsoft.com",   "domain": "microsoft.com"},
     {"name": "Amazon",          "ats": "playwright", "slug": "amazon",                                                          "tier": 0},
     {"name": "Meta",            "ats": "playwright", "slug": "meta",                                                            "tier": 0},
     {"name": "Google",          "ats": "playwright", "slug": "google",                                                          "tier": 0},

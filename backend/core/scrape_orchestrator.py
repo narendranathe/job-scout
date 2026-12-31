@@ -44,7 +44,7 @@ MAX_WRITE_SECONDS = 0.5
 WRITER_PAUSE_SECONDS = 0.12
 # Board types the scrapers can read; the browser pages are handled apart.
 _API_ATS = ("greenhouse", "lever", "ashby", "smartrecruiters", "bamboohr", "workday",
-            "careers_page")
+            "careers_page", "eightfold")
 
 
 # --- Scraper registry ------------------------------------------------------
@@ -55,7 +55,7 @@ def _load_scrapers() -> None:
     global SCRAPERS
     if SCRAPERS:
         return
-    from scrapers import greenhouse, lever, ashby, smartrecruiters, bamboohr, career_pages
+    from scrapers import greenhouse, lever, ashby, smartrecruiters, bamboohr, career_pages, eightfold
     SCRAPERS = {
         "careers_page":    career_pages,
         "greenhouse":      greenhouse,
@@ -63,6 +63,7 @@ def _load_scrapers() -> None:
         "ashby":           ashby,
         "smartrecruiters": smartrecruiters,
         "bamboohr":        bamboohr,
+        "eightfold":       eightfold,
     }
     try:
         from scrapers import workday

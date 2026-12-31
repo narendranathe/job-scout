@@ -157,6 +157,25 @@ publishes both and whose robots/terms a human has reviewed.
   sitemap and posting JSON-LD are read; descriptions are used locally, not
   republished.
 
+**Read again on 2026-12-30, when the scheduled scrape began reading Microsoft and Morgan Stanley**
+(`scrapers/eightfold.py`; its feed is public).
+
+* robots.txt on `apply.careers.microsoft.com` and `morganstanley.eightfold.ai`: unchanged
+  (`Disallow: /` with `Allow: /api/pcsx`).
+* Microsoft Terms of Use, read in full: no clause on robots outside the AI services. It also
+  has a "Personal and Non-Commercial Use Limitation": the services are for personal and
+  non-commercial use, and information obtained from them may not be copied, displayed or
+  published. It does not say whether the careers site is one of those services.
+* Morgan Stanley: the careers site links https://www.morganstanley.com/terms (read in full;
+  `www.morganstanley.com/robots.txt` does not disallow it). No clause on robots. It bars
+  overburdening the site, allows downloading for personal use, and bars publishing what was
+  obtained for commercial or public purposes without written approval.
+* What the scrape takes: the search list only, so title, places, department, date and link.
+  No description is requested or published. At most one request a second.
+* **Open for the owner:** whether listing these postings in the public feed is acceptable
+  under the two publication clauses above. To stop, remove the two entries in
+  `config/companies.py`.
+
 ### 2.2 Not collected: evidence
 
 * **Amazon.** `amazon.jobs` 301-redirects to `atoz.amazon/en-us/jobs/search`.
