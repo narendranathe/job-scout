@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added - Private companies, shown only to you (2026-12-31)
+
+- Microsoft, Morgan Stanley, D.E. Shaw, State Street, Salesforce, Capital One, Snowflake and Google restrict republishing their listings (or their terms could not be read), so they are no longer published. The API server collects them every 6 hours (`COLLECT_PRIVATE`; Google needs a local browser run) and the dashboard shows them, marked "Private", once the API token is saved.
+
 ### Added - More companies, and a faster scrape (2026-12-30)
 
 - Snowflake and Salesforce are now collected, dbt Labs is read through Fivetran's board and Dagster through Prefect's (old names still find them), and Optiver is read from its own career pages. Posting text from career pages is not published. The D.E. Shaw and State Street readers are ready but switched off until their terms are accepted.
