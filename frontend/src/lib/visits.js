@@ -72,10 +72,13 @@ export function touchVisit(now, storage = defaultStorage()) {
 /**
  * True when the job was first seen after `prevMs`. A job with no readable
  * first_seen_at is never new, and with no baseline nothing is new.
+ *
+ * A private posting goes by the employer's posting date instead: the server
+ * that holds it loses its first sightings on every restart.
  */
 export function isNewSince(job, prevMs) {
   if (typeof prevMs !== "number" || !Number.isFinite(prevMs)) return false;
-  const stamp = job && job.first_seen_at;
+  const stamp = job && (job.private ? job.posted_at && job.effective_date : job.first_seen_at);
   if (typeof stamp !== "string") return false;
   const seen = Date.parse(stamp);
   return Number.isFinite(seen) && seen > prevMs;

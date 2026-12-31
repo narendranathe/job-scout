@@ -103,3 +103,20 @@ describe('the open job card', () => {
     expect(host.textContent).toContain('dbt')
   })
 })
+
+describe('a private posting', () => {
+  afterEach(async () => {
+    await cleanup()
+    cleanup = noop
+    document.body.innerHTML = ''
+  })
+
+  it('is marked "Private" on its card, and a public one is not', async () => {
+    const host = await render({ ...newJob, private: true }, RUBRIC)
+    expect(host.textContent).toContain('Private')
+    expect(host.querySelector('[title="Only you see this. It is not in the public feed."]')).not.toBeNull()
+    await cleanup()
+    const open = await render(newJob, RUBRIC)
+    expect(open.textContent).not.toContain('Private')
+  })
+})

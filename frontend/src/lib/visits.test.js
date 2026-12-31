@@ -243,3 +243,21 @@ describe('lib/visits: countNew', () => {
     expect(countNew(undefined, prev)).toBe(0)
   })
 })
+
+describe('lib/visits: a private posting', () => {
+  // The server that holds them forgets what it has seen when it restarts, so
+  // the employer's own date says whether one is new.
+  const posting = (posted_at) => ({
+    private: true, posted_at, effective_date: posted_at || new Date(T0 + 60 * MIN).toISOString(),
+    first_seen_at: new Date(T0 + 60 * MIN).toISOString(),
+  })
+
+  it('is new when the employer posted it after the last visit', () => {
+    expect(isNewSince(posting(new Date(T0 + MIN).toISOString()), T0)).toBe(true)
+    expect(isNewSince(posting(new Date(T0 - 48 * 60 * MIN).toISOString()), T0)).toBe(false)
+  })
+
+  it('is not new when the employer gives no date', () => {
+    expect(isNewSince(posting(''), T0)).toBe(false)
+  })
+})
