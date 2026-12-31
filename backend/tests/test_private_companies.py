@@ -358,6 +358,7 @@ def test_a_public_run_removes_every_trace_of_a_private_company(monkeypatch, tmp_
         conn.commit()
         assert MARK.encode() in _database_bytes(tmp_db)
 
+        monkeypatch.setenv("GITHUB_ACTIONS", "true")  # this database is uploaded
         _public_run(monkeypatch, conn)
 
         assert [r[0] for r in conn.execute("SELECT external_id FROM jobs")] == ["public-1"]
@@ -380,6 +381,30 @@ def test_where_they_are_collected_a_normal_cycle_keeps_them(monkeypatch, db_conn
     _public_run(monkeypatch, db_conn)
 
     assert _active(db_conn, "private-1") == 1
+
+
+def test_a_local_run_without_the_switch_keeps_private_postings(monkeypatch, db_conn):
+    """Only the scheduled run's database is published. Forgetting the switch on
+    the owner's own machine must not delete what was collected there."""
+    _private_posting(db_conn)
+
+    _public_run(monkeypatch, db_conn)
+
+    assert _active(db_conn, "private-1") == 1
+
+
+def test_the_private_read_waits_for_a_busy_database(monkeypatch, tmp_db):
+    """The quick cycle can hold the write lock for many seconds on a slow host."""
+    from core import scrape_loop
+
+    seen = []
+    monkeypatch.setattr(scrape_loop, "DB_PATH", tmp_db)
+    monkeypatch.setattr(scrape_loop, "run_private_scrape",
+                        lambda conn: seen.append(conn.execute("PRAGMA busy_timeout").fetchone()[0]))
+
+    scrape_loop.run_private_once()
+
+    assert seen == [60000]
 
 
 # ---------------------------------------------------------------------------
@@ -556,6 +581,22 @@ def test_a_sign_in_that_names_no_owner_shows_no_private_posting(server_app, monk
 
     assert response.status_code == 403
     assert MARK not in response.get_data(as_text=True)
+
+
+def test_a_pin_set_by_a_stranger_shows_no_private_posting(server_app, monkeypatch):
+    """With sign-in on and no owner named, any account can set the PIN. The
+    session it then gets must not open this route."""
+    monkeypatch.setenv("API_SECRET", SECRET)
+    monkeypatch.setenv("SUPABASE_JWT_SECRET", JWT_SECRET)
+    client = server_app.test_client()
+    client.post("/api/set-pin", json={"pin": "4821"}, headers=_jwt("anyone@example.com"))
+    client.post("/api/login", json={"pin": "4821"})
+
+    response = client.get(ROUTE)
+
+    assert response.status_code in (401, 403)
+    assert MARK not in response.get_data(as_text=True)
+    assert client.get(ROUTE, headers=BEARER).status_code == 200
 
 
 def test_the_private_route_lists_by_title_not_by_score(server_app, monkeypatch, seeded):

@@ -38,7 +38,10 @@ def _only_a_named_owner():
     if method == "dev" or not (os.environ.get("API_SECRET", "").strip()
                                or os.environ.get("SUPABASE_JWT_SECRET", "").strip()):
         return jsonify({"error": "owner_sign_in_not_set_up"}), 401
-    if method == "jwt" and not owner_emails():
+    # With sign-in on and no owner named, any account can sign in, and can set
+    # the PIN that opens a session. Only the API token proves the owner then.
+    if (method != "secret" and os.environ.get("SUPABASE_JWT_SECRET", "").strip()
+            and not owner_emails()):
         return jsonify({"error": "not_owner"}), 403
     return None
 

@@ -27,6 +27,12 @@ _ON = ("1", "true", "yes")
 _CAUGHT_UP = "caught_up:"  # core.ingest.caught_up_key
 
 
+def database_is_published() -> bool:
+    """True in the scheduled GitHub run, which uploads its database. Only there
+    are stored private postings removed."""
+    return os.environ.get("GITHUB_ACTIONS", "").strip().lower() == "true"
+
+
 def collect_private() -> bool:
     """True where private companies may be read. Off unless switched on."""
     if os.environ.get("GITHUB_ACTIONS", "").strip().lower() == "true":

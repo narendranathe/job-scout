@@ -157,6 +157,8 @@ def run_private_once() -> None:
     """One read of the private companies, on a connection of its own."""
     conn = get_conn(DB_PATH)
     try:
+        # The quick cycle can hold the write lock for many seconds on a slow host.
+        conn.execute("PRAGMA busy_timeout=60000")
         run_private_scrape(conn)
     finally:
         conn.close()

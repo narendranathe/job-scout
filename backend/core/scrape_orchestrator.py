@@ -338,8 +338,8 @@ def run_scrape(conn, *, mode: str = "fast", status_broker=None) -> dict:
     _load_scrapers()
     stats = _new_stats()
     try:
-        if not private.collect_private():
-            private.purge(conn)  # this database may be published
+        if private.database_is_published():
+            private.purge(conn)
         ingest.backfill_clean_descriptions(conn)
         ingest.backfill_sponsorship(conn)
         visibility.register(conn)
