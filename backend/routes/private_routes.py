@@ -10,7 +10,6 @@ This is the only route that serves them, and it is stricter than the rest of
 the owner gate (routes/_auth.py): with no sign-in set up it refuses instead of
 letting everyone through, and a Supabase sign-in must be named in OWNER_EMAIL.
 """
-import logging
 import os
 from contextlib import closing
 from datetime import datetime, timezone
@@ -24,8 +23,6 @@ from core.relevance import engine_for
 from export_data import FEED_LIMIT, feed_job
 from routes._auth import gate_blueprint, owner_emails
 from storage.db import get_conn
-
-log = logging.getLogger("jobscout")
 
 private_bp = Blueprint("private", __name__)
 

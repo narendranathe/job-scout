@@ -2,9 +2,9 @@
 
 A snapshot is an xz-compressed SQLite file with posting metadata and derived
 fields. It holds no description text, no error text, nothing about the person
-running JobScout and no private company (core/private.py). The export writes a new database and copies into it only the
-tables and columns named here, so anything added to the schema later stays out
-until it is listed.
+running JobScout and no private company (core/private.py). The export writes a
+new database and copies into it only the tables and columns named here, so
+anything added to the schema later stays out until it is listed.
 
 Nothing in this module uses the network.
 """

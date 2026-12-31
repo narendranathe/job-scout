@@ -155,10 +155,11 @@ def export(db_path: str = DB_PATH, output_path: str = None, cycle_counter: int =
     visibility.register(conn)
     private.register(conn)
 
-    # Scraped postings only, and none of a private company (core/private.py). This feed is public (GET /api/data and the static
-    # file), so nothing from the application tracker may be joined into it. The
-    # dashboard works out each job's status from the owner's private sources,
-    # matching on external_id and then on content_hash.
+    # Scraped postings only, and none of a private company (core/private.py).
+    # This feed is public (GET /api/data and the static file), so nothing from
+    # the application tracker may be joined into it. The dashboard works out each
+    # job's status from the owner's private sources, matching on external_id and
+    # then on content_hash.
     rows = conn.execute("""
         SELECT *
         FROM jobs
