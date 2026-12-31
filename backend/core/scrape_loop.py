@@ -6,6 +6,7 @@ This module owns everything the daemon scraper thread needs:
 - Fast-mode batch sizing
 - Async scrape runner (used both by the loop and by /api/scrape)
 - The loop itself + its enable-gate
+- The slow loop for private companies (core/private.py), where switched on
 
 Why a separate module: the daemon thread mutates the shared State
 singleton, and POST /api/scrape calls into _run_scrape_async too. Routes
@@ -26,13 +27,18 @@ import time
 from datetime import datetime, timezone
 
 from config.companies import COMPANIES
-from core.config import DB_PATH, FAST_INTERVAL
+from core import private
+from core.config import DB_PATH, FAST_INTERVAL, PRIVATE_INTERVAL
 from core.scrape_status import broker
-from core.scrape_orchestrator import run_scrape
+from core.scrape_orchestrator import run_private_scrape, run_scrape
 from core.state import state
 from storage.db import get_conn
 
 log = logging.getLogger("jobscout")
+
+# The first private read waits this long, so that start-up and the first quick
+# cycle are not slowed by it.
+PRIVATE_FIRST_DELAY = 60
 
 
 def is_quiet_hours() -> bool:
@@ -67,8 +73,9 @@ def count_fast_companies() -> int:
     """Number of companies in 'fast' mode — Tier 0/1. Computed here so we can
     pre-arm the broker with the real total inside the request handler, before
     the worker thread starts. Keeps the snapshot returned by POST /api/scrape
-    immediately useful for the dashboard."""
-    return sum(1 for c in COMPANIES if c.get("tier", 3) in (0, 1))
+    immediately useful for the dashboard. Private companies are not part of it."""
+    return sum(1 for c in COMPANIES
+               if c.get("tier", 3) in (0, 1) and not c.get("private"))
 
 
 def run_scrape_async(mode: str = "fast") -> None:
@@ -144,3 +151,36 @@ def should_run_bg_scraper() -> bool:
     if os.environ.get("DISABLE_BG_SCRAPE", "").lower() in ("1", "true", "yes"):
         return False
     return os.environ.get("ENABLE_BG_SCRAPE", "1") == "1"
+
+
+def run_private_once() -> None:
+    """One read of the private companies, on a connection of its own."""
+    conn = get_conn(DB_PATH)
+    try:
+        # The quick cycle can hold the write lock for many seconds on a slow host.
+        conn.execute("PRAGMA busy_timeout=60000")
+        run_private_scrape(conn)
+    finally:
+        conn.close()
+
+
+def bg_private_loop() -> None:
+    """Read the private companies soon after start, then every PRIVATE_INTERVAL.
+
+    It has its own thread, so the quick cycle does not wait for it, and it
+    leaves ``state`` and the status broker alone: both are shown to anyone.
+    """
+    time.sleep(PRIVATE_FIRST_DELAY)
+    while True:
+        try:
+            run_private_once()
+        except Exception:
+            log.exception("Private read failed")
+        time.sleep(PRIVATE_INTERVAL)
+
+
+def start_private_loop() -> None:
+    """Start the private loop where background scraping and collecting are on."""
+    if should_run_bg_scraper() and private.collect_private():
+        log.info("Private companies are read every %ds", PRIVATE_INTERVAL)
+        threading.Thread(target=bg_private_loop, daemon=True, name="bg-private-loop").start()

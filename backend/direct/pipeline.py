@@ -2,6 +2,9 @@
 
 ``run_sweep`` is deliberately dependency-injected (targets, collectors,
 stages, client, candidate, clock value) so tests run it fully offline.
+
+Private companies (core/private.py) are asked nothing here: what a sweep stores
+is published by the exporters.
 """
 
 from __future__ import annotations
@@ -14,6 +17,7 @@ from collections import Counter
 from datetime import datetime, timezone
 from typing import Any, Iterable, Mapping, Optional, Sequence
 
+from core import private
 from direct import COVERAGE_SCHEMA_VERSION, coverage_rules, store
 from direct.collectors.base import (
     FALLBACK_STATUSES,
@@ -420,6 +424,12 @@ def _sweep_target(
         why = "disabled in targets" if not target.enabled else f"tos={target.access.get('tos')}"
         note = target.access.get("note")
         entry = _blank_entry(target, "restricted", f"{why}; no request made" + (f" ({note})" if note else ""))
+        entry.previous_count = previous
+        return entry, []
+    # A "portal_unsupported" target sends nothing and only says where to look.
+    if private.is_private(target.company) and target.ats != "portal_unsupported":
+        entry = _blank_entry(target, "restricted",
+                             "private company, read for the owner only; no request made")
         entry.previous_count = previous
         return entry, []
     if not chain:

@@ -19,7 +19,7 @@ const PREFERRED_CITIES = ["Remote","Dallas","Austin","Plano","Houston","San Fran
 export function JobsTab({ state }) {
   const {
     t, iS, selS,
-    scoreRubric,
+    scoreRubric, privateRubric,
     q, sQ,
     remoteOnly, setRemoteOnly, h1bOnly, setH1bOnly,
     platinumOnly, setPlatinumOnly, highCompOnly, setHighCompOnly,
@@ -168,7 +168,7 @@ export function JobsTab({ state }) {
             <JobCard
               key={j.external_id}
               j={j}
-              rubric={scoreRubric}
+              rubric={j.private ? privateRubric : scoreRubric}
               t={t}
               open={xJ === j.external_id}
               app={apps[j.external_id]}

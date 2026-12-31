@@ -87,7 +87,8 @@ def test_inventory_finds_the_expected_routes(hardened):
     # Guard against the walk silently covering nothing.
     assert len(seen) > 30
     for rule in ("/api/applications", "/api/resume/versions", "/api/admin/doctor",
-                 "/api/scrape", "/api/vault/upload", "/api/profile", "/api/set-pin"):
+                 "/api/scrape", "/api/vault/upload", "/api/profile", "/api/set-pin",
+                 "/api/private/jobs"):
         assert rule in seen
 
 

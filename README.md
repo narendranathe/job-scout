@@ -43,9 +43,11 @@ The Flask scheduler prioritizes selected companies for more frequent checks. The
 
 ## Adding a source
 
-Adapters cover Greenhouse, Ashby, Workday, Lever, SmartRecruiters and BambooHR. Start with an existing entry for the same platform. Workday also requires the instance and board path. Check the [normalization utilities](backend/scrapers/utils.py) and [orchestration tests](backend/tests/test_scrape_orchestrator.py) before adding a source-specific rule.
+Adapters cover Greenhouse, Ashby, Workday, Lever, SmartRecruiters, BambooHR and Eightfold. Start with an existing entry for the same platform. Workday also requires the instance and board path. Check the [normalization utilities](backend/scrapers/utils.py) and [orchestration tests](backend/tests/test_scrape_orchestrator.py) before adding a source-specific rule.
 
-D.E. Shaw and Optiver have no job-board API, so the full sweep reads their public career pages, within the rules recorded in [portals.md](backend/direct/docs/portals.md). Their posting text is used for scoring but left out of the public feed, so the dashboard shows the title and a link without a description.
+Optiver has no job-board API, so the full sweep reads its public career pages, within the rules recorded in [portals.md](backend/direct/docs/portals.md). Their posting text is used for scoring but left out of the public feed, so the dashboard shows the title and a link without a description.
+
+**Private companies.** Some career sites allow their job lists to be read but restrict republishing them. Those companies are marked `"private": True` in the [configuration](backend/config/companies.py): Microsoft, Morgan Stanley, D.E. Shaw, State Street, Salesforce, Capital One, Snowflake and Google. They are read only where `COLLECT_PRIVATE=1` is set, which `render.yaml` does for the API and the scheduled GitHub workflow never does. The API reads them on a slow loop of its own (every `PRIVATE_INTERVAL` seconds, 6 hours by default). Their postings are in no public feed, count or snapshot. Only `GET /api/private/jobs` serves them, to the owner, so the dashboard shows them, marked "Private", once your API token is saved in its settings. They are listed by job title, whatever their score. Locally, run `COLLECT_PRIVATE=1 python main.py`. Google is read from a browser page, so it also needs `SCRAPE_BROWSER=1` and Chromium, which the Render image does not have. Sites that bar automated access are not made private; see [portals.md](backend/direct/docs/portals.md).
 
 ## Direct sourcing
 
@@ -101,7 +103,7 @@ The maintenance endpoints (`/api/admin/*`, Bearer auth) include `doctor` (6-prob
 - a session cookie from `POST /api/login` plus the `X-CSRF-Token` header, or
 - a Supabase sign-in token (`SUPABASE_JWT_SECRET`) whose email is listed in `OWNER_EMAIL` (comma separated, not case sensitive). Anyone else who signs up gets 403.
 
-With neither `API_SECRET` nor `SUPABASE_JWT_SECRET` set, the API is open, for local development only. If `SUPABASE_JWT_SECRET` is set and `OWNER_EMAIL` is not, every signed-in user passes and `/api/admin/doctor` shows an `owner_email` warning. The public routes are the job feed (`/api/data`), health and stats, the wizard picker lists, the two read-only `/api/direct/*` routes, `/api/login` and `/api/vault/parse-filename`; `backend/tests/test_route_inventory.py` lists them and fails if any other route answers an anonymous request.
+With neither `API_SECRET` nor `SUPABASE_JWT_SECRET` set, the API is open, for local development only. If `SUPABASE_JWT_SECRET` is set and `OWNER_EMAIL` is not, every signed-in user passes and `/api/admin/doctor` shows an `owner_email` warning. The public routes are the job feed (`/api/data`), health and stats, the wizard picker lists, the two read-only `/api/direct/*` routes, `/api/login` and `/api/vault/parse-filename`. The private postings route is stricter than the rest: it refuses when no credential is set up, and a Supabase sign-in must be listed in `OWNER_EMAIL`; `backend/tests/test_route_inventory.py` lists them and fails if any other route answers an anonymous request.
 
 ---
 

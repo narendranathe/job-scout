@@ -6,6 +6,7 @@ Endpoints:
   GET  /ping               → keepalive (prevents Render free-tier sleep)
   GET  /api/data           → full JSON export for dashboard
   GET  /api/health         → uptime, last scrape, cycle count, errors
+  GET  /api/private/jobs   → the owner's private postings (never public)
   GET  /api/stats          → quick DB stats
   POST /api/scrape         → trigger immediate full scrape (manual or GitHub Actions)
   GET  /api/profile        → get user profile (skills, preferences, dream config)
@@ -63,6 +64,7 @@ from core.scrape_loop import (
     run_scrape_async as _run_scrape_async,
     bg_scrape_loop as _bg_scrape_loop,
     should_run_bg_scraper as _should_run_bg_scraper,
+    start_private_loop as _start_private_loop,
 )
 
 logging.basicConfig(
@@ -111,6 +113,9 @@ app.register_blueprint(roster_bp)
 from routes.company_request_routes import company_request_bp
 app.register_blueprint(company_request_bp)
 from routes.direct_routes import direct_bp; app.register_blueprint(direct_bp)  # GET /api/direct/{coverage,roles}
+# The owner's private postings (core/private.py). GET /api/private/jobs.
+from routes.private_routes import private_bp
+app.register_blueprint(private_bp)
 
 
 # State + state singleton are imported above from core.state.
@@ -186,6 +191,7 @@ if _should_run_bg_scraper():
     ).start()
 else:
     log.info("Background scraper disabled (DISABLE_BG_SCRAPE set or running under pytest)")
+_start_private_loop()  # only where COLLECT_PRIVATE is on
 
 
 def main():

@@ -181,6 +181,11 @@ function _JobCard({
             <div style={JC_STYLES.titleLine}>
               <span style={{fontSize:17,fontWeight:700,color:t.tx,fontFamily:FONT_DISPLAY}}>{j.title}</span>
               {pill && <Pill ch={pill.label} c={pill.color} t={t}/>}
+              {j.private && (
+                <span title="Only you see this. It is not in the public feed.">
+                  <Pill ch="Private" c={t.vi} t={t}/>
+                </span>
+              )}
               <Pill ch={catLbl} c={t.bl} t={t}/>
               <Pill ch={ats.l} c={ats.c} t={t}/>
             </div>

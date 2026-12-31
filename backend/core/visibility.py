@@ -19,9 +19,17 @@ def is_visible(title: str | None, score: float | None) -> bool:
     return _engine.is_relevant_title(title or "")
 
 
+def is_title_match(title: str | None) -> bool:
+    """The title gate alone, whatever the score. The owner's private list uses
+    it: several of those sources give no description to score."""
+    return _engine.is_relevant_title(title or "")
+
+
 def register(conn: sqlite3.Connection) -> None:
-    """Make is_visible available to SQL on `conn` as user_visible(title, score)."""
+    """Make is_visible and is_title_match available to SQL on `conn`, as
+    user_visible(title, score) and title_match(title)."""
     conn.create_function("user_visible", 2, lambda t, s: int(is_visible(t, s)))
+    conn.create_function("title_match", 1, lambda t: int(is_title_match(t)))
 
 
 def visible_posting(conn: sqlite3.Connection, external_id: str) -> dict | None:

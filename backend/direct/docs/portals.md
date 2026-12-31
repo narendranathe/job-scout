@@ -157,6 +157,24 @@ publishes both and whose robots/terms a human has reviewed.
   sitemap and posting JSON-LD are read; descriptions are used locally, not
   republished.
 
+**Read again on 2026-12-30 for the main scraper's Microsoft and Morgan Stanley reader**
+(`scrapers/eightfold.py`). Both are private there (section 6), and Direct Sourcing no
+longer reads them.
+
+* robots.txt on `apply.careers.microsoft.com` and `morganstanley.eightfold.ai`: unchanged
+  (`Disallow: /` with `Allow: /api/pcsx`).
+* Microsoft Terms of Use, read in full: no clause on robots outside the AI services. It also
+  has a "Personal and Non-Commercial Use Limitation": the services are for personal and
+  non-commercial use, and information obtained from them may not be copied, displayed or
+  published. It does not say whether the careers site is one of those services.
+* Morgan Stanley: the careers site links https://www.morganstanley.com/terms (read in full;
+  `www.morganstanley.com/robots.txt` does not disallow it). No clause on robots. It bars
+  overburdening the site, allows downloading for personal use, and bars publishing what was
+  obtained for commercial or public purposes without written approval.
+* What the scrape takes: the search list only, so title, places, department, date and link.
+  No description is requested or published. At most one request a second.
+* Because of the two publication clauses above, neither is listed in the public feed.
+
 ### 2.2 Not collected: evidence
 
 * **Amazon.** `amazon.jobs` 301-redirects to `atoz.amazon/en-us/jobs/search`.
@@ -211,13 +229,15 @@ shown.
 
 | Employer | Decision | robots.txt | Terms |
 |----------|----------|------------|-------|
-| D.E. Shaw | reader ready for one page, `/careers/choose-your-path`; switched off until the terms are accepted | `www.deshaw.com` disallows `/careers/open-roles`, `/recruit/` and some other paths, not this one | Terms of Use (effective 2026-04-10, `/assets/important-disclosure/Terms_and_Conditions_of_Use.pdf`): viewing and copying are allowed for personal, non-commercial use; scraping is barred where robots.txt disallows it; providing the content to third parties is barred, so the text is not published |
+| D.E. Shaw | read for the owner only (section 6): one page, `/careers/choose-your-path` | `www.deshaw.com` disallows `/careers/open-roles`, `/recruit/` and some other paths, not this one | Terms of Use (effective 2026-04-10, `/assets/important-disclosure/Terms_and_Conditions_of_Use.pdf`): viewing and copying are allowed for personal, non-commercial use; scraping is barred where robots.txt disallows it; providing the content to third parties is barred, so nothing of it is published |
 | Optiver | collect the sitemap and `/join-us/jobs/<department>/<city>/<slug>/` | `www.optiver.com` disallows only `/externalContentView/` and names the sitemap | No website terms of use found (footer, sitemap, notices and disclosures pages). "All Rights Reserved" notice only, so the text is not published |
-| State Street | **not collected**; the reader exists and no company uses it | `careers.statestreet.com` disallows apply and widget paths and names the sitemap index | The careers site has no terms of its own (its "privacy notices and important information" page was read). The corporate legal disclosure (https://www.statestreet.com/disclosures-and-disclaimers/legal-disclosure) says the site is for the user's own use and that no permission is granted to copy, distribute or modify its material. It names no robots or scraping. Whether that covers a personal job search tool, or the careers subdomain, cannot be told from the text |
+| State Street | read for the owner only (section 6): the sitemap and posting JSON-LD | `careers.statestreet.com` disallows apply and widget paths and names the sitemap index | The careers site has no terms of its own (its "privacy notices and important information" page was read). The corporate legal disclosure (https://www.statestreet.com/disclosures-and-disclaimers/legal-disclosure) says the site is for the user's own use and that no permission is granted to copy, distribute or modify its material. It names no robots or scraping. Whether that covers a personal job search tool, or the careers subdomain, cannot be told from the text |
 
-State Street's Workday board refuses this scraper, so reading the same jobs elsewhere is
-also the owner's call. To switch it on, set its entry in `config/companies.py` to
-`"ats": "careers_page", "slug": "statestreet"`, and record the decision here.
+State Street's Workday board refuses this scraper. Its careers site was switched on for
+the owner's own reading at the owner's request, and the Workday board is no longer asked.
+This is the one place where jobs are read on a second site of an employer whose first one
+refuses; to stop, set the entry in `config/companies.py` back to `workday` without
+`private`, or remove it.
 
 Rules the reader keeps, each with a test in `tests/test_career_pages.py`: robots.txt is
 read on every run and obeyed, and nothing else is requested when it cannot be read; at most
@@ -226,7 +246,8 @@ one request a second; only the source's own host, and never `/careers/open-roles
 posting pages a run, the rest on later runs, and such a read closes nothing; a stored
 posting still in the sitemap counts as seen without being fetched. The quick sweep, which
 the API server runs every few minutes, skips these pages. The text of these postings is
-stored for scoring and left out of the public feed.
+stored for scoring and left out of the public feed; a private employer's postings are left
+out altogether (section 6).
 
 ## 3. Live-request log (budget 80)
 
@@ -251,12 +272,13 @@ not retried by another route.
 
 ### 4.1 Boards the main scraper reads (`backend/config/companies.py`)
 
-Checked 2026-12-30 with a plain `job-board-check/1.0` user agent.
+Checked 2026-12-30 with a plain `job-board-check/1.0` user agent. Salesforce and Snowflake
+have since become private (section 6): their postings are not in the public feed.
 
 | Company | Feed | robots.txt | Terms and notes |
 |---------|------|------------|-----------------|
-| Salesforce | Workday, `salesforce.wd12.myworkdayjobs.com`, site `External_Career_Site` | 200: allows `/External_Career_Site/`, disallows only `/refreshFacet/`; the search path under `/wday/cxs/` is not mentioned | https://www.salesforce.com/company/legal/sfdc-website-terms-of-service/ (updated 2025-04-08): no clause on robots or scraping; site content may not be reused without permission. The list holds titles only, so the feed shows titles and links |
-| Snowflake | Ashby public posting API, `api.ashbyhq.com`, board `snowflake` (documented at https://developers.ashbyhq.com/docs/public-job-posting-api) | 401, no file, treated as absent (RFC 9309, as the direct client does) | Residual risk: `www.snowflake.com/en/legal/` answered 403 with a challenge page, so the current website terms were not read and it was not got around. A search summary reports that a 2019 version bars automated tools on pages of the snowflake.com site; the feed is not on that site. To stop, set the entry back to `playwright` and list it in `NOT_COLLECTED` |
+| Salesforce | Workday, `salesforce.wd12.myworkdayjobs.com`, site `External_Career_Site` | 200: allows `/External_Career_Site/`, disallows only `/refreshFacet/`; the search path under `/wday/cxs/` is not mentioned | https://www.salesforce.com/company/legal/sfdc-website-terms-of-service/ (updated 2025-04-08): no clause on robots or scraping; site content may not be reused without permission. The list holds titles only |
+| Snowflake | Ashby public posting API, `api.ashbyhq.com`, board `snowflake` (documented at https://developers.ashbyhq.com/docs/public-job-posting-api) | 401, no file, treated as absent (RFC 9309, as the direct client does) | Residual risk: `www.snowflake.com/en/legal/` answered 403 with a challenge page, so the current website terms were not read and it was not got around. A search summary reports that a 2019 version bars automated tools on pages of the snowflake.com site; the feed is not on that site. To stop, set the entry back to `playwright`, remove `private` and list it in `NOT_COLLECTED` |
 | dbt Labs (joined Fivetran), Dagster (joined Prefect) | the Greenhouse board `fivetran` and the Ashby board `prefect`, both read before | `boards-api.greenhouse.io` disallows only `/embed/`; `api.ashbyhq.com/robots.txt` answers 401, no file, treated as absent (RFC 9309) | no new host; the `dagsterlabs` Greenhouse board answered 404 |
 
 ## 5. ATS vendors, second pass (2026-12-17)
@@ -327,3 +349,43 @@ verification pass over every non-Workday target, 2 to re-check one target after 
 (an already percent-encoded slug was encoded twice), and 19 for Workday tenants. Details
 and findings: "Coverage breadth and rot-proofing" in `docs/direct-sourcing.md`.
 
+## 6. Private companies in the main scraper
+
+Some sites allow their job list to be read but restrict republishing it. The JobScout feed
+and repository are public, so those employers are marked `"private": True` in
+`backend/config/companies.py` and their postings are shown to the owner only
+(`core/private.py`):
+
+* they are read only where `COLLECT_PRIVATE` is on (the API server, or a local command
+  line), never in GitHub Actions, on a loop of their own every `PRIVATE_INTERVAL` seconds
+  (6 hours by default, first read a minute after start);
+* nothing public includes them: the feed and its counts, the picker lists, the corpus
+  snapshot, search, alerts and the Direct Sourcing exports; a run without the switch also
+  removes rows stored earlier and rewrites the database file;
+* only `GET /api/private/jobs` serves them, to the owner, listed by title match.
+
+**What may be private.** robots.txt allows the requests, no terms bar automated access, the
+site does not refuse them, and terms restrict copying or publishing (or it is unclear
+whether publishing is allowed). A site that bars automated access or answers 401, 403, 429
+or a challenge is not asked, privately or publicly: privacy changes nothing about that.
+
+| Company | Read through | Why private | Left unchecked |
+|---------|--------------|-------------|----------------|
+| Microsoft | Eightfold | Terms restrict copying and publishing (2.1) | careers-site terms could not be read |
+| Morgan Stanley | Eightfold | Terms bar publishing what was obtained (2.1) | |
+| D.E. Shaw | its own page | Terms bar providing the content to third parties (2.3) | |
+| State Street | its careers site | No permission to copy (2.3) | whether the corporate disclosure covers the careers host; its Workday board refuses (2.3) |
+| Salesforce | Workday | Content may not be reused (4.1) | whether Workday's own terms, which bar robots on its sites, cover employer job sites |
+| Capital One | Workday | https://www.capitalone.com/digital/terms-conditions/ restricts public display | the same Workday question; whether the page covers the job site |
+| Snowflake | Ashby | current website terms could not be read (4.1) | |
+| Google | browser page | https://policies.google.com/terms restricts distribution and bars automated access that breaks robots.txt | read only where the browser stage runs; never a page parameter |
+
+Rippling is not collected: no reader exists for its job system.
+
+**Still asked although the check says they should not be.** The classification behind this
+section found that these bar automated access or refuse the scraper: PIMCO, CrowdStrike,
+NVIDIA, Walmart, Bank of America, Disney, Amex, Target, Deloitte, Adobe, Cisco, Mastercard,
+Snap and BNY Mellon (Workday boards); Tower Research Capital, Two Sigma, Hudson River
+Trading, Citadel Securities, SIG, Millennium Management, BlackRock, Apple, Amazon, Meta,
+Goldman Sachs, Bloomberg and JP Morgan Chase (browser pages). None was made private and
+none gained a new request. Removing their readers is the owner's decision.

@@ -30,6 +30,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Mapping, Optional, Union
 
+from core import private
 from direct.exporters._db import clip, has_table, safe_url
 from direct.safe.guard import MODE_PUBLIC, PublicationError, assert_may_write
 
@@ -117,12 +118,17 @@ def public_role(row: Union[sqlite3.Row, Mapping[str, Any]], now: Any = None) -> 
 
 
 def query_public_roles(conn: sqlite3.Connection) -> list[sqlite3.Row]:
-    """Every open role, newest first sighting first; allow-listed columns only."""
+    """Every open role, newest first sighting first; allow-listed columns only.
+
+    Private companies (core/private.py) are left out.
+    """
     if not has_table(conn, "roles"):
         return []
+    private.register(conn)
     cols = ", ".join(_SELECT_COLUMNS)
     return conn.execute(
-        f"SELECT {cols} FROM roles WHERE closed_at IS NULL ORDER BY first_seen_at DESC, url ASC"
+        f"SELECT {cols} FROM roles WHERE closed_at IS NULL AND NOT private_company(company) "
+        "ORDER BY first_seen_at DESC, url ASC"
     ).fetchall()
 
 

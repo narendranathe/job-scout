@@ -31,7 +31,7 @@ from urllib.parse import urlsplit
 
 import requests
 
-from core import ingest, visibility
+from core import ingest, private, visibility
 from core.sponsorship import NOT_PROVIDED
 from storage.db import get_conn, init_db, meta_get, meta_set
 
@@ -110,7 +110,7 @@ def _matches(conn: sqlite3.Connection, *, since: str,
 
     found, contents = [], set()
     for job in map(dict, rows):
-        if not is_dream_job(job):
+        if private.is_private(job["company"]) or not is_dream_job(job):
             continue
         if skip_not_provided and job["sponsorship"] == NOT_PROVIDED:
             continue

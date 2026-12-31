@@ -16,6 +16,8 @@ import {
 import { jobStatuses } from "./lib/appStatus.js";
 import { NoticeBanner } from "./components/NoticeBanner.jsx";
 import { createFeedState, feedBadge } from "./lib/feed.js";
+// The owner's private postings, asked for only with a saved token.
+import { loadPrivateJobs, mergeJobs, NO_PRIVATE } from "./lib/privateJobs.js";
 // Theme tokens (light + dark palettes) and font stacks live in lib/theme.js.
 import { TH, FONT_DISPLAY, FONT_BODY } from "./lib/theme.js";
 // Recency window measured from the data's own export time.
@@ -220,6 +222,8 @@ function searchRank(job, ql) {
   return 0;
 }
 
+const NO_JOBS = [];
+
 /* ═══ Data hook — dual source ═══ */
 /* The API base comes from lib/api.js (saved setting, then VITE_API_URL, then
  * the page's own origin), so there is nothing to configure for the common
@@ -240,6 +244,8 @@ function useJobData() {
   const [feedNote,setFeedNote]     = useState("");
   const [health,setHealth]         = useState(null);
   const [lastUpdated,setLastUpdated] = useState(null);
+  const [privateFeed,setPrivateFeed] = useState(NO_PRIVATE);
+  const privateRef = useRef(NO_PRIVATE);
   const m = useRef(true);
   // Holds the snapshot and the live answer and decides what to show (lib/feed.js).
   const feeds = useRef(null);
@@ -274,11 +280,18 @@ function useJobData() {
     } catch(e) { console.log("API unavailable:",e.message); feeds.current.setLive(null); }
   }, []);
 
+  const loadPrivate = useCallback(async () => {
+    privateRef.current = await loadPrivateJobs(privateRef.current);
+    if (m.current) setPrivateFeed(privateRef.current);
+  }, []);
+
   const fetchData = useCallback(async () => {
+    // Asked on the side, so a slow answer does not hold up the public feed.
+    loadPrivate();
     // Show the snapshot as soon as it is in; live may upgrade it later.
     await Promise.all([loadStatic().then(publish), loadLive()]);
     publish();
-  }, [loadStatic, loadLive, publish]);
+  }, [loadStatic, loadLive, loadPrivate, publish]);
 
   const fetchHealth = useCallback(async () => {
     if (!apiAvailable()) return;
@@ -297,7 +310,7 @@ function useJobData() {
     return () => { m.current=false; clearInterval(d); clearInterval(h); };
   }, [fetchData, fetchHealth]);
 
-  return { data, loading, error, source, feedNote, health, lastUpdated, refetch: fetchData };
+  return { data, loading, error, source, feedNote, health, lastUpdated, privateFeed, loadPrivate, refetch: fetchData };
 }
 
 /* ═══ Application tracker — localStorage + optional API sync ═══ */
@@ -523,7 +536,9 @@ export default function App() {
   }, [])
 
   const t = TH[mode];
-  const {data,loading,error,source,feedNote,health,lastUpdated,refetch} = useJobData();
+  const {data,loading,error,source,feedNote,health,lastUpdated,privateFeed,loadPrivate,refetch} = useJobData();
+  // A sign-in that arrives after the first load asks for the private list again.
+  useEffect(() => { if (user) loadPrivate(); }, [user, loadPrivate]);
   // The open tab lives in the URL hash (#tracker). An unknown hash is ignored.
   const [tab,setTab] = useState(() => readTabFromLocation() || DEFAULT_TAB);
   const shownTabRef = useRef(tab);
@@ -1710,10 +1725,13 @@ export default function App() {
     }
   };
 
-  const allJobs = data?.jobs   || [];
+  // The public feed, plus the private postings when a token is saved.
+  const allJobs = useMemo(() => mergeJobs(data?.jobs || NO_JOBS, privateFeed.jobs), [data, privateFeed]);
   const exportedAt = data?.exported_at;
   // The scoring rules that are switched on, as the feed lists them.
   const scoreRubric = data?.score_rubric;
+  // Private postings are scored by the server, with its own rules.
+  const privateRubric = privateFeed.rubric;
   const stats   = data?.stats  || {};
   const dist    = data?.distributions || {};
 
@@ -1734,7 +1752,7 @@ export default function App() {
     // Display-only relevance: linear decay past day 14, floor at 0.5×.
     // Original relevance_score is preserved for tracker/applications usage.
     // The Tune results sliders re-weight the stored score (no-op at defaults).
-    const base = applyScoreWeights(j, j.relevance_score || 0, scoreWeights, scoreRubric);
+    const base = applyScoreWeights(j, j.relevance_score || 0, scoreWeights, j.private ? privateRubric : scoreRubric);
     const decay = ageDays == null ? 1 : Math.max(0.5, 1 - Math.max(0, ageDays - 14) / 60);
     const _display_score = base * decay;
     const multiplier = getCompanyMultiplier(j.company, priorityCompanies, priorityMode);
@@ -1748,7 +1766,7 @@ export default function App() {
       _boosted_score: _display_score * multiplier,
       _priority_group: getPriorityGroup(j.company, priorityCompanies, priorityMode),
     };
-  }), [allJobs, priorityCompanies, priorityMode, scoreWeights, scoreRubric]);
+  }), [allJobs, priorityCompanies, priorityMode, scoreWeights, scoreRubric, privateRubric]);
 
   // Status per job, for the card's pill and dimming and for the sort below.
   const statusByJob = useMemo(() => jobStatuses(allJobs, apps), [allJobs, apps]);
@@ -2304,7 +2322,7 @@ export default function App() {
         {tab==='jobs' && (
           <JobsTab state={{
             t, iS, selS,
-            scoreRubric,
+            scoreRubric, privateRubric,
             q, sQ,
             remoteOnly, setRemoteOnly, h1bOnly, setH1bOnly,
             platinumOnly, setPlatinumOnly, highCompOnly, setHighCompOnly,

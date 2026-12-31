@@ -52,6 +52,7 @@ export function RareTab({ state }) {
                       <LogoImg name={j.company} size={28} t={t}/>
                       <span style={{fontSize:16,fontWeight:700,color:t.tx,fontFamily:FONT_DISPLAY}}>{j.title}</span>
                       <span style={{fontSize:13,color:t.txM}}>· {j.company}</span>
+                      {j.private && <span title="Only you see this. It is not in the public feed." style={{fontSize:11,color:t.vi,fontWeight:700}}>Private</span>}
                       <span style={{fontSize:11,color:ats.c,fontWeight:700}}>{ats.l}</span>
                       {offersSponsorship(j) && <span title="Posting says visa sponsorship is offered" style={{color:t.vi,fontWeight:700,fontSize:13}}>H1B</span>}
                     </div>

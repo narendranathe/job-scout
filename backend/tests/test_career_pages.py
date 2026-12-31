@@ -537,7 +537,7 @@ def test_one_page_leaves_nothing_for_later(site):
 
 
 # ---------------------------------------------------------------------------
-# State Street: written and tested, not switched on (direct/docs/portals.md)
+# State Street: its careers site is read for the owner only (direct/docs/portals.md)
 # ---------------------------------------------------------------------------
 
 
@@ -782,24 +782,15 @@ def test_optiver_is_read_from_its_career_page():
     assert scrape_orchestrator.SCRAPERS["careers_page"] is career_pages
 
 
-def test_deshaw_is_not_read_until_its_terms_are_accepted():
-    """Its terms bar passing its content on, and the saved database is uploaded
-    with each run. Switching this on is an owner's decision."""
-    from config.companies import COMPANIES
-    from scrapers.playwright_scraper import NOT_COLLECTED
-
-    assert not [c for c in COMPANIES
-                if c["ats"] == "careers_page" and c["slug"] == "deshaw"]
-    assert "D.E. Shaw" in NOT_COLLECTED
-
-
-def test_statestreet_is_not_read_from_its_careers_site():
-    """Its website terms give no permission to copy. Switching this on is an
-    owner's decision; see direct/docs/portals.md."""
+@pytest.mark.parametrize("slug", ["deshaw", "statestreet"])
+def test_a_page_whose_terms_restrict_copying_is_read_for_the_owner_only(slug):
+    """D.E. Shaw bars passing its content on and State Street gives no permission
+    to copy, while the scheduled run's database is uploaded. So each is private:
+    never read by that run, never published; see direct/docs/portals.md."""
     from config.companies import COMPANIES
 
-    assert not [c for c in COMPANIES
-                if c["ats"] == "careers_page" and c["slug"] == "statestreet"]
+    [entry] = [c for c in COMPANIES if c["ats"] == "careers_page" and c["slug"] == slug]
+    assert entry["private"] is True
 
 
 # ---------------------------------------------------------------------------
@@ -882,15 +873,18 @@ def test_a_backfill_is_not_announced_as_new_roles(sweep, site, alerts_sent, monk
 
 
 def test_a_new_posting_on_a_single_page_is_announced(sweep, site, alerts_sent):
+    # A made-up name: D.E. Shaw itself is private, and private postings are
+    # never stored by this run or announced.
+    firm = {**DESHAW, "name": "Made Up Firm"}
     description = {"websiteDescription": "Python SQL Spark Kafka Airflow ETL on AWS."}
     first, second = _entry(1, "Senior Data Engineer"), _entry(2, "Staff Data Engineer")
     first["data"]["jobDescription"] = second["data"]["jobDescription"] = description
     second["data"]["jobDescription"] = {**description, "responsibilitiesHtml": "Streaming."}
     _deshaw(site, first)
-    sweep(DESHAW)
+    sweep(firm)
     assert alerts_sent() == []
 
     _deshaw(site, first, second)
-    sweep(DESHAW)
+    sweep(firm)
 
     assert alerts_sent() == [DS + "/careers/made-up-role-2"]

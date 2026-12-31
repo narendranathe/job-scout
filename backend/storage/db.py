@@ -333,11 +333,12 @@ def finish_run(conn: sqlite3.Connection, run_id: int, stats: dict):
 
 
 def get_stats(db_path: str = DB_PATH) -> dict:
-    """Get summary stats for display."""
-    from core import visibility
+    """Get summary stats for display. Public: private companies are not counted."""
+    from core import private, visibility
 
     conn = get_conn(db_path)
     visibility.register(conn)
+    private.register(conn)
     row = conn.execute("""
         SELECT
             COUNT(*) as total,
@@ -346,6 +347,7 @@ def get_stats(db_path: str = DB_PATH) -> dict:
             AVG(CASE WHEN salary_max > 0 THEN salary_max ELSE NULL END) as avg_salary,
             COUNT(DISTINCT company) as companies
         FROM jobs WHERE is_active = 1 AND user_visible(title, relevance_score)
+          AND NOT private_company(company)
     """).fetchone()
     conn.close()
     return dict(row) if row else {}

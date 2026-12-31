@@ -28,6 +28,10 @@ SCRUBBED_ENV = (
     "DISCORD_WEBHOOK_URL",
     "SLACK_WEBHOOK_URL",
     "TELEGRAM_BOT_TOKEN",
+    # Private companies are collected only where a test says so. GitHub's runner
+    # sets GITHUB_ACTIONS, which switches collecting off whatever else is set.
+    "COLLECT_PRIVATE",
+    "GITHUB_ACTIONS",
 )
 
 _LOOPBACK = {"127.0.0.1", "::1", "localhost"}

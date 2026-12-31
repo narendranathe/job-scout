@@ -2,13 +2,15 @@
 
 Candidates come from two filtered queries, the full-text index and the recent
 postings of the career fields the query points at. They are deduplicated and
-ranked by lexical match, field match and freshness.
+ranked by lexical match, field match and freshness. Private companies
+(core/private.py) are left out unless the caller says it is the owner.
 """
 from __future__ import annotations
 
 import sqlite3
 from datetime import date, datetime, timedelta, timezone
 
+from core import private
 from search.models import (
     COMPONENT_KEYS, CorpusInfo, JobSummary, QueryInfo, Result, SearchRequest,
     SearchResponse, Weights, composite,
@@ -50,9 +52,10 @@ def _escape_like(text: str) -> str:
     return text.replace("!", "!!").replace("%", "!%").replace("_", "!_")
 
 
-def _filters(req: SearchRequest, user_id: str, today: date) -> tuple[str, list]:
+def _filters(req: SearchRequest, user_id: str, today: date,
+             include_private: bool) -> tuple[str, list]:
     """The hard filters shared by every candidate query, as SQL and parameters."""
-    clauses: list[str] = []
+    clauses: list[str] = [] if include_private else ["NOT private_company(j.company)"]
     params: list = []
     if not req.include_closed:
         clauses.append("j.is_active = 1")
@@ -200,14 +203,19 @@ def _summary(row, snippet: str | None, families: list[str], duplicates: int) -> 
 
 
 def search(conn: sqlite3.Connection, req: SearchRequest, user_id: str = "legacy", *,
-           today: date | None = None, taxonomy: Taxonomy | None = None) -> SearchResponse:
-    """Rank the stored postings for one request."""
+           today: date | None = None, taxonomy: Taxonomy | None = None,
+           include_private: bool = False) -> SearchResponse:
+    """Rank the stored postings for one request.
+
+    ``include_private`` adds the private companies: for the owner only.
+    """
+    private.register(conn)
     today = today or datetime.now(timezone.utc).date()
     taxonomy = taxonomy or load_taxonomy()
     browse = not req.text.strip()
     plan = expand(req.text, taxonomy)
     match = build_match_query(req.text, plan)
-    where, params = _filters(req, user_id, today)
+    where, params = _filters(req, user_id, today, include_private)
     notes: list[str] = []
 
     rows: dict[int, sqlite3.Row] = {}
@@ -291,7 +299,7 @@ def search(conn: sqlite3.Connection, req: SearchRequest, user_id: str = "legacy"
         results=results,
         companies=[],
         watchlist=[],
-        corpus=corpus_info(conn),
+        corpus=corpus_info(conn, include_private=include_private),
         total_candidates=len(ranked),
         notes=notes,
     )
@@ -314,13 +322,15 @@ def rescore(conn: sqlite3.Connection, user_id: str = "legacy", only_pending: boo
         return conn.execute(sql).rowcount
 
 
-def corpus_info(conn: sqlite3.Connection) -> CorpusInfo:
+def corpus_info(conn: sqlite3.Connection, *, include_private: bool = False) -> CorpusInfo:
     """Where the stored postings came from and how many are open."""
+    private.register(conn)
+    counted = "" if include_private else "AND NOT private_company(company) "
     # The (company, is_active) index answers this without reading any posting.
     postings, companies = conn.execute(
         "SELECT coalesce(SUM(n), 0), COUNT(*) FROM ("
         "SELECT COUNT(*) AS n FROM jobs INDEXED BY idx_jobs_company_active "
-        "WHERE is_active = 1 GROUP BY company)"
+        f"WHERE is_active = 1 {counted}GROUP BY company)"
     ).fetchone()
     source = meta_get(conn, "corpus_source", "local")
     return CorpusInfo(

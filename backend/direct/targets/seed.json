@@ -57,7 +57,7 @@
     },
     {
       "company": "D.E. Shaw",
-      "ats": "playwright",
+      "ats": "careers_page",
       "tier": 0,
       "params": {
         "slug": "deshaw"
@@ -1584,7 +1584,7 @@
     },
     {
       "company": "Morgan Stanley",
-      "ats": "playwright",
+      "ats": "eightfold",
       "tier": 0,
       "params": {
         "slug": "morganstanley"
@@ -1697,7 +1697,7 @@
     },
     {
       "company": "Microsoft",
-      "ats": "playwright",
+      "ats": "eightfold",
       "tier": 0,
       "params": {
         "slug": "microsoft"
@@ -1932,15 +1932,11 @@
     },
     {
       "company": "State Street",
-      "ats": "workday",
+      "ats": "careers_page",
       "tier": 3,
       "params": {
-        "slug": "statestreet",
-        "wd_instance": "wd5",
-        "wd_board": "Global",
-        "host": "statestreet.wd5.myworkdayjobs.com"
+        "slug": "statestreet"
       },
-      "careers_url": "https://statestreet.wd5.myworkdayjobs.com/Global",
       "access": {
         "robots": "unknown",
         "tos": "unreviewed",
