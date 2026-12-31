@@ -15,9 +15,12 @@ Optional:
 
 The whole board is read with an empty search text. Workday reports the board
 size as `total` on the first page; later pages may report 0.
+
+A private company's board (core/private.py) is read at most one page a second.
 """
 
 import logging
+import time
 from typing import Generator
 
 from .utils import (
@@ -29,6 +32,8 @@ log = logging.getLogger(__name__)
 
 TIMEOUT = 20
 PAGE_SIZE = 20
+# Seconds waited between two pages of a private company's board.
+PRIVATE_PAGE_INTERVAL = 1.0
 DEFAULT_MAX_POSTINGS = 3000
 HEADERS = {
     "Content-Type": "application/json",
@@ -96,6 +101,8 @@ def fetch(company: dict) -> FetchResult:
         offset += PAGE_SIZE
         if offset >= min(total, max_postings):
             break
+        if company.get("private"):
+            time.sleep(PRIVATE_PAGE_INTERVAL)
 
     # Count distinct parsed postings, not rows: when pages shift between
     # requests one posting repeats and another is skipped.

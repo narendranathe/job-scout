@@ -755,6 +755,15 @@ def _seed_browser_row(conn, stored_name, *, hours_old):
     return ext_id
 
 
+def _read_company(monkeypatch, conn, company):
+    """The pass that reads `company`: the normal cycle, or for a private company
+    (core/private.py) the private read, switched on."""
+    if company.get("private"):
+        monkeypatch.setenv("COLLECT_PRIVATE", "1")
+        return scrape_orchestrator.run_private_scrape(conn)
+    return run_scrape(conn, mode="all")
+
+
 def _run_configured_company(monkeypatch, conn, name, outcome):
     """One cycle over the real config entry of `name`, its board stubbed."""
     from config.companies import COMPANIES
@@ -771,7 +780,7 @@ def _run_configured_company(monkeypatch, conn, name, outcome):
     monkeypatch.setattr(scrape_orchestrator, "SCRAPERS",
                         {"greenhouse": scraper, "ashby": scraper, "workday": scraper})
     monkeypatch.setattr(scrape_orchestrator, "_load_scrapers", lambda: None)
-    return run_scrape(conn, mode="all")
+    return _read_company(monkeypatch, conn, company)
 
 
 def _is_active(conn, ext_id):
@@ -860,7 +869,7 @@ def _read_salesforce(monkeypatch, conn, answer):
     monkeypatch.setattr(scraper_utils.requests, "request", request)
     monkeypatch.setattr(scrape_orchestrator, "COMPANIES", [company])
     monkeypatch.setattr(scrape_orchestrator, "SCRAPERS", {"workday": workday})
-    run_scrape(conn, mode="all")
+    _read_company(monkeypatch, conn, company)
     return asked
 
 
@@ -948,7 +957,7 @@ def test_a_refused_snowflake_read_asks_once_and_closes_nothing(monkeypatch, db_c
     monkeypatch.setattr(scrape_orchestrator, "COMPANIES", [company])
     monkeypatch.setattr(scrape_orchestrator, "SCRAPERS", {"ashby": ashby})
 
-    run_scrape(db_conn, mode="all")
+    _read_company(monkeypatch, db_conn, company)
 
     assert asked == [("GET", "https://api.ashbyhq.com/posting-api/job-board/snowflake")]
     assert _is_active(db_conn, old) == 1

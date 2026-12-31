@@ -1,8 +1,8 @@
 """A shareable snapshot of the public posting corpus: export and import.
 
 A snapshot is an xz-compressed SQLite file with posting metadata and derived
-fields. It holds no description text, no error text and nothing about the person
-running JobScout. The export writes a new database and copies into it only the
+fields. It holds no description text, no error text, nothing about the person
+running JobScout and no private company (core/private.py). The export writes a new database and copies into it only the
 tables and columns named here, so anything added to the schema later stays out
 until it is listed.
 
@@ -22,6 +22,7 @@ import tomllib
 from dataclasses import asdict, dataclass
 from datetime import date, datetime, timedelta, timezone
 
+from core.private import private_names
 from search.derive import derive_pending, refresh_frequencies
 from storage.db import get_conn, meta_get, meta_set
 from storage.migrations import migrate
@@ -329,8 +330,11 @@ def _write_snapshot(work: str, dest: str, generated_at: str,
 
     Returns the Manifest fields that describe its contents.
     """
+    # A private company (core/private.py) is left out as a listed one is.
+    left_out = companies | private_names()
+
     def taken_down(external_id, company):
-        return external_id in external_ids or (company or "").strip().lower() in companies
+        return external_id in external_ids or (company or "").strip().lower() in left_out
 
     jobs = ", ".join(PUBLISHED_JOB_COLUMNS)
     days = ", ".join(_DAY_COLUMNS)

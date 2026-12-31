@@ -14,6 +14,11 @@ Priority tiers:
   1 = Check every cycle (top targets)
   2 = Check every 2nd cycle
   3 = Check every 4th cycle
+
+"private": True marks a company whose site allows its job list to be read but
+restricts republishing it. It is read only for the owner and never published
+(core/private.py). Sites that bar automated access or refuse the scraper are
+not made private: privacy is no reason to ask them. See direct/docs/portals.md.
 """
 
 COMPANIES = [
@@ -34,7 +39,7 @@ COMPANIES = [
     {"name": "Two Sigma",            "ats": "playwright", "slug": "twosigma",      "tier": 0},
     {"name": "Hudson River Trading", "ats": "playwright", "slug": "hrt",           "tier": 0},
     {"name": "AQR Capital",          "ats": "greenhouse", "slug": "aqr",           "tier": 0, "former_names": ["AQR"]},
-    {"name": "D.E. Shaw",            "ats": "playwright", "slug": "deshaw",      "tier": 0},
+    {"name": "D.E. Shaw",            "ats": "careers_page", "slug": "deshaw",    "tier": 0, "private": True},
     {"name": "Jump Trading",         "ats": "greenhouse", "slug": "jumptrading",   "tier": 0},
     # Expanded quant/HFT/market-maker coverage
     {"name": "Citadel Securities",   "ats": "playwright", "slug": "citadelsec",    "tier": 0},
@@ -58,8 +63,9 @@ COMPANIES = [
     {"name": "Stripe",             "ats": "greenhouse", "slug": "stripe",                "tier": 0},
     {"name": "Databricks",         "ats": "greenhouse", "slug": "databricks",            "tier": 0},
     {"name": "Point72",            "ats": "greenhouse", "slug": "point72",               "tier": 0},
-    # Snowflake's public board is on Ashby
-    {"name": "Snowflake",          "ats": "ashby",      "slug": "snowflake",             "tier": 1},
+    # Snowflake's public board is on Ashby. Private: its current website terms
+    # could not be read.
+    {"name": "Snowflake",          "ats": "ashby",      "slug": "snowflake",             "tier": 1, "private": True},
     # Palantir moved from Greenhouse → Lever (confirmed 231 jobs)
     {"name": "Palantir",           "ats": "lever",      "slug": "palantir",              "tier": 1},
     {"name": "Scale AI",           "ats": "greenhouse", "slug": "scaleai",               "tier": 1},
@@ -95,7 +101,7 @@ COMPANIES = [
     {"name": "Supabase",           "ats": "ashby",      "slug": "supabase",              "tier": 1},
 
     # Salesforce is on Workday and DoorDash on Greenhouse; Uber / Grubhub are not read through an API
-    {"name": "Salesforce",         "ats": "workday",    "slug": "salesforce", "wd_instance": "wd12", "wd_board": "External_Career_Site", "tier": 1},
+    {"name": "Salesforce",         "ats": "workday",    "slug": "salesforce", "wd_instance": "wd12", "wd_board": "External_Career_Site", "tier": 1, "private": True},
     {"name": "Uber",               "ats": "playwright", "slug": "uber",                  "tier": 1},
     {"name": "DoorDash",           "ats": "greenhouse", "slug": "doordashusa",           "tier": 1},
     {"name": "Grubhub",            "ats": "playwright", "slug": "grubhub",               "tier": 2},
@@ -214,7 +220,7 @@ COMPANIES = [
     # Goldman/JPMorgan/Fidelity/Citadel/Bloomberg return HTTP 422 — Workday API locked, use Playwright
     {"name": "Goldman Sachs",   "ats": "playwright", "slug": "goldmansachs",                                                    "tier": 0},
     {"name": "Morgan Stanley",  "ats": "eightfold", "slug": "morganstanley",                                 "tier": 0,
-     "host": "morganstanley.eightfold.ai",    "domain": "morganstanley.com"},
+     "host": "morganstanley.eightfold.ai",    "domain": "morganstanley.com",    "private": True},
     {"name": "JP Morgan Chase", "ats": "playwright", "slug": "jpmc",                                                            "tier": 1},
     {"name": "Fidelity",        "ats": "playwright", "slug": "fidelity",                                                        "tier": 1},
     {"name": "Citadel",         "ats": "playwright", "slug": "citadel",                                                         "tier": 0},
@@ -228,17 +234,18 @@ COMPANIES = [
     # Microsoft's Eightfold search is read (scrapers/eightfold.py).
     {"name": "Apple",           "ats": "playwright", "slug": "apple",                                                           "tier": 0},
     {"name": "Microsoft",       "ats": "eightfold", "slug": "microsoft",                                     "tier": 0,
-     "host": "apply.careers.microsoft.com",   "domain": "microsoft.com"},
+     "host": "apply.careers.microsoft.com",   "domain": "microsoft.com",        "private": True},
     {"name": "Amazon",          "ats": "playwright", "slug": "amazon",                                                          "tier": 0},
     {"name": "Meta",            "ats": "playwright", "slug": "meta",                                                            "tier": 0},
-    {"name": "Google",          "ats": "playwright", "slug": "google",                                                          "tier": 0},
+    # Private, and read by the browser only: its terms restrict distribution.
+    {"name": "Google",          "ats": "playwright", "slug": "google",                                                          "tier": 0, "private": True},
 
     # ── Other dream companies on Workday (Tier 2) ──
     # BlackRock uses a custom portal (careers.blackrock.com), not standard Workday
     {"name": "BlackRock",       "ats": "playwright", "slug": "blackrock",                                                       "tier": 1},
     {"name": "Bank of America", "ats": "workday", "slug": "bankofamerica", "wd_instance": "wd5", "wd_board": "BofA_External",   "tier": 2},
     {"name": "Disney",          "ats": "workday", "slug": "disney",        "wd_instance": "wd5", "wd_board": "disneycareer",    "tier": 2},
-    {"name": "Capital One",     "ats": "workday", "slug": "capitalone",    "wd_instance": "wd12", "wd_board": "Capital_One",     "tier": 2},
+    {"name": "Capital One",     "ats": "workday", "slug": "capitalone",    "wd_instance": "wd12", "wd_board": "Capital_One",     "tier": 2, "private": True},
     {"name": "Amex",            "ats": "workday", "slug": "aexp",          "wd_instance": "wd5", "wd_board": "amex-careers",    "tier": 2},
     {"name": "Target",          "ats": "workday", "slug": "target",        "wd_instance": "wd1", "wd_board": "TGT_External",    "tier": 3},
     {"name": "Deloitte",        "ats": "workday", "slug": "deloitte",      "wd_instance": "wd5", "wd_board": "DeloitteCareers", "tier": 3},
@@ -254,7 +261,9 @@ COMPANIES = [
     {"name": "Mastercard",      "ats": "workday", "slug": "mastercard",    "wd_instance": "wd1", "wd_board": "CorporateCareers",           "tier": 2},
     # disabled 2026-12-16 (Workday CXS answers HTTP 422): {"name": "Charles Schwab",  "ats": "workday", "slug": "schwab",        "wd_instance": "wd1", "wd_board": "myschwabcareerportal",       "tier": 2},
     {"name": "BNY Mellon",      "ats": "workday", "slug": "bnymellon",     "wd_instance": "wd1", "wd_board": "BNYM_Careers",               "tier": 3},
-    {"name": "State Street",    "ats": "workday", "slug": "statestreet",   "wd_instance": "wd5", "wd_board": "Global",                     "tier": 3},
+    # State Street's Workday board refuses this scraper, so it is not asked.
+    # Its own careers site is read instead (the owner's decision, portals.md).
+    {"name": "State Street",    "ats": "careers_page", "slug": "statestreet",                                                              "tier": 3, "private": True},
 
     # ── Quant firms not read through an API (listed for reference) ──
     # HRT:  https://www.hudsonrivertrading.com/careers/ — API read switched off pending a terms review

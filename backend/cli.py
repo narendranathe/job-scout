@@ -207,6 +207,7 @@ def _print_results(response) -> None:
 
 
 def _search(args, db: str) -> None:
+    from core import private
     from search.models import SearchRequest
     from search.service import search
     from storage.db import get_conn
@@ -216,7 +217,8 @@ def _search(args, db: str) -> None:
         "posted_within_days": args.posted_within, "limit": args.limit})
     with closing(get_conn(db)) as conn:
         _derive(conn)
-        response = search(conn, request)
+        # The private postings are stored only on the owner's own machine.
+        response = search(conn, request, include_private=private.collect_private())
     if args.json:
         print(json.dumps(response.to_dict(), indent=2))
     else:
@@ -233,7 +235,8 @@ def _print_stats(stats: dict) -> None:
 
 
 def _scrape(args, db: str) -> None:
-    from core.scrape_orchestrator import run_scrape
+    from core import private
+    from core.scrape_orchestrator import run_private_scrape, run_scrape
     from storage.db import get_conn
 
     only = ",".join(args.company) if args.company else None
@@ -244,6 +247,15 @@ def _scrape(args, db: str) -> None:
         with _environment(SCRAPE_BROWSER="1" if args.browser else None, SCRAPE_ONLY=only):
             with _progress_on_stderr():
                 stats = run_scrape(conn, mode=mode)
+                if private.collect_private():
+                    owner = run_private_scrape(conn)
+                    print(f"Private companies: read {_count(owner['companies'], 'board')}, "
+                          f"{_count(owner['found'], 'posting')}, "
+                          f"{owner['unread']} not read in full.", file=sys.stderr)
+                else:
+                    for name in filter(private.is_private, args.company or ()):
+                        print(f"{_line(name)} is private and was not read. Set "
+                              "COLLECT_PRIVATE=1 to read it.", file=sys.stderr)
         _derive(conn, refresh=True)
     if args.json:
         print(json.dumps(stats, indent=2))

@@ -8,6 +8,9 @@ acyclic so new route blueprints don't have to ``import server``.
 Environment variables consumed:
   DB_PATH        — SQLite database path (default: backend/jobscout.db)
   FAST_INTERVAL  — seconds between background scrape cycles (default: 300)
+  PRIVATE_INTERVAL - seconds between reads of the private companies (default:
+                   21600, at least 3600). Only where COLLECT_PRIVATE is on,
+                   which core/private.py reads.
   PORT           — HTTP port (default: 10000, matches Render)
   API_SECRET     — Bearer-token gate for write endpoints (optional;
                    when unset, auth is bypassed = dev mode)
@@ -26,6 +29,7 @@ _BACKEND_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 DB_PATH = os.environ.get("DB_PATH", os.path.join(_BACKEND_DIR, "jobscout.db"))
 FAST_INTERVAL = int(os.environ.get("FAST_INTERVAL", "300"))
+PRIVATE_INTERVAL = max(3600, int(os.environ.get("PRIVATE_INTERVAL", "21600")))
 PORT = int(os.environ.get("PORT", "10000"))
 
 # .strip() so trailing whitespace from .env files / shell exports doesn't

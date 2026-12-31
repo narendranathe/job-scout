@@ -7,6 +7,8 @@ Single source of truth for one scrape cycle, shared by:
 
 Every posting a board returns is stored (core/ingest.py) and scored as it
 arrives. Users see a subset, chosen when the data is read (core/visibility.py).
+Private companies (core/private.py) are no part of a cycle: run_private_scrape()
+reads them, where that is switched on.
 Derived data (search.derive) is the caller's step. Live progress is reported through the
 optional status broker (start/tick/finish).
 
@@ -29,7 +31,7 @@ import time
 from collections import Counter
 
 from config.companies import COMPANIES, get_batch, TOTAL_COMPANIES
-from core import config, ingest, visibility
+from core import config, ingest, private, visibility
 from core.relevance import engine_for
 from storage.db import finish_run, meta_get, meta_set, start_run
 from scrapers.utils import ScrapeError, fetch_with_retry
@@ -82,6 +84,15 @@ def _next_cycle(conn) -> int:
     return cycle
 
 
+def _readable(company: dict) -> bool:
+    """True for a company the API loop can read now: its board type is switched
+    on and SCRAPE_ONLY, when set, names it."""
+    only = set(config.scrape_only())
+    # Browser-only entries are read from PLAYWRIGHT_TARGETS, not from this list.
+    return (company.get("ats") in config.ENABLED_ATS and company.get("ats") != "playwright"
+            and (not only or bool(only & {company["name"], *company.get("former_names", ())})))
+
+
 def _select_companies(mode: str, cycle: int) -> list[dict]:
     if mode == "all":
         companies = COMPANIES
@@ -89,23 +100,22 @@ def _select_companies(mode: str, cycle: int) -> list[dict]:
         companies = [c for c in COMPANIES if c.get("tier", 3) in (0, 1)]
     else:
         companies = get_batch(cycle)
-    only = set(config.scrape_only())
-    # Browser-only entries are read from PLAYWRIGHT_TARGETS, not from this list.
     # Career pages are web pages, not job-board APIs: the quick sweep, which the
     # API server repeats every few minutes, leaves them to the full one.
     return [c for c in companies
-            if c.get("ats") in config.ENABLED_ATS and c.get("ats") != "playwright"
-            and not (mode == "fast" and c.get("ats") == "careers_page")
-            and (not only or only & {c["name"], *c.get("former_names", ())})]
+            if _readable(c) and not c.get("private")
+            and not (mode == "fast" and c.get("ats") == "careers_page")]
 
 
-def _browser_targets() -> list[dict]:
+def _browser_targets(*, private_ones: bool = False) -> list[dict]:
+    """The browser pages of the private companies, or of all the others."""
     if not config.scrape_browser_enabled():
         return []
     from scrapers import playwright_scraper
     only = set(config.scrape_only())
     return [t for t in playwright_scraper.PLAYWRIGHT_TARGETS
-            if not only or t["name"] in only]
+            if (not only or t["name"] in only)
+            and private.is_private(t.get("company", t["name"])) is private_ones]
 
 
 def _as_shown(stats: dict) -> dict:
@@ -279,6 +289,21 @@ class _Run:
                              error_delta=1)
 
 
+def _new_stats() -> dict:
+    return {
+        "companies": 0, "found": 0, "new": 0, "updated": 0, "errors": 0,
+        "skipped": 0, "relevant": 0, "unread": 0, "closed": 0,
+        "bad_postings": 0, "failed_companies": [], "partial_companies": [],
+        "visible": 0, "visible_new": 0, "visible_updated": 0,
+        "elapsed_by_ats": {},
+    }
+
+
+def _sum_up(stats: dict, run: _Run) -> None:
+    stats["unread"] = len(set(stats["failed_companies"] + stats["partial_companies"]))
+    stats["elapsed_by_ats"] = {ats: round(s, 1) for ats, s in run.elapsed.items()}
+
+
 def _reader(conn, scraper, company: dict):
     """The call that fetches one company's board."""
     if not getattr(scraper, "SKIPS_STORED_PAGES", False):
@@ -311,14 +336,10 @@ def run_scrape(conn, *, mode: str = "fast", status_broker=None) -> dict:
         that failed or were partial.
     """
     _load_scrapers()
-    stats = {
-        "companies": 0, "found": 0, "new": 0, "updated": 0, "errors": 0,
-        "skipped": 0, "relevant": 0, "unread": 0, "closed": 0,
-        "bad_postings": 0, "failed_companies": [], "partial_companies": [],
-        "visible": 0, "visible_new": 0, "visible_updated": 0,
-        "elapsed_by_ats": {},
-    }
+    stats = _new_stats()
     try:
+        if not private.collect_private():
+            private.purge(conn)  # this database may be published
         ingest.backfill_clean_descriptions(conn)
         ingest.backfill_sponsorship(conn)
         visibility.register(conn)
@@ -341,21 +362,7 @@ def run_scrape(conn, *, mode: str = "fast", status_broker=None) -> dict:
                    [c["name"] for c in companies] + [t["name"] for t in targets],
                    engine)
 
-        for company in companies:
-            scraper = SCRAPERS.get(company["ats"])
-            if scraper is None:
-                run.pending[company["name"]] -= 1
-                run.unread_sources.add(company["name"])
-                stats["errors"] += 1
-                stats["failed_companies"].append(company["name"])
-                if status_broker is not None:
-                    status_broker.tick(company["name"], error_delta=1)
-                continue
-            run.pause()
-            run.company(company, _reader(conn, scraper, company))
-
-        if targets:
-            _run_browser(run, targets)
+        _read_all(run, companies, targets)
 
         unread_ats = [a for a in _API_ATS if a not in config.ENABLED_ATS]
         stats["closed"] += ingest.close_unread(conn, unread_ats)
@@ -365,8 +372,7 @@ def run_scrape(conn, *, mode: str = "fast", status_broker=None) -> dict:
         ingest.optimize_fts(conn)
         conn.commit()
 
-        stats["unread"] = len(set(stats["failed_companies"] + stats["partial_companies"]))
-        stats["elapsed_by_ats"] = {ats: round(s, 1) for ats, s in run.elapsed.items()}
+        _sum_up(stats, run)
         finish_run(conn, run_id, _as_shown(stats))
 
         log.info("=== Done - found=%d new=%d (%d shown) updated=%d closed=%d errors=%d ===",
@@ -383,6 +389,51 @@ def run_scrape(conn, *, mode: str = "fast", status_broker=None) -> dict:
     finally:
         if status_broker is not None:
             status_broker.finish(_as_shown(stats))
+
+
+def run_private_scrape(conn) -> dict:
+    """Read the private companies, for the owner only (core/private.py).
+
+    Does nothing unless private.collect_private(). Postings are stored, scored
+    and closed by the same rules as in run_scrape. Nothing public counts this
+    read: it writes no scrape_runs row, moves no cycle counter and reports to
+    no status broker. Returns stats shaped as run_scrape's, without a cycle.
+    """
+    stats = _new_stats()
+    if not private.collect_private():
+        return stats
+    _load_scrapers()
+    visibility.register(conn)
+    companies = [c for c in COMPANIES if c.get("private") and _readable(c)]
+    targets = _browser_targets(private_ones=True)
+    run = _Run(conn, stats, None,
+               [c["name"] for c in companies] + [t["name"] for t in targets],
+               engine_for(conn))
+    _read_all(run, companies, targets)
+    _sum_up(stats, run)
+    log.info("=== Private read done - companies=%d found=%d new=%d closed=%d unread=%d ===",
+             stats["companies"], stats["found"], stats["new"], stats["closed"],
+             stats["unread"])
+    return stats
+
+
+def _read_all(run: _Run, companies: list[dict], targets: list[dict]) -> None:
+    """Read the API boards and then the browser pages."""
+    for company in companies:
+        scraper = SCRAPERS.get(company["ats"])
+        if scraper is None:
+            run.pending[company["name"]] -= 1
+            run.unread_sources.add(company["name"])
+            run.stats["errors"] += 1
+            run.stats["failed_companies"].append(company["name"])
+            if run.broker is not None:
+                run.broker.tick(company["name"], error_delta=1)
+            continue
+        run.pause()
+        run.company(company, _reader(run.conn, scraper, company))
+
+    if targets:
+        _run_browser(run, targets)
 
 
 def _run_browser(run: _Run, targets: list[dict]) -> None:

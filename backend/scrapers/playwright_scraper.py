@@ -161,7 +161,6 @@ PLAYWRIGHT_TARGETS = [
 NOT_COLLECTED = {
     "Citadel": "own careers site; no public job feed found",
     "Confluent": "own careers site; its old Greenhouse board answers 404",
-    "D.E. Shaw": "career page reader is ready; off until its terms are accepted",
     "Fidelity": "own careers site; no public job feed found",
     "Grubhub": "own careers site; no public job feed found",
     "Rippling": "Rippling's own job system; no scraper for it",

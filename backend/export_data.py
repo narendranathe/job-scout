@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 from collections import Counter
 from statistics import quantiles
 
-from core import visibility
+from core import private, visibility
 from core.relevance import engine_for
 from core.sponsorship import OFFERED
 
@@ -111,6 +111,30 @@ def _score_detail(job: dict, saved: str | None, engine, keys: set[str]) -> dict 
     return None
 
 
+def feed_job(row, engine, rule_keys: set[str]) -> dict:
+    """One stored posting in the shape the dashboard reads.
+
+    ``score_detail`` is left out when its parts do not match the saved score.
+    """
+    j = dict(row)
+    if isinstance(j.get("matched_skills"), str):
+        j["matched_skills"] = _parse_skills(j["matched_skills"])
+    # Single age signal the frontend consumes. posted_at is preferred (it's
+    # the ATS-reported date) but is missing for Playwright targets and weak
+    # for Workday. first_seen_at is our discovery timestamp — always set, so
+    # it bounds the worst-case age estimate at "first time JobScout saw it".
+    # Naive timestamps from greenhouse/ashby/bamboohr get pinned to UTC here
+    # so the frontend's Date() parser doesn't reinterpret them as local time.
+    posted = (j.get("posted_at") or "").strip()
+    first_seen = (j.get("first_seen_at") or "").strip()
+    j["effective_date"] = _normalize_to_utc(posted if posted else first_seen)
+    j["rare_skill_hits"] = _find_rare_hits(j)
+    detail = _score_detail(j, j.pop("score_detail", None), engine, rule_keys)
+    if detail is not None:
+        j["score_detail"] = detail
+    return j
+
+
 # Most jobs listed in the public feed, highest score first. Each keeps its full
 # description; at about 7.7 KB a job the file is near 8 MB when full.
 FEED_LIMIT = 1000
@@ -129,8 +153,9 @@ def export(db_path: str = DB_PATH, output_path: str = None, cycle_counter: int =
     conn = sqlite3.connect(db_path)
     conn.row_factory = sqlite3.Row
     visibility.register(conn)
+    private.register(conn)
 
-    # Scraped postings only. This feed is public (GET /api/data and the static
+    # Scraped postings only, and none of a private company (core/private.py). This feed is public (GET /api/data and the static
     # file), so nothing from the application tracker may be joined into it. The
     # dashboard works out each job's status from the owner's private sources,
     # matching on external_id and then on content_hash.
@@ -138,6 +163,7 @@ def export(db_path: str = DB_PATH, output_path: str = None, cycle_counter: int =
         SELECT *
         FROM jobs
         WHERE is_active = 1 AND user_visible(title, relevance_score)
+          AND NOT private_company(company)
         ORDER BY relevance_score DESC, id
         LIMIT ?
     """, (FEED_LIMIT,)).fetchall()
@@ -150,24 +176,9 @@ def export(db_path: str = DB_PATH, output_path: str = None, cycle_counter: int =
 
     jobs = []
     for r in rows:
-        j = dict(r)
-        if isinstance(j.get("matched_skills"), str):
-            j["matched_skills"] = _parse_skills(j["matched_skills"])
-        # Single age signal the frontend consumes. posted_at is preferred (it's
-        # the ATS-reported date) but is missing for Playwright targets and weak
-        # for Workday. first_seen_at is our discovery timestamp — always set, so
-        # it bounds the worst-case age estimate at "first time JobScout saw it".
-        # Naive timestamps from greenhouse/ashby/bamboohr get pinned to UTC here
-        # so the frontend's Date() parser doesn't reinterpret them as local time.
-        posted = (j.get("posted_at") or "").strip()
-        first_seen = (j.get("first_seen_at") or "").strip()
-        j["effective_date"] = _normalize_to_utc(posted if posted else first_seen)
-        j["rare_skill_hits"] = _find_rare_hits(j)
-        detail = _score_detail(j, j.pop("score_detail", None), engine, rule_keys)
-        if detail is None:
+        j = feed_job(r, engine, rule_keys)
+        if "score_detail" not in j:
             without_detail += 1
-        else:
-            j["score_detail"] = detail
         if j.get("ats") in TEXT_NOT_PUBLISHED:  # after everything that reads it
             j["description"] = ""
         jobs.append(j)
@@ -211,7 +222,8 @@ def export(db_path: str = DB_PATH, output_path: str = None, cycle_counter: int =
     total_active = len(jobs)
     try:
         total_active = int(conn.execute("SELECT COUNT(*) FROM jobs WHERE is_active = 1 "
-            "AND user_visible(title, relevance_score)").fetchone()[0])
+            "AND user_visible(title, relevance_score) "
+            "AND NOT private_company(company)").fetchone()[0])
     except Exception as e:
         log.warning("Could not count active jobs: %s", e)
 

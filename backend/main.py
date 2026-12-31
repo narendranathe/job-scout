@@ -14,6 +14,7 @@ Usage:
     python main.py --export-only          # Re-export JSON
     python main.py --send-alerts          # One Discord message for new dream jobs
     python main.py --notify-render URL    # Ping Render after scrape
+    COLLECT_PRIVATE=1 python main.py      # Also read the private companies
     python main.py --stats-out FILE       # Also write the run stats as JSON
 """
 
@@ -26,7 +27,8 @@ import argparse
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from storage.db import init_db, get_conn, get_stats
-from core.scrape_orchestrator import run_scrape
+from core import private
+from core.scrape_orchestrator import run_private_scrape, run_scrape
 
 logging.basicConfig(
     level=logging.INFO,
@@ -112,6 +114,8 @@ def main():
     conn = get_conn(db)
     try:
         stats = run_scrape(conn, mode=mode)
+        if private.collect_private():  # never in the scheduled workflow
+            run_private_scrape(conn)
     finally:
         conn.close()
     if args.stats_out:

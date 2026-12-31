@@ -371,6 +371,9 @@ def run(monkeypatch, db_conn):
     def one(company=CO):
         monkeypatch.setattr(scrape_orchestrator, "COMPANIES", [company])
         monkeypatch.setattr(scrape_orchestrator, "get_batch", lambda _c: [company])
+        if company.get("private"):  # read by the private pass (core/private.py)
+            monkeypatch.setenv("COLLECT_PRIVATE", "1")
+            return scrape_orchestrator.run_private_scrape(db_conn)
         return scrape_orchestrator.run_scrape(db_conn, mode="fast")
 
     return one
