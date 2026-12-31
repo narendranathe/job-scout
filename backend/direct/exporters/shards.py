@@ -16,7 +16,8 @@ score, and reasons reduced to ``{stage, rule, snippet?}``:
   entirely, and roles with status ``skipped`` (already handled / duplicate
   copies) are not exported at all,
 * the free-text ``detail`` of a reason is never exported (it can describe
-  candidate facts).
+  candidate facts),
+* no role of a private company (core/private.py) is exported.
 """
 
 from __future__ import annotations
@@ -30,6 +31,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable, Mapping, Optional, Sequence, Union
 
+from core import private
 from direct.exporters._db import clip, has_table, loads, safe_url
 
 log = logging.getLogger(__name__)
@@ -136,8 +138,9 @@ def query_roles(
     """Open, not skipped/closed roles with one of ``verdicts``, newest first; plus the total count."""
     if not has_table(conn, "roles") or not verdicts:
         return [], 0
+    private.register(conn)
     where = [f"verdict IN ({', '.join('?' for _ in verdicts)})", "closed_at IS NULL",
-             "COALESCE(status, '') NOT IN ('closed', 'skipped')"]
+             "COALESCE(status, '') NOT IN ('closed', 'skipped')", "NOT private_company(company)"]
     args: list[Any] = list(verdicts)
     if company:
         where.append("company = ?")

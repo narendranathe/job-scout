@@ -25,6 +25,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timezone
 from typing import Iterable, Optional
 
+from core import private
 from direct import coverage_rules as rules
 
 
@@ -53,6 +54,11 @@ def register(subparsers):
                    help="offline demo: serve responses from DIR/routes.json, no network, no sleeping")
     p.add_argument("--json", action="store_true", help="print the run report as JSON")
     p.set_defaults(func=run)
+
+
+def without_private(targets: Iterable) -> list:
+    """Private companies (core/private.py) are not probed by Direct Sourcing."""
+    return [t for t in targets if not private.is_private(t.company)]
 
 
 def filter_targets(targets: Iterable, expr: Optional[str]) -> list:
@@ -233,6 +239,8 @@ def run(args) -> int:
     today = datetime.now(timezone.utc).date()
     try:
         targets = filter_targets(load_targets(), args.only)
+        if not args.mark_tos_reviewed:  # everything else sends requests
+            targets = without_private(targets)
         doc = _load_doc(args.out, today)
     except (ConfigError, ValueError) as exc:
         print(f"config error: {exc}")
